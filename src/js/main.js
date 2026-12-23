@@ -2,6 +2,7 @@ import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots} fro
 import {shrines, distance, clamp} from './world.js'
 import {loadArt, paint, drawMap, icons} from './art.js'
 import {Controller} from './gamepad.js'
+import {GameAudio} from './audio.js'
 
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
@@ -9,11 +10,12 @@ const key = 'wild-portal-v1'
 const img = k => '<img alt="" src="' + icons[k] + '">'
 const keys = new Set()
 const controller = new Controller()
+const audio = new GameAudio()
 let pad = {x: 0, y: 0}
 let usingPad = false
 
 let game, dialog = '', camera, now = 0, last = 0, fx = [], saveAt = 0, nextMap = 0, toastTime = 0
-let sound = true, audio, stickX = 0, stickY = 0
+let stickX = 0, stickY = 0
 let atTitle = true
 
 // Read the save without advancing the world or overwriting it on the title screen.
@@ -21,7 +23,7 @@ function load() {
   try {
     const data = JSON.parse(localStorage.getItem(key))
     if (data?.state?.player && data.state.items && Array.isArray(data.state.objects)) {
-      sound = data.sound
+      audio.restore(data.sound, data.levels)
       return data.state
     }
   } catch {
@@ -30,28 +32,21 @@ function load() {
   return null
 }
 
+// Store the master switch and individual volume levels alongside the current adventure.
 function save() {
   if (atTitle) return
   try {
-    localStorage.setItem(key, JSON.stringify({state: game.s, sound}))
+    localStorage.setItem(key, JSON.stringify({
+      state: game.s, sound: audio.enabled, levels: audio.levels
+    }))
   } catch {
     toast('Storage unavailable • Progress is temporary')
   }
 }
 
-// Synthesize short sound effects using the same audio context.
-function beep(freq = 440, length = 0.09, type = 'triangle') {
-  if (!sound || !window.AudioContext) return
-  audio ??= new AudioContext()
-  const a = audio.createOscillator(), v = audio.createGain()
-  a.type = type
-  a.frequency.value = freq
-  v.gain.setValueAtTime(0.09, audio.currentTime)
-  v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + length)
-  a.connect(v)
-  v.connect(audio.destination)
-  a.start()
-  a.stop(audio.currentTime + length)
+// Unlock audio from real input even when the player usually uses a controller.
+for (const event of ['pointerdown', 'pointerup', 'keydown']) {
+  addEventListener(event, () => audio.unlock(), true)
 }
 
 // Use game time so messages stay visible while a menu is open.
@@ -63,10 +58,11 @@ function toast(text) {
 
 // Turn game events into sounds, particles, messages and dialogs.
 function emit(type, data, extra) {
+  if (type === 'sound') return audio.play(data)
   if (type === 'panel') return show(data, extra)
 
   if (type === 'win') {
-    beep(880, 0.6)
+    audio.play('win')
     show('complete')
     save()
     return
@@ -75,15 +71,14 @@ function emit(type, data, extra) {
   if (type === 'message') toast(data)
 
   if (type === 'level') {
-    beep(760, 0.5)
+    audio.play('level')
     toast(
       'Level ' + data +
       (data === 2 ? ' • Longer dodge protection' : ' • Health and damage increased'))
   }
 
-  if (type === 'strike') beep(125)
-
   if (type === 'burst') {
+    audio.play(extra)
     for (let i = 0; i < 14; i++)
       fx.push({
         x: data.x,
@@ -97,7 +92,11 @@ function emit(type, data, extra) {
 
   if (['loot', 'hurt', 'damage'].includes(type)) {
     const good = type === 'loot'
-    beep(good ? 630 : 85, 0.19)
+
+    // Eating berries and collecting resources share the same floating text effect.
+    if (good) audio.play(data === game.s.player ? 'eat' : 'pickup')
+    else audio.play(type === 'hurt' ? 'hit' : 'damage')
+
     fx.push({
       text: extra,
       x: data.x,
@@ -228,6 +227,7 @@ function showTitle() {
   $('titleMenu').querySelector('button:not([hidden])').focus()
 }
 
+// Start or resume the adventure and restart its ambient sounds and music.
 function enterWorld(fresh) {
   if (fresh) game = new Game(newGame(), emit)
   atTitle = false
@@ -238,6 +238,11 @@ function enterWorld(fresh) {
   $('titleScreen').hidden = true
   $('hud').hidden = false
   close()
+  audio.resetScene()
+  audio.play('start')
+  if (usingPad && audio.enabled && audio.context?.state !== 'running') {
+    toast('Click or press a key to enable audio')
+  }
 }
 
 // Clear held keys before returning control to the player.
@@ -256,6 +261,9 @@ function show(id, focus) {
   resetStick()
   dialog = id
   $('tip').hidden = true
+  if (id === 'death') audio.play('death')
+  else if (['puzzle', 'locked', 'obelisk'].includes(id)) audio.play('portal')
+  else if (id !== 'complete') audio.play('select')
   const s = game?.s, p = s?.player, bag = s?.items
   let title = '', body = ''
   const inventory = ['wood', 'stone', 'berry', 'crystal']
@@ -270,8 +278,16 @@ function show(id, focus) {
     case 'settings':
       title = 'Game paused'
       body = btn('resume', 'Resume', true) +
-        btn('sound', 'Sound effects • ' + (sound ? 'On' : 'Off')) + btn('help', 'How to play') +
+        btn('audio', 'Audio settings') + btn('help', 'How to play') +
         btn('save', 'Save game') + btn('title', 'Save & return to title') + btn('confirm', 'New game')
+      break
+
+    case 'audio':
+      title = 'Audio settings'
+      body = btn('sound', 'Sound • ' + (audio.enabled ? 'On' : 'Off')) +
+        Object.keys(audio.levels).map(channel => btn(channel, volumeLabel(channel))).join('') +
+        '<p>Select a channel to cycle its volume in 25% steps.</p>' +
+        btn('settings', 'Back to pause menu')
       break
 
     case 'confirm':
@@ -401,22 +417,46 @@ function movement() {
   ]
 }
 
+// Format the channel name and its current percentage for the audio menu.
+function volumeLabel(channel) {
+  return channel[0].toUpperCase() + channel.slice(1) + ' • ' + audio.levels[channel] + '%'
+}
+
+// Keep focus on the same button when adjusting levels with a controller.
+function adjustAudio(id) {
+  const button = $('panel').querySelector('[data-action="' + id + '"]')
+  if (id === 'sound') {
+    audio.enabled = !audio.enabled
+    if (audio.enabled) audio.unlock()
+    button.textContent = 'Sound • ' + (audio.enabled ? 'On' : 'Off')
+  } else {
+    // Wrap from 100% to 0% so one button can cycle through all five levels.
+    audio.levels[id] = (audio.levels[id] + 25) % 125
+    button.textContent = volumeLabel(id)
+  }
+  audio.mix()
+  audio.play('select')
+  save()
+}
+
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
+  if (id === 'sound' || Object.hasOwn(audio.levels, id)) return adjustAudio(id)
   if (['Star', 'Moon', 'Sun'].includes(id)) {
     if (!game.activateRune(id)) {
       $('sequence').textContent = 'The light fades. Try again.'
-      beep(110)
+      audio.play('error')
       return
     }
     $('sequence').textContent = game.runes.join(' • ')
-    beep(330 + game.runes.length * 150)
+    audio.play(id)
     if (game.s.stage === 1) close()
     return
   }
 
   switch (id) {
     case 'resume':
+      audio.play('back')
       close()
       break
 
@@ -432,17 +472,14 @@ function action(id) {
 
     case 'title':
       save()
+      audio.play('back')
       showTitle()
       break
 
     case 'save':
       close()
+      audio.play('save')
       toast('Game saved')
-      break
-
-    case 'sound':
-      sound = !sound
-      show('settings')
       break
 
     case 'attack':
@@ -468,7 +505,6 @@ function action(id) {
       else
         show(id)
   }
-  beep()
 }
 
 // One listener handles buttons even when a dialog replaces its contents.
@@ -481,21 +517,20 @@ document.addEventListener('click', e => {
   const {slot, recipe, action: id} = b.dataset
   if (slot !== undefined) {
     game.select(+slot)
-    beep()
     return
   }
 
   if (recipe) {
     if (game.s.items[recipe]) {
       $('feedback').textContent = 'Already crafted.'
+      audio.play('error')
       return
     }
     if (game.craft(recipe)) {
-      beep(660)
       close()
     } else {
       $('feedback').textContent = $('message').textContent
-      beep(100)
+      audio.play('error')
     }
     return
   }
@@ -544,7 +579,7 @@ addEventListener('keydown', e => {
     if (c === 'KeyH') show('help')
     return
   }
-  if (c === 'Escape' && dialog) return close()
+  if (c === 'Escape' && dialog) return action('resume')
   if (atTitle && dialog === 'confirm') {
     if (c === 'ArrowUp' || c === 'ArrowDown') {
       highlightChoice(c === 'ArrowUp' ? -1 : 1)
@@ -604,6 +639,9 @@ addEventListener('blur', () => {
 })
 
 document.addEventListener('visibilitychange', () => {
+  // Animation frames can stop as soon as the tab is hidden.
+  audio.hidden = document.hidden
+  audio.mix()
   if (document.hidden && !dialog) show('settings')
 })
 
@@ -625,6 +663,7 @@ addEventListener('pointerdown', () => setControllerHints(false), true)
 
 // Keyboard and controller share the same visible focus on the title screen.
 function titleChoice(step = 0) {
+  if (step) audio.play('navigate')
   const choices = Array.from($('titleMenu').querySelectorAll('button:not([hidden])'))
   const index = Math.max(0, choices.indexOf(document.activeElement))
   const selected = choices[(index + step + choices.length) % choices.length]
@@ -634,6 +673,7 @@ function titleChoice(step = 0) {
 
 // Keep the initial selection on the safe choice in the new-game confirmation.
 function highlightChoice(step = 0) {
+  if (step) audio.play('navigate')
   const panel = $('panel')
   const buttons = Array.from(panel.querySelectorAll('.action, .recipe'))
   if (!buttons.length) return
@@ -677,6 +717,7 @@ function pollController(timestamp, dt) {
     return
   }
   if (!pad.active) return
+  if (!usingPad) audio.unlock()
   setControllerHints(true)
   if (dialog === 'title') {
     if (pad.step) titleChoice(pad.step)
@@ -685,7 +726,7 @@ function pollController(timestamp, dt) {
   }
 
   if (dialog) {
-    if (pad.command === 'resume') return close()
+    if (pad.command === 'resume') return action('resume')
     if (pad.command === 'confirmChoice') {
       const selected = $('panel').querySelector('.pad-focus')
       if (selected) selected.click()
@@ -736,6 +777,7 @@ function frame(timestamp) {
     hud()
   }
 
+  audio.update(dialog ? null : game.s)
   requestAnimationFrame(frame)
 }
 

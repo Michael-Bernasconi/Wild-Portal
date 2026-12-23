@@ -177,11 +177,13 @@ export class Game {
       p.hp = maxHP(p)
       p.energy = 100
       s.checkpoint = {x: p.x, y: p.y}
+      this.emit('sound', 'rest')
       return this.message('A new dawn • Checkpoint saved')
     }
 
     if (t === 'fire') {
       p.hp = maxHP(p)
+      this.emit('sound', 'rest')
       return this.message('Warmed up • Health restored')
     }
 
@@ -251,6 +253,7 @@ export class Game {
 
     s.items.wood -= wood
     s.items.stone -= stone
+    this.emit('sound', building ? 'build' : 'craft')
     this.message(names[key] + (building ? ' built' : ' equipped'))
     this.gain(12)
     return true
@@ -268,8 +271,10 @@ export class Game {
       this.emit('loot', p, 'Ate berries')
     } else if (!s.items[k])
       this.emit('panel', 'craft', k)
-    else
+    else {
       s.slot = i
+      this.emit('sound', 'equip')
+    }
   }
 
   // Gathering and combat share the same swing animation and cooldown.
@@ -279,7 +284,6 @@ export class Game {
     this.hitTime = 0.2
     p.energy -= cost
     if (o) p.face = o.x < p.x ? 'left' : 'right'
-    this.emit('strike')
   }
 
   // Damage all enemies in reach and award loot or quest progress on defeat.
@@ -289,6 +293,9 @@ export class Game {
 
     const hits = enemies.filter(e => distance(e, p) < (e.type === 'boss' ? 56 : 39))
     this.strike(hits[0], 6)
+
+    // Play one swing per attack, even if it misses or hits several enemies.
+    this.emit('sound', slots[slot] === 'sword' ? 'sword' : 'swing')
 
     for (const e of hits) {
       const dmg = [10, 19, 15, 34][slot] + (p.level - 1) * 3
@@ -300,6 +307,7 @@ export class Game {
         this.gain(e.type === 'boss' ? 100 : 20)
         if (e.type === 'boss') {
           this.s.stage = 2
+          this.emit('sound', 'fallen')
           this.message('The Warden has fallen')
         } else {
           this.s.items.berry++
@@ -325,6 +333,7 @@ export class Game {
     const home = {x: gate.x, y: gate.y + 69}
     this.s.enemies.push(
       {type: 'boss', ...home, home, hp: 320, max: 320, cool: 1, wind: 0, flash: 0})
+    this.emit('sound', 'awaken')
     this.message('The Warden awakens!')
     return true
   }
@@ -341,6 +350,7 @@ export class Game {
     this.dashCool = 0.8
     this.invincible = p.level >= 2 ? 0.55 : 0.32
     p.energy -= 20
+    this.emit('sound', 'dash')
   }
 
   // Advance survival, movement and enemy behavior by dt seconds.
@@ -405,8 +415,11 @@ export class Game {
             e.x += a
             e.y += b
           }
-        } else if (!e.cool)
+        } else if (!e.cool) {
+          // Start the warning sound and the visible attack radius together.
           e.wind = boss ? 0.68 : 0.4
+          this.emit('sound', e.type)
+        }
       }
     }
 
