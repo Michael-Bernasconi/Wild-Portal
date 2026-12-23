@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Wild Portal • Wildlands</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Wildlands game world"></canvas>
+  <div id="shade"></div>
+  <main id="hud" hidden>
+    <div id="left">
+      <section id="vitals" class="frame">
+        <div id="portrait"><img data-icon="portrait" alt=""><b id="level"></b></div>
+        <div id="meters"></div>
+      </section>
+      <section id="quest"></section>
+    </div>
+    <header>
+      <h1>Wildlands</h1>
+      <div id="clock"><img data-icon="sun" alt=""><span id="day"></span><i></i><span id="time"></span></div>
+    </header>
+    <div id="right">
+      <button id="mini" aria-label="Open map (M)" data-action="map"><canvas id="radar" width="154" height="154"></canvas><b>N</b><kbd>M</kbd></button>
+      <div class="column">
+        <button class="frame square" data-action="settings" title="Pause and settings (Esc)" aria-label="Pause and settings"><img data-icon="settings" alt=""></button>
+        <button class="frame square" data-action="help" title="How to play (H)" aria-label="How to play">?</button>
+      </div>
+    </div>
+    <div id="tools">
+      <button class="frame" data-action="pack" title="Backpack (B)" aria-label="Backpack"><img data-icon="pack" alt=""><kbd>B</kbd></button>
+      <button class="frame" data-action="craft" title="Crafting (C)" aria-label="Crafting"><img data-icon="craft" alt=""><kbd>C</kbd></button>
+    </div>
+    <nav id="hotbar" class="frame" aria-label="Quick slots"></nav>
+    <div id="hints">
+      <div><kbd>WASD</kbd> Move</div>
+      <div><kbd>E</kbd> Interact</div>
+      <div><kbd>Space</kbd> Attack</div>
+    </div>
+    <div id="stick"><div></div></div>
+    <div id="touch">
+      <button class="frame" data-action="dash" aria-label="Dodge">➤</button>
+      <button class="frame" data-action="interact">E</button>
+      <button class="frame" data-action="attack" aria-label="Attack"><img data-icon="sword" alt=""></button>
+    </div>
+    <button id="prompt" data-action="interact" hidden></button>
+    <div id="message" role="status" hidden></div>
+    <div id="tip" hidden></div>
+  </main>
+  <div id="overlay" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+  <div id="loading">Entering the Wildlands…</div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
