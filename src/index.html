@@ -11,6 +11,22 @@
   <!-- The game draws the world on canvas and overlays interactive controls in HTML. -->
   <canvas id="world" aria-label="Wildlands game world"></canvas>
   <div id="shade"></div>
+  <section id="titleScreen" aria-labelledby="gameTitle" hidden>
+    <img id="titleArt" src="assets/backgrounds/title.png" alt="">
+    <div id="titleMenu">
+      <h1 id="gameTitle"><span>Wild</span> <span>Portal</span></h1>
+      <div class="chapter">Wildlands</div>
+      <nav aria-label="Main menu">
+        <button id="continueGame" data-action="continue" hidden>Continue</button>
+        <button data-action="new">New Game</button>
+        <button data-action="help">How to Play</button>
+      </nav>
+      <div class="menuHints">
+        <kbd data-pad="D-pad">↑ ↓</kbd> Navigate
+        <kbd data-pad="A">Enter</kbd> Select
+      </div>
+    </div>
+  </section>
   <main id="hud" hidden>
     <div id="left">
       <section id="vitals" class="frame">

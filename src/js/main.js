@@ -13,26 +13,25 @@ let pad = {x: 0, y: 0}
 let usingPad = false
 
 let game, dialog = '', camera, now = 0, last = 0, fx = [], saveAt = 0, nextMap = 0, toastTime = 0
-let sound = true, audio, stickX = 0, stickY = 0, started = false
+let sound = true, audio, stickX = 0, stickY = 0
+let atTitle = true
 
-// Restore the local save and sound preference, or create a fresh world.
+// Read the save without advancing the world or overwriting it on the title screen.
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(key))
-    if (data?.state) {
+    if (data?.state?.player && data.state.items && Array.isArray(data.state.objects)) {
       sound = data.sound
-      started = true
       return data.state
     }
   } catch {
     // A missing or unreadable save should never prevent a new game.
   }
-  return newGame()
+  return null
 }
 
-// Wait for the first action before writing a new game to browser storage.
 function save() {
-  if (!started) return
+  if (atTitle) return
   try {
     localStorage.setItem(key, JSON.stringify({state: game.s, sound}))
   } catch {
@@ -148,8 +147,6 @@ function setup() {
     $('tip').hidden = false
   }
   $('hotbar').onpointerleave = () => $('tip').hidden = true
-  $('loading').hidden = true
-  $('hud').hidden = false
 }
 
 let previousQuest = ''
@@ -217,8 +214,35 @@ const btn = (id, label, primary = false) => '<button class="action ' + (primary 
 
 const row = (text, value) => '<div class="row">' + text + '<b>' + value + '</b></div>'
 
+// Returning here keeps the current game in memory even if storage is unavailable.
+function showTitle() {
+  atTitle = true
+  dialog = 'title'
+  keys.clear()
+  resetStick()
+  $('hud').hidden = true
+  $('overlay').hidden = true
+  $('titleScreen').hidden = false
+  $('titleMenu').inert = false
+  $('continueGame').hidden = !game
+  $('titleMenu').querySelector('button:not([hidden])').focus()
+}
+
+function enterWorld(fresh) {
+  if (fresh) game = new Game(newGame(), emit)
+  atTitle = false
+  fx = []
+  nextMap = now
+  saveAt = now + 4
+  $('message').hidden = true
+  $('titleScreen').hidden = true
+  $('hud').hidden = false
+  close()
+}
+
 // Clear held keys before returning control to the player.
 function close() {
+  if (atTitle) return showTitle()
   $('overlay').hidden = true
   dialog = ''
   keys.clear()
@@ -232,10 +256,10 @@ function show(id, focus) {
   resetStick()
   dialog = id
   $('tip').hidden = true
-  const s = game.s, p = s.player, bag = s.items
+  const s = game?.s, p = s?.player, bag = s?.items
   let title = '', body = ''
   const inventory = ['wood', 'stone', 'berry', 'crystal']
-  const places = shrines
+  const places = !s ? '' : shrines
     .map(
       (sh, i) => row(
         sh.name + ' Ruins',
@@ -247,13 +271,13 @@ function show(id, focus) {
       title = 'Game paused'
       body = btn('resume', 'Resume', true) +
         btn('sound', 'Sound effects • ' + (sound ? 'On' : 'Off')) + btn('help', 'How to play') +
-        btn('save', 'Save game') + btn('confirm', 'New game')
+        btn('save', 'Save game') + btn('title', 'Save & return to title') + btn('confirm', 'New game')
       break
 
     case 'confirm':
       title = 'Start over?'
       body = '<p>Your saved Wildlands adventure will be replaced with a new world.</p>' +
-        btn('reset', 'Start new game') + btn('settings', 'Keep playing', true)
+        btn('reset', 'Start new game') + btn(atTitle ? 'resume' : 'settings', 'Cancel', true)
       break
 
     case 'help':
@@ -276,7 +300,7 @@ function show(id, focus) {
           ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
         ].map(a => row(...a)).join('') +
         '<p>Hold E or A to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>' +
-        btn('resume', 'Back to the Wildlands', true)
+        btn('resume', atTitle ? 'Back to title' : 'Back to the Wildlands', true)
       break
 
     case 'pack':
@@ -362,6 +386,7 @@ function show(id, focus) {
     '<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">' +
     title + '</h2>' + body
   $('panel').scrollTop = 0
+  $('titleMenu').inert = true
   $('overlay').hidden = false
   if (id === 'map') drawMap($('atlas'), s, true)
   if (usingPad) highlightChoice()
@@ -378,7 +403,6 @@ function movement() {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
-  started = true
   if (['Star', 'Moon', 'Sun'].includes(id)) {
     if (!game.activateRune(id)) {
       $('sequence').textContent = 'The light fades. Try again.'
@@ -396,12 +420,19 @@ function action(id) {
       close()
       break
 
+    case 'new':
+      if (game) show('confirm')
+      else enterWorld(true)
+      break
+
+    case 'continue':
     case 'reset':
-      game = new Game(newGame(), emit)
-      fx = []
-      nextMap = now
-      toast('Welcome to the Wildlands')
-      close()
+      enterWorld(id === 'reset')
+      break
+
+    case 'title':
+      save()
+      showTitle()
       break
 
     case 'save':
@@ -447,8 +478,6 @@ document.addEventListener('click', e => {
     if (e.target === $('overlay')) close()
     return
   }
-  started = true
-
   const {slot, recipe, action: id} = b.dataset
   if (slot !== undefined) {
     game.select(+slot)
@@ -476,7 +505,6 @@ document.addEventListener('click', e => {
 // Convert a screen tap to world coordinates to distinguish interaction from attack.
 world.addEventListener('pointerdown', e => {
   if (!camera || dialog) return
-  started = true
   const pos = {
     x: e.clientX * world.width / innerWidth + camera.x,
     y: e.clientY * world.height / innerHeight + camera.y
@@ -499,17 +527,39 @@ const shortcuts = {
 }
 
 addEventListener('keydown', e => {
-  if (!game || e.ctrlKey || e.altKey || e.metaKey) return
+  if (!$('loading').hidden || e.ctrlKey || e.altKey || e.metaKey) return
   setControllerHints(false)
   const c = e.code
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
 
   // The game loop handles held keys independently of keyboard repeat speed.
   if (e.repeat) return
+  if (dialog === 'title') {
+    if (c === 'ArrowUp' || c === 'KeyW') titleChoice(-1)
+    if (c === 'ArrowDown' || c === 'KeyS') titleChoice(1)
+    if (c === 'Enter' || c === 'Space') {
+      e.preventDefault()
+      titleChoice().click()
+    }
+    if (c === 'KeyH') show('help')
+    return
+  }
   if (c === 'Escape' && dialog) return close()
+  if (atTitle && dialog === 'confirm') {
+    if (c === 'ArrowUp' || c === 'ArrowDown') {
+      highlightChoice(c === 'ArrowUp' ? -1 : 1)
+      $('panel').querySelector('.pad-focus').focus()
+    }
+    if (c === 'Enter' || c === 'Space') {
+      e.preventDefault()
+      const active = document.activeElement
+      const choice = $('panel').contains(active) ? active : $('panel').querySelector('.primary')
+      choice.click()
+    }
+    return
+  }
   if (shortcuts[c] && (!dialog || dialog === shortcuts[c])) return action(shortcuts[c])
   if (dialog) return
-  started = true
   keys.add(c)
   if (/^Digit[1-7]$/.test(c)) game.select(Number(c.slice(-1)) - 1)
   if (c === 'KeyE') game.interact()
@@ -534,7 +584,6 @@ function stick(e) {
 }
 
 $('stick').onpointerdown = e => {
-  started = true
   e.target.setPointerCapture(e.pointerId)
   stick(e)
 }
@@ -555,7 +604,7 @@ addEventListener('blur', () => {
 })
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && started && !dialog) show('settings')
+  if (document.hidden && !dialog) show('settings')
 })
 
 // Show shortcuts for the most recently used device.
@@ -569,10 +618,19 @@ function setControllerHints(enabled) {
     hint.dataset.keyboard ??= hint.textContent
     hint.textContent = enabled ? hint.dataset.pad : hint.dataset.keyboard
   }
-  if (enabled && dialog) highlightChoice()
+  if (enabled && dialog && dialog !== 'title') highlightChoice()
 }
 
 addEventListener('pointerdown', () => setControllerHints(false), true)
+
+// Keyboard and controller share the same visible focus on the title screen.
+function titleChoice(step = 0) {
+  const choices = Array.from($('titleMenu').querySelectorAll('button:not([hidden])'))
+  const index = Math.max(0, choices.indexOf(document.activeElement))
+  const selected = choices[(index + step + choices.length) % choices.length]
+  selected.focus()
+  return selected
+}
 
 // Keep the initial selection on the safe choice in the new-game confirmation.
 function highlightChoice(step = 0) {
@@ -615,12 +673,16 @@ function pollController(timestamp, dt) {
   pad = controller.read(pads, dialog, timestamp)
   if (pad.disconnected && usingPad) {
     setControllerHints(false)
-    if (started && !dialog) show('settings')
+    if (!dialog) show('settings')
     return
   }
   if (!pad.active) return
   setControllerHints(true)
-  started = true
+  if (dialog === 'title') {
+    if (pad.step) titleChoice(pad.step)
+    if (pad.command === 'confirmChoice') titleChoice().click()
+    return
+  }
 
   if (dialog) {
     if (pad.command === 'resume') return close()
@@ -650,18 +712,16 @@ function frame(timestamp) {
   pollController(timestamp, dt)
   if (!dialog) {
     now += dt
-    if (started) {
-      game.update(
-        dt, ...movement(),
-        pad.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickX, stickY) > 0.9)
-      if ((keys.has('KeyE') || (pad.gather && !pad.interact)) && !game.cool && game.nearby())
-        game.interact()
-      if (!dialog && (keys.has('Space') || pad.attack)) game.attack()
+    game.update(
+      dt, ...movement(),
+      pad.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickX, stickY) > 0.9)
+    if ((keys.has('KeyE') || (pad.gather && !pad.interact)) && !game.cool && game.nearby())
+      game.interact()
+    if (!dialog && (keys.has('Space') || pad.attack)) game.attack()
 
-      if (now > saveAt) {
-        saveAt = now + 4
-        save()
-      }
+    if (now > saveAt) {
+      saveAt = now + 4
+      save()
     }
 
     for (const a of fx) {
@@ -680,9 +740,12 @@ function frame(timestamp) {
 }
 
 // Wait for both sprites and text metrics before drawing the first frame.
-await Promise.all([loadArt(), document.fonts.load('18px Pixel')])
-game = new Game(load(), emit)
+await Promise.all([loadArt(), document.fonts.load('18px Pixel'), $('titleArt').decode()])
+const saved = load()
+if (saved) game = new Game(saved, emit)
 setup()
 resize()
+$('loading').hidden = true
+showTitle()
 
 requestAnimationFrame(frame)

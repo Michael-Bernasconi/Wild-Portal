@@ -126,3 +126,123 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   #message{max-width:92%;white-space:normal;text-align:center}
 }
 @media(max-height:520px){#tools{bottom:15px}#panel{padding:19px}}
+
+/* Title screen. Keep the portal and traveler visible beside the menu. */
+#titleScreen {
+  position: fixed;
+  inset: 0;
+  background: #05152a;
+}
+#titleArt {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% 50%;
+}
+#titleMenu {
+  position: absolute;
+  left: 23%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  font-size: min(1.7vw, 3.1vh, 32px);
+}
+#gameTitle {
+  font-size: 5.2em;
+  line-height: .8;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: -.045em;
+  filter: drop-shadow(0 .055em #110e24) drop-shadow(0 .04em #110e24);
+}
+#gameTitle::before, #gameTitle::after { display: none }
+#gameTitle span {
+  display: block;
+  color: #fff4ca;
+  text-shadow: 0 .047em #c6894d, 0 .078em #764032;
+}
+#gameTitle span:first-child { font-size: 1.18em }
+#gameTitle span:last-child {
+  color: #ffcd56;
+  text-shadow: 0 .047em #df792a, 0 .078em #93432d;
+}
+.chapter {
+  display: flex;
+  align-items: center;
+  gap: .75em;
+  margin: 1.45em 0 2em;
+  font-size: .92em;
+  text-transform: uppercase;
+  letter-spacing: .24em;
+  color: #ffe6a4;
+}
+.chapter::before, .chapter::after {
+  content: '';
+  width: 3.6em;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ffcb62);
+}
+.chapter::after { transform: scaleX(-1) }
+#titleMenu nav {
+  display: grid;
+  gap: .72em;
+  width: 13em;
+}
+#titleMenu button {
+  position: relative;
+  height: 2.45em;
+  background: linear-gradient(#30304a, #171a30);
+  border: .1em solid #c79352;
+  border-radius: .18em;
+  box-shadow: inset 0 0 0 .1em #14152d, 0 0 0 .13em #0d1020, 0 .23em #090c19;
+  font-size: 1.08em;
+}
+#titleMenu button:focus, #titleMenu button.pad-focus {
+  outline: none;
+  background: linear-gradient(#ffdf77, #ffae38);
+  border-color: #ffedac;
+  color: #2f1e25;
+  text-shadow: 0 2px #ffe99b;
+  box-shadow: inset 0 -.16em #d17a28, inset 0 .1em #fff7c0, 0 0 0 .13em #211524, 0 .23em #110d21;
+}
+#titleMenu button:focus::before, #titleMenu button.pad-focus::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: .85em;
+  transform: translateY(-50%);
+  border: .27em solid transparent;
+  border-left: .4em solid currentColor;
+}
+.menuHints {
+  margin-top: 2.4em;
+  font-size: .69em;
+  color: #ecdfc9;
+  white-space: nowrap;
+}
+.menuHints kbd { font-size: 1em; margin-right: .25em }
+.menuHints kbd + kbd { margin-left: .8em }
+@media (max-aspect-ratio: 6/5) {
+  #titleArt { height: 67%; object-position: 86% 50% }
+  #titleScreen::after {
+    content: '';
+    position: absolute;
+    inset: 28% 0 0;
+    background: linear-gradient(transparent, #05152a 54%);
+  }
+  #titleMenu {
+    z-index: 1;
+    left: 50%;
+    top: auto;
+    bottom: 4%;
+    transform: translateX(-50%);
+    font-size: min(4vw, 2.15vh);
+  }
+  #gameTitle { font-size: 4.5em }
+  .chapter { margin: 1.2em 0 }
+}
+@media (pointer:coarse) {
+  .menuHints { display: none }
+}
