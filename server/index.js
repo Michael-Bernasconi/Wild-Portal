@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 const root = new URL('../src/', import.meta.url)
 const formats = {html:'text/html', js:'text/javascript', css:'text/css', png:'image/png', woff2:'font/woff2'}
 const port = Number(process.env.PORT || 5173)
+// Serve supported files from src/ and map the site root to index.html.
 http.createServer(async (req, res) => {
   const path = req.url.split('?')[0].replace(/^\/$/, '/index.html')
   const extension = path.split('.').pop()

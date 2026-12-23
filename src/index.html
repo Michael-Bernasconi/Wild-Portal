@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- The game draws the world on canvas and overlays interactive controls in HTML. -->
   <canvas id="world" aria-label="Wildlands game world"></canvas>
   <div id="shade"></div>
   <main id="hud" hidden>
@@ -49,6 +50,7 @@
     <div id="message" role="status" hidden></div>
     <div id="tip" hidden></div>
   </main>
+  <!-- Menus and quest dialogs share a single panel. -->
   <div id="overlay" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
   <div id="loading">Entering the Wildlands…</div>
   <script type="module" src="js/main.js"></script>

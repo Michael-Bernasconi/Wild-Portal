@@ -10,12 +10,14 @@ function hash(x,y){
   return ((a^(a>>>16))>>>0)/4294967296
 }
 const lerp=(a,b,t)=>a+(b-a)*t
+// Blend neighboring grid samples to create smooth patches at scale s.
 function noise(x,y,s){
   x/=s;y/=s
   const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j
   return lerp(lerp(hash(i,j),hash(i+1,j),u),lerp(hash(i,j+1),hash(i+1,j+1),u),v)
 }
 
+// Cache each terrain tile so revisiting it preserves the same ground details.
 function chunk(cx,cy){
   const key=cx+','+cy
   if(cache.has(key))return cache.get(key)
@@ -108,6 +110,7 @@ function chunk(cx,cy){
   return c
 }
 
+// Align the deck and railings with the river at this crossing.
 function bridge(g,y){
   const x=Math.floor(river(y))-54
   const box=(c,a,b,w,h)=>{g.fillStyle=c;g.fillRect(x+a,y+b,w,h)}
@@ -148,6 +151,7 @@ function bridge(g,y){
     }
   }
 }
+// Scatter worn paving stones around a shrine or the portal.
 function ruins(g,s){
   const rng=random(9147)
   const w=s===gate?63:45
@@ -174,6 +178,7 @@ function ruins(g,s){
     }
   }
 }
+// Draw cached ground tiles, animated ripples and landmarks in world coordinates.
 export function terrain(g,x,y,w,h,t){
   for(let i=Math.floor(x/tile);i<=(x+w)/tile;i++)
     for(let j=Math.floor(y/tile);j<=(y+h)/tile;j++)

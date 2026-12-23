@@ -17,6 +17,7 @@ const trees=['oak','pine','elm']
 const labels={oak:'Chop wood',elm:'Chop wood',pine:'Chop wood',rock:'Mine stone',bush:'Pick berries',
   sign:'Read sign',obelisk:'Read inscription',crystal:'Mine crystal',portal:'Inspect portal',
   fire:'Rest by fire',tent:'Sleep until dawn'}
+// Create the world and player state stored in a save.
 export function newGame(seed=Math.random()*4294967296>>>0){
   return {seed,...makeWorld(seed),player:{x:0,y:8,face:'front',hp:100,energy:100,food:100,xp:0,level:1},
     items:{wood:0,stone:0,berry:0,crystal:0,fist:1},gathered:{wood:0,stone:0},slot:0,
@@ -25,6 +26,7 @@ export function newGame(seed=Math.random()*4294967296>>>0){
 export const maxHP=p=>95+p.level*5
 export const day=s=>Math.floor(s.time/1440)+1
 export const timeString=s=>[Math.floor(s.time/60)%24,Math.floor(s.time)%60].map(n=>String(n).padStart(2,'0')).join(':')
+// Derive the current objective from gathered resources, gear and portal progress.
 export function quest(s){
   const count=(label,n,m)=>[label,Math.min(n,m)+'/'+m,n>=m]
   if(!s.items.pick){
@@ -41,6 +43,7 @@ export function quest(s){
   ][s.stage]
 }
 export class Game{
+  // Keep movement and combat timers separate from the saved state.
   constructor(state,emit=()=>{}){
     this.s=state
     this.emit=emit
@@ -49,6 +52,7 @@ export class Game{
     this.runes=[]
   }
   message(text){this.emit('message',text)}
+  // Carry excess XP into the next level and restore health on level-up.
   gain(xp){
     const p=this.s.player
     p.xp+=xp
@@ -59,15 +63,18 @@ export class Game{
       this.emit('level',p.level)
     }
   }
+  // Check the map bounds, water and solid objects for the requested clearance.
   canStand(pos,radius=4){
     return Math.max(Math.abs(pos.x),Math.abs(pos.y))<limit && !water(pos.x,pos.y) &&
       !this.s.objects.some(o=>solidRadius[o.type] && Math.abs(o.x-pos.x)<48 &&
         Math.hypot(o.x-pos.x,(o.y-pos.y)*1.45)<solidRadius[o.type]+radius)
   }
+  // Resolve each axis separately so the player can slide along obstacles.
   move(p,x,y){
     if(this.canStand({x:p.x+x,y:p.y}))p.x+=x
     if(this.canStand({x:p.x,y:p.y+y}))p.y+=y
   }
+  // Find the closest usable target, allowing extra reach for larger objects.
   nearby(){
     const {objects,player:p}=this.s
     let best=null,near=32
@@ -82,6 +89,7 @@ export class Game{
     if(o.type==='portal'&&this.s.stage===2)return 'Stabilize portal'
     return labels[o.type]
   }
+  // Handle the selected landmark, campsite or resource according to its type.
   interact(target=this.nearby()){
     if(!target){this.message('Move closer to interact');return}
     const s=this.s,p=s.player,o=target,t=o.type
@@ -119,6 +127,7 @@ export class Game{
     this.emit('loot',o,'+'+n+' '+names[kind])
     this.gain(kind==='crystal'?30:8)
   }
+  // Spend materials only after equipping gear or finding room to build.
   craft(key){
     const s=this.s,p=s.player,[wood,stone]=recipes[key]
     const building=key==='fire'||key==='tent'
@@ -141,6 +150,7 @@ export class Game{
     this.gain(12)
     return true
   }
+  // A quick slot can equip gear, consume food or open a recipe.
   select(i){
     const s=this.s,p=s.player,k=slots[i]
     if(k==='berry'){
@@ -151,12 +161,14 @@ export class Game{
     }else if(!s.items[k])this.emit('panel','craft',k)
     else s.slot=i
   }
+  // Gathering and combat share the same swing animation and cooldown.
   strike(o,cost){
     const p=this.s.player
     this.cool=.32;this.hitTime=.2;p.energy-=cost
     if(o)p.face=o.x<p.x?'left':'right'
     this.emit('strike')
   }
+  // Damage all enemies in reach and award loot or quest progress on defeat.
   attack(){
     const {player:p,enemies,slot}=this.s
     if(this.cool>0||p.energy<6)return
@@ -174,6 +186,7 @@ export class Game{
       }
     }
   }
+  // Reset on a wrong rune and summon the Warden when the sequence is complete.
   activateRune(rune){
     if(this.s.stage||this.s.items.crystal!==3)return false
     const sequence=['Sun','Moon','Star']
@@ -190,6 +203,7 @@ export class Game{
     this.message('The Warden awakens!')
     return true
   }
+  // Dash in the chosen direction with brief protection from damage.
   dodge(x,y){
     const p=this.s.player
     if(this.dashCool>0||p.energy<20)return
@@ -198,6 +212,7 @@ export class Game{
     if(!x&&!y)this.dy=1
     this.dash=.14;this.dashCool=.8;this.invincible=p.level>=2?.55:.32;p.energy-=20
   }
+  // Advance survival, movement and enemy behavior by dt seconds.
   update(dt,x,y,run){
     const s=this.s,p=s.player
     s.time+=dt*2

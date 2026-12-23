@@ -9,6 +9,7 @@ const img=k=>'<img alt="" src="'+icons[k]+'">'
 const keys=new Set()
 let game,dialog='',camera,now=0,last=0,fx=[],saveAt=0,nextMap=0,toastTime=0
 let sound=true,audio,stickX=0,stickY=0,started=false
+// Restore the local save and sound preference, or create a fresh world.
 function load(){
   try{
     const data=JSON.parse(localStorage.getItem(key))
@@ -16,11 +17,13 @@ function load(){
   }catch{}
   return newGame()
 }
+// Wait for the first action before writing a new game to browser storage.
 function save(){
   if(!started)return
   try{localStorage.setItem(key,JSON.stringify({state:game.s,sound}))}
   catch{toast('Storage unavailable • Progress is temporary')}
 }
+// Synthesize short sound effects using the same audio context.
 function beep(freq=440,length=.09,type='triangle'){
   if(!sound||!window.AudioContext)return
   audio??=new AudioContext()
@@ -34,6 +37,7 @@ function toast(text){
   $('message').textContent=text;$('message').hidden=false
   toastTime=now+2.25
 }
+// Turn game events into sounds, particles, messages and dialogs.
 function emit(type,data,extra){
   if(type==='panel')return show(data,extra)
   if(type==='win'){beep(880,.6);show('complete');save();return}
@@ -50,6 +54,7 @@ function emit(type,data,extra){
     fx.push({text:extra,x:data.x,y:data.y-40,vy:-21,vx:0,color:good?'#ffe786':'#ff8686',life:1.1})
   }
 }
+// Scale the canvas and interface independently to fit the viewport.
 function resize(){
   const portrait=innerWidth<innerHeight
   const scale=clamp(Math.min(innerWidth/(portrait?610:1040),innerHeight/620),.48,1.15)
@@ -58,6 +63,7 @@ function resize(){
   world.width=Math.round(innerWidth/zoom)
   world.height=Math.round(innerHeight/zoom)
 }
+// Build the meters and quick slots once the sprite sheets are ready.
 function setup(){
   document.querySelectorAll('[data-icon]').forEach(i=>i.src=icons[i.dataset.icon])
   $('meters').innerHTML=['heart','food','energy'].map((k,i)=>
@@ -75,6 +81,7 @@ function setup(){
   $('loading').hidden=true;$('hud').hidden=false
 }
 let previousQuest=''
+// Refresh player stats and prompts each frame, with less frequent map updates.
 function hud(){
   const s=game.s,p=s.player
   const label=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
@@ -118,6 +125,7 @@ const row=(text,value)=>'<div class="row">'+text+'<b>'+value+'</b></div>'
 function close(){
   $('overlay').hidden=true;dialog='';keys.clear();save();world.focus()
 }
+// Pause play and build the requested panel, optionally highlighting a recipe.
 function show(id,focus){
   keys.clear();resetStick()
   dialog=id;$('tip').hidden=true
@@ -192,10 +200,12 @@ function show(id,focus){
   $('panel').scrollTop=0;$('overlay').hidden=false
   if(id==='map')drawMap($('atlas'),s,true)
 }
+// Combine keyboard and touch input into a single movement vector.
 function movement(){
   const down=(...codes)=>Number(codes.some(c=>keys.has(c)))
   return [stickX+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),stickY+down('KeyS','ArrowDown')-down('KeyW','ArrowUp')]
 }
+// Route button presses and keyboard shortcuts through the same actions.
 function action(id){
   started=true
   if(['Star','Moon','Sun'].includes(id)){
@@ -233,6 +243,7 @@ document.addEventListener('click',e=>{
   }
   if(id)action(id)
 })
+// Convert a screen tap to world coordinates to distinguish interaction from attack.
 world.addEventListener('pointerdown',e=>{
   if(!camera||dialog)return
   started=true
@@ -260,6 +271,7 @@ addEventListener('keyup',e=>keys.delete(e.code))
 function resetStick(){
   stickX=stickY=0;$('stick').firstChild.style.transform=''
 }
+// Limit joystick input to a unit circle even when the pointer leaves the pad.
 function stick(e){
   const r=$('stick').getBoundingClientRect()
   let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1
@@ -275,6 +287,7 @@ addEventListener('pagehide',save)
 addEventListener('blur',()=>{keys.clear();resetStick();save()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!dialog)show('settings')})
 
+// Advance the simulation and render each frame unless a dialog is open.
 function frame(timestamp){
   const dt=Math.min(.04,(timestamp-last)/1000)
   last=timestamp

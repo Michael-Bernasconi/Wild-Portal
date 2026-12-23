@@ -8,17 +8,21 @@ export const shrines = [
 export const bridges = [39,-452,503]
 export const clamp = (x,l,h)=>Math.max(l,Math.min(h,x))
 export const distance = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+// Return a repeatable stream of random values for a given seed.
 export function random(seed){
   return () => {
     seed = (Math.imul(seed,1664525)+1013904223)>>>0
     return seed / 4294967296
   }
 }
+// The river center and half-width drive both rendering and collision checks.
 export function river(y){return -194+Math.sin(y/54)*22+Math.sin(y/20)*4+Math.sin(y/10)*1.5}
 export function width(y){return 36+Math.sin(y/43)*4+Math.cos(y/16)*2}
+// Treat the river as impassable except at bridge crossings.
 export function water(x,y){
   return Math.abs(x-river(y)) < width(y)+2 && !bridges.some(b=>Math.abs(y-b)<15)
 }
+// Estimate distance to the nearest path for terrain shading and object placement.
 export function trail(x,y){
   const west = Math.abs(y-39+clamp((x+120)/125,0,1)*37+Math.sin((x+180)/45)*5)
   const north = Math.abs(x-(-60+Math.sin(y/69)*39+Math.cos(y/28)*6+clamp((-y-320)/170,0,1)*119))
@@ -28,6 +32,7 @@ export function trail(x,y){
     Math.hypot(x,y)*.62,Math.hypot(x-gate.x,(y-gate.y)*1.45)*.38)
 }
 export const solidRadius = {oak:11,pine:10,elm:12,rock:11,portal:24,obelisk:9,crystal:10,sign:5,tent:14,fire:6,mountain:21}
+// Place fixed landmarks first, then use the seed to populate the surrounding wilderness.
 export function makeWorld(seed){
   const rng = random(seed)
   const objects=[], enemies=[]

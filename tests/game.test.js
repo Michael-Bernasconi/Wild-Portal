@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Game,newGame,quest,maxHP} from '../src/js/game.js'
 import {gate,shrines,bridges,river,distance} from '../src/js/world.js'
 
+// Advance time in fixed steps without waiting for real animation frames.
 function tick(game,seconds){
   for(let i=0;i<seconds*60;i++)game.update(1/60,0,0,false)
 }
@@ -21,6 +22,7 @@ test('gather, craft, mine all three crystals and defeat the portal guardian',()=
   const s=newGame(129),p=s.player
   const events=[]
   const game=new Game(s,(...args)=>events.push(args))
+  // Place the player in reach to test interactions independently of navigation.
   function approach(o){
     p.x=o.x;p.y=o.y+21
     assert.equal(game.nearby(),o)
@@ -104,6 +106,7 @@ test('all shrines and the portal can be reached from spawn on foot',()=>{
     const game=new Game(newGame(seed))
     const goals=[...shrines,gate]
     const open=[{x:0,y:8}],visited=new Set()
+    // Group obstacles by cell to limit collision checks during the path search.
     const nearby=new Map()
     for(const o of game.s.objects){
       const cell=Math.floor(o.x/60)+','+Math.floor(o.y/60)

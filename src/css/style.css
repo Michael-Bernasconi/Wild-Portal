@@ -7,6 +7,7 @@ body{margin:0;background:#152233;overflow:hidden;user-select:none;touch-action:n
 #world,#radar,img,#atlas{image-rendering:pixelated}
 #world{cursor:crosshair}
 #shade{background:radial-gradient(ellipse at center,transparent 52%,#0921322e 84%,#050e245e);pointer-events:none}
+/* Let clicks pass through the HUD to the world unless a button handles them. */
 #hud{pointer-events:none;transform-origin:top left;transform:scale(var(--scale));width:calc(100% / var(--scale));height:calc(100% / var(--scale))}
 img{object-fit:contain;pointer-events:none;vertical-align:middle}
 button{color:inherit;font:inherit;cursor:pointer;pointer-events:auto;background:none;border:0;text-shadow:inherit;padding:0;touch-action:manipulation}
@@ -51,6 +52,7 @@ h1:before,h1:after{content:'';display:inline-block;width:10px;height:10px;backgr
 .column{display:grid;gap:12px;align-content:start}
 .square{width:49px;height:49px;font-size:30px;color:var(--gold)}
 .square img{width:30px;height:30px}
+/* Quick slots, inventory buttons and keyboard hints */
 #tools,#hotbar,#hints{bottom:var(--pad);display:flex}
 #tools{gap:14px;bottom:calc(var(--pad) + 6px)}
 #tools button{position:relative;width:65px;height:65px}
@@ -71,6 +73,7 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 #tip{bottom:120px;color:var(--gold)}
 #prompt{top:calc(50% + 28px);font-size:17px}
 #message{top:calc(50% - 112px);color:var(--gold)}
+/* Loading screen and shared dialog styles */
 #loading,#overlay{display:grid;place-items:center;background:#12172899;pointer-events:auto}
 #panel{position:relative;padding:26px;width:min(470px,94vw);max-height:92dvh;overflow:auto;touch-action:pan-y;scrollbar-color:#d6aa59 #22243a}
 #panel h2{text-align:center;color:var(--gold);font-size:28px;margin:0 22px 18px}
@@ -91,6 +94,7 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 .materials{text-align:center}
 #atlas{width:100%;border:3px solid #bc995e}
 .runes{display:flex;gap:6px}
+/* Touch controls and adjustments for narrow screens */
 #stick,#touch{display:none}
 @media (pointer:coarse),(max-width:680px){
   #hints{display:none}

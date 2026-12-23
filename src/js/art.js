@@ -4,6 +4,7 @@ import {slots} from './game.js'
 
 export const sprites={}
 export const icons={}
+// Cut a sprite sheet into canvas images and matching icons for the interface.
 async function load(file,defs){
   const img=new Image()
   img.src=new URL('../assets/sprites/'+file+'.png',import.meta.url)
@@ -26,6 +27,7 @@ async function load(file,defs){
     icons[key]=result.toDataURL()
   }
 }
+// Load all sheets in parallel using source rectangles in pixels.
 export async function loadArt(){
   const itemDefs={}
   const itemNames='fist axe pick sword berry wood stone armor pack craft map settings heart energy food sun'.split(' ')
@@ -51,6 +53,7 @@ function ellipse(g,x,y,w,h,color){
   g.fillStyle=color
   g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fill()
 }
+// Anchor sprites at the bottom center so animation keeps their feet in place.
 export function sprite(g,key,x,y,size,flip=false,squash=0){
   const img=sprites[key],w=round(size),h=round(w*img.height/img.width)-squash
   g.save()
@@ -70,6 +73,7 @@ function mote(g,x,y,c,a){
   if(a>.8){g.globalAlpha=a*.55;g.fillRect(round(x)-1,round(y),3,1);g.fillRect(round(x),round(y)-1,1,3)}
   g.globalAlpha=1
 }
+// Fade scenery that hides the player and add particles to glowing objects.
 function drawObject(g,o,p,t){
   const {type:k,size:w,x,y}=o
   if(k==='mountain'){
@@ -103,6 +107,7 @@ function drawObject(g,o,p,t){
   }
 }
 
+// Combine the facing direction, walking cycle and equipped item in one pose.
 function character(g,game){
   const {player:p,slot}=game.s
   const walk=Math.sin(game.walk)
@@ -122,6 +127,7 @@ function character(g,game){
     }
   }
 }
+// Show the attack radius during wind-up and the health bar after damage.
 function creature(g,e,t){
   const boss=e.type==='boss',wolf=e.type==='wolf'
   const w=boss?67:wolf?38:22
@@ -140,6 +146,7 @@ function creature(g,e,t){
   }
 }
 
+// Draw the visible scene in depth order and return the camera origin for pointer input.
 export function paint(g,game,t,fx){
   const {player:p,objects,enemies,time}=game.s
   const w=g.canvas.width,h=g.canvas.height
@@ -193,6 +200,7 @@ export function paint(g,game,t,fx){
   return {x,y}
 }
 
+// Center the minimap on the player and the full map on the world origin.
 export function drawMap(canvas,s,full=false){
   const g=canvas.getContext('2d'),n=canvas.width,scale=n/(full?limit*2+80:620)
   g.fillStyle='#86b653';g.fillRect(0,0,n,n)
