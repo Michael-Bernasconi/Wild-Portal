@@ -1,311 +1,588 @@
-import {Game,newGame,maxHP,day,timeString,quest,recipes,names,slots} from './game.js'
-import {shrines,distance,clamp} from './world.js'
-import {loadArt,paint,drawMap,icons} from './art.js'
+import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots} from './game.js'
+import {shrines, distance, clamp} from './world.js'
+import {loadArt, paint, drawMap, icons} from './art.js'
 
-const $=id=>document.getElementById(id)
-const world=$('world'),g=world.getContext('2d',{alpha:false})
-const key='wild-portal-v1'
-const img=k=>'<img alt="" src="'+icons[k]+'">'
-const keys=new Set()
-let game,dialog='',camera,now=0,last=0,fx=[],saveAt=0,nextMap=0,toastTime=0
-let sound=true,audio,stickX=0,stickY=0,started=false
+const $ = id => document.getElementById(id)
+const world = $('world'), g = world.getContext('2d', {alpha: false})
+const key = 'wild-portal-v1'
+const img = k => '<img alt="" src="' + icons[k] + '">'
+const keys = new Set()
+
+let game, dialog = '', camera, now = 0, last = 0, fx = [], saveAt = 0, nextMap = 0, toastTime = 0
+let sound = true, audio, stickX = 0, stickY = 0, started = false
+
 // Restore the local save and sound preference, or create a fresh world.
-function load(){
-  try{
-    const data=JSON.parse(localStorage.getItem(key))
-    if(data?.state){sound=data.sound;started=true;return data.state}
-  }catch{}
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(key))
+    if (data?.state) {
+      sound = data.sound
+      started = true
+      return data.state
+    }
+  } catch {
+    // A missing or unreadable save should never prevent a new game.
+  }
   return newGame()
 }
+
 // Wait for the first action before writing a new game to browser storage.
-function save(){
-  if(!started)return
-  try{localStorage.setItem(key,JSON.stringify({state:game.s,sound}))}
-  catch{toast('Storage unavailable • Progress is temporary')}
-}
-// Synthesize short sound effects using the same audio context.
-function beep(freq=440,length=.09,type='triangle'){
-  if(!sound||!window.AudioContext)return
-  audio??=new AudioContext()
-  const a=audio.createOscillator(),v=audio.createGain()
-  a.type=type;a.frequency.value=freq
-  v.gain.setValueAtTime(.09,audio.currentTime)
-  v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+length)
-  a.connect(v);v.connect(audio.destination);a.start();a.stop(audio.currentTime+length)
-}
-function toast(text){
-  $('message').textContent=text;$('message').hidden=false
-  toastTime=now+2.25
-}
-// Turn game events into sounds, particles, messages and dialogs.
-function emit(type,data,extra){
-  if(type==='panel')return show(data,extra)
-  if(type==='win'){beep(880,.6);show('complete');save();return}
-  if(type==='message')toast(data)
-  if(type==='level'){beep(760,.5);toast('Level '+data+(data===2?' • Longer dodge protection':' • Health and damage increased'))}
-  if(type==='strike')beep(125)
-  if(type==='burst'){
-    for(let i=0;i<14;i++)fx.push({x:data.x,y:data.y-8,vx:Math.random()*65-32,vy:-Math.random()*63,
-      life:.32,color:({wood:'#ffe58d',stone:'#dadbec',crystal:'#8effff',berry:'#ff3554'})[extra]})
+function save() {
+  if (!started) return
+  try {
+    localStorage.setItem(key, JSON.stringify({state: game.s, sound}))
+  } catch {
+    toast('Storage unavailable • Progress is temporary')
   }
-  if(['loot','hurt','damage'].includes(type)){
-    const good=type==='loot'
-    beep(good?630:85,.19)
-    fx.push({text:extra,x:data.x,y:data.y-40,vy:-21,vx:0,color:good?'#ffe786':'#ff8686',life:1.1})
-  }
-}
-// Scale the canvas and interface independently to fit the viewport.
-function resize(){
-  const portrait=innerWidth<innerHeight
-  const scale=clamp(Math.min(innerWidth/(portrait?610:1040),innerHeight/620),.48,1.15)
-  document.documentElement.style.setProperty('--scale',Math.min(1,scale))
-  const zoom=portrait?innerWidth/370:Math.min(innerWidth/620,innerHeight/348)
-  world.width=Math.round(innerWidth/zoom)
-  world.height=Math.round(innerHeight/zoom)
-}
-// Build the meters and quick slots once the sprite sheets are ready.
-function setup(){
-  document.querySelectorAll('[data-icon]').forEach(i=>i.src=icons[i.dataset.icon])
-  $('meters').innerHTML=['heart','food','energy'].map((k,i)=>
-    '<div class="meter" title="'+['Health','Hunger','Stamina'][i]+'">'+img(k)+
-    '<div class="bar" style="--color:'+['#ed4552','#ffa53a','#3faff4'][i]+'"><div id="bar'+i+'"></div><span id="num'+i+'"></span></div></div>').join('')
-  $('hotbar').innerHTML=slots.map((k,i)=>'<button data-slot="'+i+'" class="slot" aria-label="'+names[k]+'">'+img(k)+'<span>'+(i+1)+'</span><b></b><i class="lock"></i></button>').join('')
-  $('hotbar').onpointerover=e=>{
-    const slot=e.target.closest('.slot')
-    if(!slot||e.pointerType==='touch')return
-    const k=slots[slot.dataset.slot]
-    $('tip').textContent=names[k]+(recipes[k]&&!game.s.items[k]?' • Craft':'')
-    $('tip').hidden=false
-  }
-  $('hotbar').onpointerleave=()=>$('tip').hidden=true
-  $('loading').hidden=true;$('hud').hidden=false
-}
-let previousQuest=''
-// Refresh player stats and prompts each frame, with less frequent map updates.
-function hud(){
-  const s=game.s,p=s.player
-  const label=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value}
-  label('level','Lv. '+p.level)
-  label('time',timeString(s));label('day','Day '+day(s))
-  $('clock').firstChild.style.filter=s.time%1440>1140||s.time%1440<360?'hue-rotate(175deg)':''
-  ;[p.hp,p.food,p.energy].forEach((value,i)=>{
-    const max=i===0?maxHP(p):100
-    label('num'+i,Math.ceil(value)+' / '+max)
-    $('bar'+i).style.width=Math.round(value/max*100)+'%'
-  })
-  const [title,...rows]=quest(s)
-  const str=title+rows.join()
-  if(str!==previousQuest){
-    previousQuest=str
-    $('quest').innerHTML='<h2>'+title+'</h2>'+rows.map(([text,count,done])=>
-      '<div class="task '+(done?'done':'')+'">'+(text.startsWith('Gather')?img(text.split(' ')[1]):'')+text+'<b>'+(count||'')+'</b></div>').join('')
-  }
-  Array.from($('hotbar').children).forEach((el,i)=>{
-    const k=slots[i]
-    el.classList.toggle('selected',s.slot===i)
-    el.querySelector('i').hidden=!recipes[k]||!!s.items[k]
-    const b=el.querySelector('b')
-    if(i===4&&b.textContent!==String(s.items.berry))b.textContent=s.items.berry
-  })
-  const target=game.nearby()
-  $('prompt').hidden=!target
-  if(target){
-    const text=game.prompt(target)
-    if($('prompt').dataset.label!==text){
-      $('prompt').dataset.label=text
-      $('prompt').innerHTML='<kbd>E</kbd> '+text
-    }
-  }
-  if(now>toastTime)$('message').hidden=true
-  if(now>=nextMap){drawMap($('radar'),s);nextMap=now+.16}
 }
 
-const btn=(id,label,primary=false)=>'<button class="action '+(primary?'primary':'')+'" data-action="'+id+'">'+label+'</button>'
-const row=(text,value)=>'<div class="row">'+text+'<b>'+value+'</b></div>'
-function close(){
-  $('overlay').hidden=true;dialog='';keys.clear();save();world.focus()
+// Synthesize short sound effects using the same audio context.
+function beep(freq = 440, length = 0.09, type = 'triangle') {
+  if (!sound || !window.AudioContext) return
+  audio ??= new AudioContext()
+  const a = audio.createOscillator(), v = audio.createGain()
+  a.type = type
+  a.frequency.value = freq
+  v.gain.setValueAtTime(0.09, audio.currentTime)
+  v.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + length)
+  a.connect(v)
+  v.connect(audio.destination)
+  a.start()
+  a.stop(audio.currentTime + length)
 }
-// Pause play and build the requested panel, optionally highlighting a recipe.
-function show(id,focus){
-  keys.clear();resetStick()
-  dialog=id;$('tip').hidden=true
-  const s=game.s,p=s.player,bag=s.items
-  let title='',body=''
-  const inventory=['wood','stone','berry','crystal']
-  const places=shrines.map((sh,i)=>row(sh.name+' Ruins',s.objects.find(o=>o.shrine===i)?.depleted?'Collected':sh.hint)).join('')
-  switch(id){
-    case 'settings':
-      title='Game paused'
-      body=btn('resume','Resume',true)+btn('sound','Sound effects • '+(sound?'On':'Off'))+btn('help','How to play')+
-        btn('save','Save game')+btn('confirm','New game')
-      break
-    case 'confirm':
-      title='Start over?'
-      body='<p>Your saved Wildlands adventure will be replaced with a new world.</p>'+btn('reset','Start new game')+btn('settings','Keep playing',true)
-      break
-    case 'help':
-      title='How to play'
-      body='<p>You wake up with no memory and no gear. Gather wood from trees and stone from rocks. Use a pickaxe to recover three crystals and restore the ancient portal.</p>'+
-        [['Move','WASD / Arrows'],['Sprint','Shift'],['Dodge','Q'],['Interact / Gather','E / Click nearby'],['Attack','Space / Click'],['Quick slots','1 – 7'],['Backpack / Craft','B / C'],['Map / Help','M / H'],['Pause / Back','Esc']].map(a=>row(...a)).join('')+
-        '<p>Hold E to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>'+btn('resume','Back to the Wildlands',true)
-      break
-    case 'pack':
-      title=img('pack')+'Backpack'
-      body=row('Level '+p.level,p.xp+' / '+45*p.level+' XP')+
-        inventory.map(k=>row(img(k)+names[k],bag[k])).join('')+
-        '<p>Gear</p>'+['axe','pick','sword','armor'].filter(k=>bag[k]).map(k=>row(img(k)+names[k],k==='armor'?'Equipped':'Ready')).join('')+
-        (bag.berry?btn('eat','Eat berries • +25 HP, +32 hunger'):'')+btn('craft','Crafting',true)
-      break
-    case 'craft':
-      title=img('craft')+'Crafting'
-      body='<div class="materials">'+img('wood')+' '+bag.wood+' Wood　 '+img('stone')+' '+bag.stone+' Stone</div>'+
-      Object.entries(recipes).map(([k,[w,r,info]])=>{
-        const ready=bag.wood>=w&&bag.stone>=r
-        return '<button class="recipe '+(k===focus?'chosen':'')+'" data-recipe="'+k+'">'+img(k)+
-          '<div>'+names[k]+'<small>'+info+'</small></div><b class="'+(ready?'ok':'')+'">'+
-          (bag[k]?'Owned':w+img('wood')+' '+r+img('stone'))+'</b></button>'
-      }).join('')+'<p id="feedback">Select a recipe to craft or build.</p>'
-      break
-    case 'map':
-      title=img('map')+'Wildlands'
-      body='<canvas id="atlas" width="434" height="434"></canvas>'+places+'<p>You are the white arrow. Red dots mark hostile creatures.</p>'
-      break
-    case 'sign':
-      title='Trail marker'
-      body='<p>To the east lies the ancient portal. Follow the trails to the three crystal ruins.</p>'+places+btn('map','View map',true)
-      break
-    case 'obelisk':
-      title='Ancient inscription'
-      body='<p>“We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.”</p><p>“First came the dawn, then the silver dusk. Only in darkness did the stars appear.”</p>'
-      break
-    case 'locked':
-      title=img('portal')+'Ancient portal'
-      body='<p>The gate flickers. Its three crystal sockets hold no steady light. Craft a pickaxe, then mine a crystal at each ruin.</p>'+places+btn('map','Find ruins',true)
-      break
-    case 'puzzle':
-      game.runes=[]
-      title='The three lights'
-      body='<p>“First came the dawn, then the silver dusk. Only in darkness did the stars appear.”</p><p>Touch the runes in order. A guardian awaits. Prepare a sword and armor before waking it.</p><div class="runes">'+['Star','Moon','Sun'].map(k=>btn(k,k)).join('')+'</div><p id="sequence">◇　◇　◇</p>'+btn('craft','Craft gear')
-      break
-    case 'death':
-      title='You fell in battle'
-      body='<p>You wake at your checkpoint. Your supplies and crystals are safe.</p>'+btn('resume','Try again',true)
-      break
-    case 'complete':
-      title='Wildlands restored'
-      body='<p>The Warden falls silent. Light returns to the ancient gate, and the rift above the forest heals.</p>'+row('Day',day(s))+row('Level',p.level)+row('Crystals','3 / 3')+'<p>You have completed the Wildlands. Your camp and the forest are yours to explore.</p>'+btn('resume','Keep exploring',true)
-      break
-  }
-  $('panel').innerHTML='<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">'+title+'</h2>'+body
-  $('panel').scrollTop=0;$('overlay').hidden=false
-  if(id==='map')drawMap($('atlas'),s,true)
+
+// Use game time so messages stay visible while a menu is open.
+function toast(text) {
+  $('message').textContent = text
+  $('message').hidden = false
+  toastTime = now + 2.25
 }
-// Combine keyboard and touch input into a single movement vector.
-function movement(){
-  const down=(...codes)=>Number(codes.some(c=>keys.has(c)))
-  return [stickX+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),stickY+down('KeyS','ArrowDown')-down('KeyW','ArrowUp')]
-}
-// Route button presses and keyboard shortcuts through the same actions.
-function action(id){
-  started=true
-  if(['Star','Moon','Sun'].includes(id)){
-    if(!game.activateRune(id)){
-      $('sequence').textContent='The light fades. Try again.';beep(110);return
-    }
-    $('sequence').textContent=game.runes.join(' • ');beep(330+game.runes.length*150)
-    if(game.s.stage===1)close()
+
+// Turn game events into sounds, particles, messages and dialogs.
+function emit(type, data, extra) {
+  if (type === 'panel') return show(data, extra)
+
+  if (type === 'win') {
+    beep(880, 0.6)
+    show('complete')
+    save()
     return
   }
-  switch(id){
-    case 'resume':close();break
-    case 'reset':game=new Game(newGame(),emit);fx=[];nextMap=now;toast('Welcome to the Wildlands');close();break
-    case 'save':close();toast('Game saved');break
-    case 'sound':sound=!sound;show('settings');break
-    case 'attack':game.attack();return
-    case 'interact':game.interact();return
-    case 'dash':game.dodge(...movement());return
-    case 'eat':close();game.select(4);break
-    default:if(dialog===id)close();else show(id)
+
+  if (type === 'message') toast(data)
+
+  if (type === 'level') {
+    beep(760, 0.5)
+    toast(
+      'Level ' + data +
+      (data === 2 ? ' • Longer dodge protection' : ' • Health and damage increased'))
+  }
+
+  if (type === 'strike') beep(125)
+
+  if (type === 'burst') {
+    for (let i = 0; i < 14; i++)
+      fx.push({
+        x: data.x,
+        y: data.y - 8,
+        vx: Math.random() * 65 - 32,
+        vy: -Math.random() * 63,
+        life: 0.32,
+        color: ({wood: '#ffe58d', stone: '#dadbec', crystal: '#8effff', berry: '#ff3554'})[extra]
+      })
+  }
+
+  if (['loot', 'hurt', 'damage'].includes(type)) {
+    const good = type === 'loot'
+    beep(good ? 630 : 85, 0.19)
+    fx.push({
+      text: extra,
+      x: data.x,
+      y: data.y - 40,
+      vy: -21,
+      vx: 0,
+      color: good ? '#ffe786' : '#ff8686',
+      life: 1.1
+    })
+  }
+}
+
+// Scale the canvas and interface independently to fit the viewport.
+function resize() {
+  const portrait = innerWidth < innerHeight
+  const scale =
+    clamp(Math.min(innerWidth / (portrait ? 610 : 1040), innerHeight / 620), 0.48, 1.15)
+  document.documentElement.style.setProperty('--scale', Math.min(1, scale))
+  const zoom = portrait ? innerWidth / 370 : Math.min(innerWidth / 620, innerHeight / 348)
+  world.width = Math.round(innerWidth / zoom)
+  world.height = Math.round(innerHeight / zoom)
+}
+
+// Build the meters and quick slots once the sprite sheets are ready.
+function setup() {
+  document.querySelectorAll('[data-icon]').forEach(i => i.src = icons[i.dataset.icon])
+  $('meters').innerHTML =
+    ['heart', 'food', 'energy']
+      .map(
+        (k, i) => '<div class="meter" title="' + ['Health', 'Hunger', 'Stamina'][i] + '">' +
+          img(k) + '<div class="bar" style="--color:' + ['#ed4552', '#ffa53a', '#3faff4'][i] +
+          '"><div id="bar' + i + '"></div><span id="num' + i + '"></span></div></div>')
+      .join('')
+
+  $('hotbar').innerHTML =
+    slots
+      .map(
+        (k, i) => '<button data-slot="' + i + '" class="slot" aria-label="' + names[k] + '">' +
+          img(k) + '<span>' + (i + 1) + '</span><b></b><i class="lock"></i></button>')
+      .join('')
+
+  $('hotbar').onpointerover = e => {
+    const slot = e.target.closest('.slot')
+    if (!slot || e.pointerType === 'touch') return
+    const k = slots[slot.dataset.slot]
+    $('tip').textContent = names[k] + (recipes[k] && !game.s.items[k] ? ' • Craft' : '')
+    $('tip').hidden = false
+  }
+  $('hotbar').onpointerleave = () => $('tip').hidden = true
+  $('loading').hidden = true
+  $('hud').hidden = false
+}
+
+let previousQuest = ''
+
+// Refresh player stats and prompts each frame, with less frequent map updates.
+function hud() {
+  const s = game.s, p = s.player
+  const label = (id, value) => {
+    if ($(id).textContent !== value) $(id).textContent = value
+  }
+
+  label('level', 'Lv. ' + p.level)
+  label('time', timeString(s))
+  label('day', 'Day ' + day(s))
+  $('clock').firstChild.style.filter =
+    s.time % 1440 > 1140 || s.time % 1440 < 360 ? 'hue-rotate(175deg)' : ''
+
+  ;[p.hp, p.food, p.energy].forEach((value, i) => {
+    const max = i === 0 ? maxHP(p) : 100
+    label('num' + i, Math.ceil(value) + ' / ' + max)
+    $('bar' + i).style.width = Math.round(value / max * 100) + '%'
+  })
+
+  // Rebuild the quest panel only when its objectives or counters change.
+  const [title, ...rows] = quest(s)
+  const str = title + rows.join()
+  if (str !== previousQuest) {
+    previousQuest = str
+    $('quest').innerHTML = '<h2>' + title + '</h2>' +
+      rows
+        .map(
+          ([text, count, done]) => '<div class="task ' + (done ? 'done' : '') + '">' +
+            (text.startsWith('Gather') ? img(text.split(' ')[1]) : '') + text + '<b>' +
+            (count || '') + '</b></div>')
+        .join('')
+  }
+
+  Array.from($('hotbar').children).forEach((el, i) => {
+    const k = slots[i]
+    el.classList.toggle('selected', s.slot === i)
+    el.querySelector('i').hidden = !recipes[k] || !!s.items[k]
+    const b = el.querySelector('b')
+    if (i === 4 && b.textContent !== String(s.items.berry)) b.textContent = s.items.berry
+  })
+
+  const target = game.nearby()
+  $('prompt').hidden = !target
+  if (target) {
+    const text = game.prompt(target)
+    if ($('prompt').dataset.label !== text) {
+      $('prompt').dataset.label = text
+      $('prompt').innerHTML = '<kbd>E</kbd> ' + text
+    }
+  }
+
+  if (now > toastTime) $('message').hidden = true
+  if (now >= nextMap) {
+    drawMap($('radar'), s)
+    nextMap = now + 0.16
+  }
+}
+
+const btn = (id, label, primary = false) => '<button class="action ' + (primary ? 'primary' : '') +
+  '" data-action="' + id + '">' + label + '</button>'
+
+const row = (text, value) => '<div class="row">' + text + '<b>' + value + '</b></div>'
+
+// Clear held keys before returning control to the player.
+function close() {
+  $('overlay').hidden = true
+  dialog = ''
+  keys.clear()
+  save()
+  world.focus()
+}
+
+// Pause play and build the requested panel, optionally highlighting a recipe.
+function show(id, focus) {
+  keys.clear()
+  resetStick()
+  dialog = id
+  $('tip').hidden = true
+  const s = game.s, p = s.player, bag = s.items
+  let title = '', body = ''
+  const inventory = ['wood', 'stone', 'berry', 'crystal']
+  const places = shrines
+    .map(
+      (sh, i) => row(
+        sh.name + ' Ruins',
+        s.objects.find(o => o.shrine === i)?.depleted ? 'Collected' : sh.hint))
+    .join('')
+
+  switch (id) {
+    case 'settings':
+      title = 'Game paused'
+      body = btn('resume', 'Resume', true) +
+        btn('sound', 'Sound effects • ' + (sound ? 'On' : 'Off')) + btn('help', 'How to play') +
+        btn('save', 'Save game') + btn('confirm', 'New game')
+      break
+
+    case 'confirm':
+      title = 'Start over?'
+      body = '<p>Your saved Wildlands adventure will be replaced with a new world.</p>' +
+        btn('reset', 'Start new game') + btn('settings', 'Keep playing', true)
+      break
+
+    case 'help':
+      title = 'How to play'
+      body =
+        '<p>You wake up with no memory and no gear. Gather wood from trees and stone from rocks. Use a pickaxe to recover three crystals and restore the ancient portal.</p>' +
+        [
+          ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
+          ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
+          ['Quick slots', '1 – 7'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
+          ['Pause / Back', 'Esc']
+        ].map(a => row(...a))
+          .join('') +
+        '<p>Hold E to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>' +
+        btn('resume', 'Back to the Wildlands', true)
+      break
+
+    case 'pack':
+      title = img('pack') + 'Backpack'
+      body = row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
+        inventory.map(k => row(img(k) + names[k], bag[k])).join('') + '<p>Gear</p>' +
+        ['axe', 'pick', 'sword', 'armor']
+          .filter(k => bag[k])
+          .map(k => row(img(k) + names[k], k === 'armor' ? 'Equipped' : 'Ready'))
+          .join('') +
+        (bag.berry ? btn('eat', 'Eat berries • +25 HP, +32 hunger') : '') +
+        btn('craft', 'Crafting', true)
+      break
+
+    case 'craft':
+      title = img('craft') + 'Crafting'
+      body = '<div class="materials">' + img('wood') + ' ' + bag.wood + ' Wood　 ' + img('stone') +
+        ' ' + bag.stone + ' Stone</div>' +
+        Object.entries(recipes)
+          .map(([k, [w, r, info]]) => {
+            const ready = bag.wood >= w && bag.stone >= r
+            return '<button class="recipe ' + (k === focus ? 'chosen' : '') + '" data-recipe="' +
+              k + '">' + img(k) + '<div>' + names[k] + '<small>' + info +
+              '</small></div><b class="' + (ready ? 'ok' : '') + '">' +
+              (bag[k] ? 'Owned' : w + img('wood') + ' ' + r + img('stone')) + '</b></button>'
+          })
+          .join('') +
+        '<p id="feedback">Select a recipe to craft or build.</p>'
+      break
+
+    case 'map':
+      title = img('map') + 'Wildlands'
+      body = '<canvas id="atlas" width="434" height="434"></canvas>' + places +
+        '<p>You are the white arrow. Red dots mark hostile creatures.</p>'
+      break
+
+    case 'sign':
+      title = 'Trail marker'
+      body =
+        '<p>To the east lies the ancient portal. Follow the trails to the three crystal ruins.</p>' +
+        places + btn('map', 'View map', true)
+      break
+
+    case 'obelisk':
+      title = 'Ancient inscription'
+      body =
+        '<p>“We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.”</p><p>“First came the dawn, then the silver dusk. Only in darkness did the stars appear.”</p>'
+      break
+
+    case 'locked':
+      title = img('portal') + 'Ancient portal'
+      body =
+        '<p>The gate flickers. Its three crystal sockets hold no steady light. Craft a pickaxe, then mine a crystal at each ruin.</p>' +
+        places + btn('map', 'Find ruins', true)
+      break
+
+    case 'puzzle':
+      game.runes = []
+      title = 'The three lights'
+      body =
+        '<p>“First came the dawn, then the silver dusk. Only in darkness did the stars appear.”</p><p>Touch the runes in order. A guardian awaits. Prepare a sword and armor before waking it.</p><div class="runes">' +
+        ['Star', 'Moon', 'Sun'].map(k => btn(k, k)).join('') +
+        '</div><p id="sequence">◇　◇　◇</p>' + btn('craft', 'Craft gear')
+      break
+
+    case 'death':
+      title = 'You fell in battle'
+      body = '<p>You wake at your checkpoint. Your supplies and crystals are safe.</p>' +
+        btn('resume', 'Try again', true)
+      break
+
+    case 'complete':
+      title = 'Wildlands restored'
+      body =
+        '<p>The Warden falls silent. Light returns to the ancient gate, and the rift above the forest heals.</p>' +
+        row('Day', day(s)) + row('Level', p.level) + row('Crystals', '3 / 3') +
+        '<p>You have completed the Wildlands. Your camp and the forest are yours to explore.</p>' +
+        btn('resume', 'Keep exploring', true)
+      break
+  }
+
+  $('panel').innerHTML =
+    '<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">' +
+    title + '</h2>' + body
+  $('panel').scrollTop = 0
+  $('overlay').hidden = false
+  if (id === 'map') drawMap($('atlas'), s, true)
+}
+
+// Combine keyboard and touch input into a single movement vector.
+function movement() {
+  const down = (...codes) => Number(codes.some(c => keys.has(c)))
+  return [
+    stickX + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
+    stickY + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp')
+  ]
+}
+
+// Route button presses and keyboard shortcuts through the same actions.
+function action(id) {
+  started = true
+  if (['Star', 'Moon', 'Sun'].includes(id)) {
+    if (!game.activateRune(id)) {
+      $('sequence').textContent = 'The light fades. Try again.'
+      beep(110)
+      return
+    }
+    $('sequence').textContent = game.runes.join(' • ')
+    beep(330 + game.runes.length * 150)
+    if (game.s.stage === 1) close()
+    return
+  }
+
+  switch (id) {
+    case 'resume':
+      close()
+      break
+
+    case 'reset':
+      game = new Game(newGame(), emit)
+      fx = []
+      nextMap = now
+      toast('Welcome to the Wildlands')
+      close()
+      break
+
+    case 'save':
+      close()
+      toast('Game saved')
+      break
+
+    case 'sound':
+      sound = !sound
+      show('settings')
+      break
+
+    case 'attack':
+      game.attack()
+      return
+
+    case 'interact':
+      game.interact()
+      return
+
+    case 'dash':
+      game.dodge(...movement())
+      return
+
+    case 'eat':
+      close()
+      game.select(4)
+      break
+
+    default:
+      if (dialog === id)
+        close()
+      else
+        show(id)
   }
   beep()
 }
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button')
-  if(!b){if(e.target===$('overlay'))close();return}
-  started=true
-  const {slot,recipe,action:id}=b.dataset
-  if(slot!==undefined){game.select(+slot);beep();return}
-  if(recipe){
-    if(game.s.items[recipe]){$('feedback').textContent='Already crafted.';return}
-    if(game.craft(recipe)){beep(660);close()}
-    else{$('feedback').textContent=$('message').textContent;beep(100)}
+
+// One listener handles buttons even when a dialog replaces its contents.
+document.addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (!b) {
+    if (e.target === $('overlay')) close()
     return
   }
-  if(id)action(id)
+  started = true
+
+  const {slot, recipe, action: id} = b.dataset
+  if (slot !== undefined) {
+    game.select(+slot)
+    beep()
+    return
+  }
+
+  if (recipe) {
+    if (game.s.items[recipe]) {
+      $('feedback').textContent = 'Already crafted.'
+      return
+    }
+    if (game.craft(recipe)) {
+      beep(660)
+      close()
+    } else {
+      $('feedback').textContent = $('message').textContent
+      beep(100)
+    }
+    return
+  }
+  if (id) action(id)
 })
+
 // Convert a screen tap to world coordinates to distinguish interaction from attack.
-world.addEventListener('pointerdown',e=>{
-  if(!camera||dialog)return
-  started=true
-  const pos={x:e.clientX*world.width/innerWidth+camera.x,y:e.clientY*world.height/innerHeight+camera.y}
-  const o=game.nearby()
-  if(o&&Math.abs(pos.x-o.x)<o.size*.55+6&&pos.y>o.y-o.size-10&&pos.y<o.y+9)game.interact(o)
-  else game.attack()
+world.addEventListener('pointerdown', e => {
+  if (!camera || dialog) return
+  started = true
+  const pos = {
+    x: e.clientX * world.width / innerWidth + camera.x,
+    y: e.clientY * world.height / innerHeight + camera.y
+  }
+  const o = game.nearby()
+  if (
+    o && Math.abs(pos.x - o.x) < o.size * 0.55 + 6 && pos.y > o.y - o.size - 10 && pos.y < o.y + 9)
+    game.interact(o)
+  else
+    game.attack()
 })
-const shortcuts={KeyC:'craft',KeyB:'pack',KeyM:'map',KeyH:'help',KeyQ:'dash',Escape:'settings'}
-addEventListener('keydown',e=>{
-  if(!game||e.ctrlKey||e.altKey||e.metaKey)return
-  const c=e.code
-  if(c==='Space'||c.startsWith('Arrow'))e.preventDefault()
-  if(e.repeat)return
-  if(c==='Escape'&&dialog)return close()
-  if(shortcuts[c]&&(!dialog||dialog===shortcuts[c]))return action(shortcuts[c])
-  if(dialog)return
-  started=true
+
+const shortcuts = {
+  KeyC: 'craft',
+  KeyB: 'pack',
+  KeyM: 'map',
+  KeyH: 'help',
+  KeyQ: 'dash',
+  Escape: 'settings'
+}
+
+addEventListener('keydown', e => {
+  if (!game || e.ctrlKey || e.altKey || e.metaKey) return
+  const c = e.code
+  if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
+
+  // The game loop handles held keys independently of keyboard repeat speed.
+  if (e.repeat) return
+  if (c === 'Escape' && dialog) return close()
+  if (shortcuts[c] && (!dialog || dialog === shortcuts[c])) return action(shortcuts[c])
+  if (dialog) return
+  started = true
   keys.add(c)
-  if(/^Digit[1-7]$/.test(c))game.select(Number(c.slice(-1))-1)
-  if(c==='KeyE')game.interact()
-  if(c==='Space')game.attack()
+  if (/^Digit[1-7]$/.test(c)) game.select(Number(c.slice(-1)) - 1)
+  if (c === 'KeyE') game.interact()
+  if (c === 'Space') game.attack()
 })
-addEventListener('keyup',e=>keys.delete(e.code))
-function resetStick(){
-  stickX=stickY=0;$('stick').firstChild.style.transform=''
+
+addEventListener('keyup', e => keys.delete(e.code))
+
+function resetStick() {
+  stickX = stickY = 0
+  $('stick').firstChild.style.transform = ''
 }
+
 // Limit joystick input to a unit circle even when the pointer leaves the pad.
-function stick(e){
-  const r=$('stick').getBoundingClientRect()
-  let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1
-  const len=Math.max(1,Math.hypot(x,y))
-  stickX=x/len;stickY=y/len
-  $('stick').firstChild.style.transform='translate('+stickX*38+'px,'+stickY*38+'px)'
+function stick(e) {
+  const r = $('stick').getBoundingClientRect()
+  let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1
+  const len = Math.max(1, Math.hypot(x, y))
+  stickX = x / len
+  stickY = y / len
+  $('stick').firstChild.style.transform = 'translate(' + stickX * 38 + 'px,' + stickY * 38 + 'px)'
 }
-$('stick').onpointerdown=e=>{started=true;e.target.setPointerCapture(e.pointerId);stick(e)}
-$('stick').onpointermove=e=>{if(e.target.hasPointerCapture(e.pointerId))stick(e)}
-$('stick').onlostpointercapture=resetStick
-addEventListener('resize',resize)
-addEventListener('pagehide',save)
-addEventListener('blur',()=>{keys.clear();resetStick();save()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!dialog)show('settings')})
+
+$('stick').onpointerdown = e => {
+  started = true
+  e.target.setPointerCapture(e.pointerId)
+  stick(e)
+}
+
+$('stick').onpointermove = e => {
+  if (e.target.hasPointerCapture(e.pointerId)) stick(e)
+}
+
+$('stick').onlostpointercapture = resetStick
+
+addEventListener('resize', resize)
+addEventListener('pagehide', save)
+
+addEventListener('blur', () => {
+  keys.clear()
+  resetStick()
+  save()
+})
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && started && !dialog) show('settings')
+})
 
 // Advance the simulation and render each frame unless a dialog is open.
-function frame(timestamp){
-  const dt=Math.min(.04,(timestamp-last)/1000)
-  last=timestamp
-  if(!dialog){
-    now+=dt
-    if(started){
-      game.update(dt,...movement(),keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stickX,stickY)>.9)
-      if(keys.has('KeyE')&&!game.cool&&game.nearby())game.interact()
-      if(keys.has('Space'))game.attack()
-      if(now>saveAt){saveAt=now+4;save()}
+function frame(timestamp) {
+  // Cap long frames to prevent jumps when the tab regains focus.
+  const dt = Math.min(0.04, (timestamp - last) / 1000)
+  last = timestamp
+  if (!dialog) {
+    now += dt
+    if (started) {
+      game.update(
+        dt, ...movement(),
+        keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickX, stickY) > 0.9)
+      if (keys.has('KeyE') && !game.cool && game.nearby()) game.interact()
+      if (keys.has('Space')) game.attack()
+
+      if (now > saveAt) {
+        saveAt = now + 4
+        save()
+      }
     }
-    for(const a of fx){a.life-=dt;a.x+=dt*a.vx;a.y+=dt*a.vy;if(!a.text)a.vy+=dt*180}
-    fx=fx.filter(a=>a.life>0)
-    camera=paint(g,game,now,fx)
+
+    for (const a of fx) {
+      a.life -= dt
+      a.x += dt * a.vx
+      a.y += dt * a.vy
+      if (!a.text) a.vy += dt * 180
+    }
+    fx = fx.filter(a => a.life > 0)
+
+    camera = paint(g, game, now, fx)
     hud()
   }
+
   requestAnimationFrame(frame)
 }
-await Promise.all([loadArt(),document.fonts.load('18px Pixel')])
-game=new Game(load(),emit)
-setup();resize();requestAnimationFrame(frame)
+
+// Wait for both sprites and text metrics before drawing the first frame.
+await Promise.all([loadArt(), document.fonts.load('18px Pixel')])
+game = new Game(load(), emit)
+setup()
+resize()
+
+requestAnimationFrame(frame)
