@@ -19,6 +19,21 @@ Start by walking up to a tree and holding **E** to gather wood. Do the same at a
 
 On touchscreens use the joystick, action buttons and quick slots. Tap the minimap to open the full map.
 
+### Xbox controller (USB)
+
+Connect the controller, focus the game tab and press a button. The game switches its hints automatically when the browser reports a controller with the standard Gamepad API layout. Use the keyboard or mouse to switch back. Disconnecting the active controller pauses the game.
+
+| Action | Xbox controls |
+| --- | --- |
+| Move, sprint | Left stick, hold LT or click and hold the left stick |
+| Interact, gather | A, hold to gather |
+| Attack, dodge | X or RT to attack, B to dodge |
+| Cycle equipped tools and weapons | LB / RB or D-pad left / right |
+| Backpack, craft, eat berries | Y, D-pad up, D-pad down |
+| Map, pause, help | View, Menu, click the right stick |
+| Navigate menus and rune choices | D-pad or left stick |
+| Confirm, close, scroll | A, B, right stick |
+
 Progress saves automatically in the current browser on this address. Use the gear menu to save manually or start a new world. A shelter changes your respawn point. A campfire restores health.
 
 Run `npm test` to check the game logic. See [asset credits and prompts](docs/ART.md) for the artwork and font.
@@ -35,6 +50,7 @@ Wild-Portal/
 │   │   └── style.css       Interface and responsive layouts
 │   ├── js/
 │   │   ├── main.js         Game loop, controls, menus and saves
+│   │   ├── gamepad.js      Controller input and menu navigation
 │   │   ├── game.js         Player actions and progression
 │   │   ├── world.js        World generation and landmarks
 │   │   ├── terrain.js      Terrain rendering
@@ -43,7 +59,7 @@ Wild-Portal/
 │       ├── fonts/          Local font and license
 │       └── sprites/        Character, environment and item sheets
 ├── server/index.js         Local HTTP server
-├── tests/game.test.js      Gameplay tests
+├── tests/                  Gameplay and controller tests
 ├── docs/ART.md             Artwork credits and prompts
 ├── package.json            Start and test commands
 └── README.md

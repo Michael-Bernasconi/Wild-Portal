@@ -1,12 +1,16 @@
 import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots} from './game.js'
 import {shrines, distance, clamp} from './world.js'
 import {loadArt, paint, drawMap, icons} from './art.js'
+import {Controller} from './gamepad.js'
 
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
 const key = 'wild-portal-v1'
 const img = k => '<img alt="" src="' + icons[k] + '">'
 const keys = new Set()
+const controller = new Controller()
+let pad = {x: 0, y: 0}
+let usingPad = false
 
 let game, dialog = '', camera, now = 0, last = 0, fx = [], saveAt = 0, nextMap = 0, toastTime = 0
 let sound = true, audio, stickX = 0, stickY = 0, started = false
@@ -170,7 +174,7 @@ function hud() {
   })
 
   // Rebuild the quest panel only when its objectives or counters change.
-  const [title, ...rows] = quest(s)
+  const [title, ...rows] = quest(s, usingPad)
   const str = title + rows.join()
   if (str !== previousQuest) {
     previousQuest = str
@@ -197,7 +201,7 @@ function hud() {
     const text = game.prompt(target)
     if ($('prompt').dataset.label !== text) {
       $('prompt').dataset.label = text
-      $('prompt').innerHTML = '<kbd>E</kbd> ' + text
+      $('prompt').innerHTML = '<kbd>' + (usingPad ? 'A' : 'E') + '</kbd> ' + text
     }
   }
 
@@ -263,7 +267,15 @@ function show(id, focus) {
           ['Pause / Back', 'Esc']
         ].map(a => row(...a))
           .join('') +
-        '<p>Hold E to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>' +
+        '<h3>Xbox controller</h3>' +
+        [
+          ['Move', 'Left stick'], ['Sprint', 'LT / Hold LS'], ['Dodge', 'B'],
+          ['Interact / Gather', 'A'], ['Attack', 'X / RT'], ['Switch gear', 'LB / RB'],
+          ['Backpack', 'Y'], ['Craft', 'D-pad ↑'], ['Eat berries', 'D-pad ↓'],
+          ['Map / Pause', 'View / Menu'], ['Help', 'Press RS'], ['Navigate', 'D-pad / Left stick'],
+          ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
+        ].map(a => row(...a)).join('') +
+        '<p>Hold E or A to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>' +
         btn('resume', 'Back to the Wildlands', true)
       break
 
@@ -352,14 +364,15 @@ function show(id, focus) {
   $('panel').scrollTop = 0
   $('overlay').hidden = false
   if (id === 'map') drawMap($('atlas'), s, true)
+  if (usingPad) highlightChoice()
 }
 
-// Combine keyboard and touch input into a single movement vector.
+// Combine keyboard, touch and controller input into a single movement vector.
 function movement() {
   const down = (...codes) => Number(codes.some(c => keys.has(c)))
   return [
-    stickX + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
-    stickY + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp')
+    pad.x + stickX + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
+    pad.y + stickY + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp')
   ]
 }
 
@@ -487,6 +500,7 @@ const shortcuts = {
 
 addEventListener('keydown', e => {
   if (!game || e.ctrlKey || e.altKey || e.metaKey) return
+  setControllerHints(false)
   const c = e.code
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault()
 
@@ -544,19 +558,105 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && started && !dialog) show('settings')
 })
 
+// Show shortcuts for the most recently used device.
+function setControllerHints(enabled) {
+  if (enabled === usingPad) return
+  usingPad = enabled
+  document.body.classList.toggle('gamepad', enabled)
+  $('prompt').dataset.label = ''
+  $('tip').hidden = true
+  for (const hint of document.querySelectorAll('[data-pad]')) {
+    hint.dataset.keyboard ??= hint.textContent
+    hint.textContent = enabled ? hint.dataset.pad : hint.dataset.keyboard
+  }
+  if (enabled && dialog) highlightChoice()
+}
+
+addEventListener('pointerdown', () => setControllerHints(false), true)
+
+// Keep the initial selection on the safe choice in the new-game confirmation.
+function highlightChoice(step = 0) {
+  const panel = $('panel')
+  const buttons = Array.from(panel.querySelectorAll('.action, .recipe'))
+  if (!buttons.length) return
+
+  const current = panel.querySelector('.pad-focus')
+  const initial = panel.querySelector('.chosen, .primary') ?? buttons[0]
+  const index = buttons.indexOf(current ?? initial)
+  const next = buttons[(index + step + buttons.length) % buttons.length]
+  current?.classList.remove('pad-focus')
+  next.classList.add('pad-focus')
+  if (step) next.scrollIntoView({block: 'nearest'})
+}
+
+// Cycling gear must never consume food or place buildings.
+function cycleGear(direction) {
+  const gear = slots.filter(key => key !== 'berry' && game.s.items[key])
+  const current = gear.indexOf(slots[game.s.slot])
+  const next = gear[(current + direction + gear.length) % gear.length]
+  game.select(slots.indexOf(next))
+  toast(names[next])
+}
+
+// Poll while paused as well, so every dialog works without a keyboard.
+function pollController(timestamp, dt) {
+  if (!document.hasFocus()) {
+    pad = {x: 0, y: 0}
+    return
+  }
+
+  let pads
+  try {
+    pads = navigator.getGamepads?.() ?? []
+  } catch {
+    // Some browser contexts restrict access to gamepads.
+    pads = []
+  }
+  pad = controller.read(pads, dialog, timestamp)
+  if (pad.disconnected && usingPad) {
+    setControllerHints(false)
+    if (started && !dialog) show('settings')
+    return
+  }
+  if (!pad.active) return
+  setControllerHints(true)
+  started = true
+
+  if (dialog) {
+    if (pad.command === 'resume') return close()
+    if (pad.command === 'confirmChoice') {
+      const selected = $('panel').querySelector('.pad-focus')
+      if (selected) selected.click()
+      else close()
+      return
+    }
+    if (pad.step) highlightChoice(pad.step)
+    if (pad.scroll) $('panel').scrollTop += pad.scroll * dt * 500
+    return
+  }
+
+  if (pad.command === 'next') cycleGear(1)
+  else if (pad.command === 'previous') cycleGear(-1)
+  else if (pad.command === 'berries') game.select(slots.indexOf('berry'))
+  else if (pad.command) action(pad.command)
+  else if (pad.interact) game.interact()
+}
+
 // Advance the simulation and render each frame unless a dialog is open.
 function frame(timestamp) {
   // Cap long frames to prevent jumps when the tab regains focus.
   const dt = Math.min(0.04, (timestamp - last) / 1000)
   last = timestamp
+  pollController(timestamp, dt)
   if (!dialog) {
     now += dt
     if (started) {
       game.update(
         dt, ...movement(),
-        keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickX, stickY) > 0.9)
-      if (keys.has('KeyE') && !game.cool && game.nearby()) game.interact()
-      if (keys.has('Space')) game.attack()
+        pad.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickX, stickY) > 0.9)
+      if ((keys.has('KeyE') || (pad.gather && !pad.interact)) && !game.cool && game.nearby())
+        game.interact()
+      if (!dialog && (keys.has('Space') || pad.attack)) game.attack()
 
       if (now > saveAt) {
         saveAt = now + 4

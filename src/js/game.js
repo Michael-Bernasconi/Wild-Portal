@@ -65,7 +65,7 @@ export const timeString = s => [Math.floor(s.time / 60) % 24, Math.floor(s.time)
                                  .join(':')
 
 // Derive the current objective from gathered resources, gear and portal progress.
-export function quest(s) {
+export function quest(s, usingPad = false) {
   const count = (label, n, m) => [label, Math.min(n, m) + '/' + m, n >= m]
   if (!s.items.pick) {
     if (s.gathered.wood < 4 || s.gathered.stone < 3)
@@ -73,10 +73,11 @@ export function quest(s) {
         'First Steps', count('Gather wood', s.gathered.wood, 4),
         count('Gather stone', s.gathered.stone, 3)
       ]
-    return ['Tools of Survival', ['Craft a pickaxe', 'C']]
+    return ['Tools of Survival', ['Craft a pickaxe', usingPad ? '↑' : 'C']]
   }
   if (s.items.crystal < 3)
-    return ['Lost Relics', count('Mine crystals', s.items.crystal, 3), ['Find ruins on map', 'M']]
+    return ['Lost Relics', count('Mine crystals', s.items.crystal, 3),
+      ['Find ruins on map', usingPad ? 'View' : 'M']]
   return [
     ['Ancient Echoes', ['Solve the portal puzzle']], ['The Guardian', ['Defeat the Warden']],
     ['One Last Step', ['Stabilize the portal']], ['Wildlands Restored', ['Explore freely']]
@@ -186,7 +187,7 @@ export class Game {
 
     if (this.cool > 0) return
 
-    if (t === 'crystal' && !s.items.pick) return this.message('Craft a pickaxe first • C')
+    if (t === 'crystal' && !s.items.pick) return this.message('Craft a pickaxe first')
 
     const kind = trees.includes(t) ? 'wood' :
       t === 'rock'                 ? 'stone' :
@@ -361,7 +362,8 @@ export class Game {
     if (this.dash)
       this.move(p, this.dx * dt * 240, this.dy * dt * 240)
     else if (length) {
-      const speed = (fast ? 110 : 68) * dt / length
+      // Preserve partial stick travel and cap diagonal movement at full speed.
+      const speed = (fast ? 110 : 68) * dt / Math.max(1, length)
       this.move(p, x * speed, y * speed)
       p.face = x ? (x > 0 ? 'right' : 'left') : y > 0 ? 'front' : 'back'
       this.walk += dt * (fast ? 17 : 12)
