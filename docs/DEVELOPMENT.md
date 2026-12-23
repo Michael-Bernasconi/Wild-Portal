@@ -1,6 +1,8 @@
 # Development
 
-Run `npm start` from the repository root with Node.js 20 or newer. The game has no runtime dependencies to install. Stop the server with Ctrl+C. Run `npm test` to check gameplay and controller input.
+Run `npm start` from the repository root with Node.js 20 or newer. The game has no runtime dependencies to install. Stop the server with Ctrl+C. Run `npm test` to check gameplay, controller input and audio.
+
+The Web Audio API synthesizes the music, ambience and sound effects locally. No audio files or external services are required.
 
 ## Repository layout
 
@@ -14,6 +16,7 @@ Wild-Portal/
 │   │   └── style.css       Interface and responsive layouts
 │   ├── js/
 │   │   ├── main.js         Game loop, controls, menus and saves
+│   │   ├── audio.js        Sound effects, ambience and music
 │   │   ├── gamepad.js      Controller input and menu navigation
 │   │   ├── game.js         Player actions and progression
 │   │   ├── world.js        World generation and landmarks
@@ -24,7 +27,7 @@ Wild-Portal/
 │       ├── fonts/          Local font and license
 │       └── sprites/        Character, environment and item sheets
 ├── server/index.js         Local HTTP server
-├── tests/                  Gameplay and controller tests
+├── tests/                  Gameplay, controller and audio tests
 ├── docs/                   Game guide, artwork notes and screenshots
 ├── package.json            Start and test commands
 └── README.md

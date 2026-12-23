@@ -23,6 +23,12 @@ Choose **New Game** to create a world or **Continue** to resume your last save. 
 
 Progress saves automatically in the current browser at the same address. Open the pause menu to save manually or choose **Save & return to title**. There is one save slot. Starting a new game asks for confirmation before replacing an existing adventure.
 
+### Audio
+
+Pause with **Esc** or **Menu** and open **Audio settings**. Toggle all sound or select **Effects**, **Ambience** or **Music** to cycle between 0% and 100% in 25% steps. The game saves these preferences in your browser.
+
+If you start with a controller and hear nothing, click the game or press a keyboard key once to enable browser audio.
+
 ## Controls
 
 ### Keyboard, mouse and touch
