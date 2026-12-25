@@ -11,17 +11,24 @@
   <!-- The game draws the world on canvas and overlays interactive controls in HTML. -->
   <canvas id="world" aria-label="Wild Portal game world"></canvas>
   <div id="shade"></div>
-  <!-- New Game opens the illustrated prologue. Continue restores the last location. -->
+  <!-- Both title actions open the three-slot selector. Language applies to every slot. -->
   <section id="titleScreen" aria-labelledby="gameTitle" hidden>
     <img id="titleArt" src="assets/backgrounds/title.png" alt="">
     <div id="titleMenu">
       <h1 id="gameTitle"><span>Wild</span> <span>Portal</span></h1>
       <div class="chapter">Eight Worlds</div>
       <nav aria-label="Main menu">
-        <button id="continueGame" data-action="continue" hidden>Continue</button>
+        <button id="continueGame" data-action="continue">Continue</button>
         <button data-action="new">New Game</button>
         <button data-action="help">How to Play</button>
       </nav>
+      <div id="languages" role="group" aria-label="Language">
+        <button lang="en" data-language="en">English</button>
+        <button lang="it" data-language="it">Italiano</button>
+        <button lang="fr" data-language="fr">Français</button>
+        <button lang="de" data-language="de">Deutsch</button>
+        <button lang="es" data-language="es">Español</button>
+      </div>
       <div class="menuHints">
         <kbd data-pad="D-pad">↑ ↓</kbd> Navigate
         <kbd data-pad="A">Enter</kbd> Select

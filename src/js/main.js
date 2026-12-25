@@ -8,12 +8,16 @@ import {guardCount} from './guardian.js'
 import {villageFor, shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, drawPreview, icons} from './art.js'
 import {Controller} from './gamepad.js'
+import {SaveSlots, summary} from './saves.js'
+import {t, localize, setLanguage, language} from './i18n.js'
 import {GameAudio} from './audio.js'
 
 // Look up the fixed interface elements defined in index.html.
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
-const key = 'wild-portal-v1'
+const saves = new SaveSlots()
+let activeSlot = null, pendingSlot = null
+let lastSaveOK = true
 
 // Reuse the loaded sprites when building inventory and hotbar markup.
 const img = k => '<img alt="" src="' + icons[k] + '">'
@@ -36,29 +40,93 @@ const prologue = [
   ['Echo Cave', 'Cold stone beneath my cheek. A torch at my side. Far above me, the faint sound of a bell.']
 ]
 
-// Read the save without advancing the world or overwriting it on the title screen.
-function load() {
-  try {
-    const data = JSON.parse(localStorage.getItem(key))
-    if (data?.state?.player && data.state.items && Array.isArray(data.state.objects)) {
-      audio.restore(data.sound, data.levels)
-      return data.state
-    }
-  } catch {
-    // A missing or unreadable save should never prevent a new game.
-  }
-  return null
+// Previewing another adventure never redirects the current game's autosave.
+function save() {
+  if (atTitle || activeSlot == null) return false
+  lastSaveOK = saves.write(activeSlot, {
+    state: game.s, sound: audio.enabled, levels: audio.levels,
+    intro: dialog === 'story' ? storyFrame : null
+  })
+  if (!lastSaveOK) toast('Storage unavailable • Progress is temporary')
+  return lastSaveOK
 }
 
-// Store the master switch and individual volume levels alongside the current adventure.
-function save() {
-  if (atTitle) return
+// Show local dates for new saves. Older versions did not record timestamps.
+function slotCard(record, i, fresh, preferred) {
+  const disabled = !fresh && !record?.state
+  const head = '<button class="action save-card' + (i === preferred ? ' primary' : '') +
+    '" data-action="slot-' + i + '"' + (disabled ? ' disabled' : '') + '>' +
+    '<span class="slot-number">0' + (i + 1) + '</span>'
+  if (!record?.state) {
+    return head + img(record ? 'settings' : 'tent') + '<span>' +
+      (record ? 'Unreadable save' : 'Empty slot') + '</span></button>'
+  }
+  const s = record.state, world = s.world ?? 0
+  const timestamp = new Date(record.savedAt)
+  const date = Number.isFinite(record.savedAt) && Number.isFinite(timestamp.getTime()) ?
+    new Intl.DateTimeFormat(language, {dateStyle: 'medium', timeStyle: 'short'}).format(timestamp) :
+    'Date unknown'
+  const {percent, bosses, friends} = summary(s)
+  const guardians = bosses.map(i => t(worlds[i].guardian)).join(', ')
+  const allies = friends.map(i => companions[i].name).join(', ')
+  return head + img(world === -1 ? 'cave' : 'portal' + world) +
+    '<span class="save-details"><strong>' + realm(world).name + '</strong>' +
+    '<small>' + date + '</small><small>Level ' + Number(s.player.level) + ' • Day ' + day(s) +
+    '</small><span class="save-counts"><span title="' + guardians + '">' + img('boss') + 'Bosses defeated <b>' +
+    bosses.length + '/8</b></span><span title="' + allies + '">' + img('friend0') +
+    'Companions unlocked <b>' + friends.length +
+    '/8</b></span></span><span class="story-progress"><span>Story</span>' +
+    '<progress max="100" value="' + percent + '"></progress>' + percent + '%</span>' +
+    (saves.temporary.has(i) ? '<small>Temporary save</small>' : '') + '</span></button>'
+}
+
+// Continue suggests the latest playable save. New Game prefers an empty slot.
+function slotMenu(fresh) {
+  const records = saves.list()
+  const latest = records.reduce((best, r, i) => r?.state &&
+    (best < 0 || (r.savedAt || 0) > (records[best].savedAt || 0)) ? i : best, -1)
+  const preferred = fresh ? records.findIndex(r => !r) : latest
+  return records.map((r, i) => slotCard(r, i, fresh, preferred)).join('') +
+    (!fresh && latest < 0 ? btn('new', 'New Game', true) : '') +
+    btn('resume', 'Back', preferred < 0 && fresh)
+}
+
+// Only commit to a new slot after the user picks a free one or confirms replacement.
+function openSlot(index, fresh) {
+  if (!Number.isInteger(index) || index < 0 || index > 2) return
+  const record = saves.read(index)
+  if (fresh && record && dialog !== 'confirm') {
+    pendingSlot = index
+    return show('confirm')
+  }
+  if (!fresh && !record?.state) return
   try {
-    localStorage.setItem(key, JSON.stringify({
-      state: game.s, sound: audio.enabled, levels: audio.levels
-    }))
+    game = new Game(fresh ? newGame(undefined, -1) : record.state, emit)
   } catch {
-    toast('Storage unavailable • Progress is temporary')
+    return show('invalid')
+  }
+  if (!fresh) audio.restore(record.sound, record.levels)
+  activeSlot = index
+  pendingSlot = null
+  const intro = fresh ? 0 : record.intro
+  enterWorld(Number.isInteger(intro) && prologue[intro] ? intro : null)
+}
+
+// Relabel static controls from their English originals whenever the language changes.
+function applyLanguage(code) {
+  setLanguage(code)
+  document.documentElement.lang = language
+  for (const button of $('languages').children)
+    button.setAttribute('aria-pressed', button.lang === language)
+  localize($('titleMenu'), true)
+  localize($('hud'), true)
+  localize(world, true)
+  previousQuest = ''
+  $('prompt').dataset.label = ''
+  $('ability').dataset.index = ''
+  for (const hint of document.querySelectorAll('[data-pad]')) {
+    hint.dataset.keyboard ??= hint.textContent
+    hint.textContent = usingPad ? hint.dataset.pad : t(hint.dataset.keyboard)
   }
 }
 
@@ -69,7 +137,7 @@ for (const event of ['pointerdown', 'pointerup', 'keydown']) {
 
 // Use game time so messages stay visible while a menu is open.
 function toast(text) {
-  $('message').textContent = text
+  $('message').textContent = t(text)
   $('message').hidden = false
   toastTime = now + 2.25
 }
@@ -82,7 +150,7 @@ function emit(type, data, extra) {
 
   // A world change clears local effects and saves the new location without replaying the story.
   if (type === 'travel') {
-    enterWorld(false)
+    enterWorld()
     const region = realm(game.s.world)
     toast(game.s.world === 2 && !game.s.items.wand ? region.name + ' • Magic wand available in Crafting' : region.name)
     return
@@ -129,7 +197,7 @@ function emit(type, data, extra) {
   // Shield numbers rise above health damage when one strike hits both bars.
   if (type === 'block') {
     audio.play(data.shield ? 'shield' : 'shatter')
-    fx.push({text: extra, x: data.x, y: data.y - 62, vy: -24, vx: 0, color: '#91ffff', life: 0.95})
+    fx.push({text: t(extra), x: data.x, y: data.y - 62, vy: -24, vx: 0, color: '#91ffff', life: 0.95})
   }
 
   if (['loot', 'hurt', 'damage'].includes(type)) {
@@ -140,7 +208,7 @@ function emit(type, data, extra) {
     else audio.play(type === 'hurt' ? 'hit' : 'damage')
 
     fx.push({
-      text: extra,
+      text: t(extra),
       x: data.x,
       y: data.y - 40,
       vy: -21,
@@ -185,7 +253,7 @@ function setup() {
     const slot = e.target.closest('.slot')
     if (!slot || e.pointerType === 'touch') return
     const k = slots[slot.dataset.slot]
-    $('tip').textContent = names[k] + (recipes[k] && !game.s.items[k] ? ' • Craft' : '')
+    $('tip').textContent = t(names[k] + (recipes[k] && !game.s.items[k] ? ' • Craft' : ''))
     $('tip').hidden = false
   }
   $('hotbar').onpointerleave = () => $('tip').hidden = true
@@ -209,7 +277,7 @@ function hud() {
   if (p.meal) {
     const seconds = Math.ceil(p.meal.left)
     const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-    label('mealTime', mealBonus(p).name + ' ' + time)
+    label('mealTime', t(mealBonus(p).name) + ' ' + time)
   }
 
   // Keep the selected relic visible and count down only while the game runs.
@@ -219,16 +287,16 @@ function hud() {
     if (power.dataset.index !== String(s.ability)) {
       power.dataset.index = s.ability
       power.querySelector('img').src = icons['relic' + s.ability]
-      power.title = abilities[s.ability].name + ' • ' + abilities[s.ability].effect
+      power.title = t(abilities[s.ability].name + ' • ' + abilities[s.ability].effect)
       power.setAttribute('aria-label', power.title)
     }
     label('cooldown', s.recovery ? Math.ceil(s.recovery) + 's' : '')
   }
 
-  label('region', realm(s.world).name)
-  label('level', 'Lv. ' + p.level)
+  label('region', t(realm(s.world).name))
+  label('level', t('Lv.') + ' ' + p.level)
   label('time', timeString(s))
-  label('day', 'Day ' + day(s))
+  label('day', t('Day') + ' ' + day(s))
   $('clock').firstChild.style.filter =
     s.world === 3 || s.time % 1440 > 1140 || s.time % 1440 < 360 ? 'hue-rotate(175deg)' : ''
 
@@ -257,6 +325,7 @@ function hud() {
             (text.startsWith('Gather') ? img(text.split(' ')[1]) : '') + text + '<b>' +
             (count || '') + '</b></div>')
         .join('')
+    localize($('quest'))
   }
 
   Array.from($('hotbar').children).forEach((el, i) => {
@@ -281,7 +350,7 @@ function hud() {
       $('prompt').dataset.label = text
       const crafting = target.type === 'portal' && s.stage === 0
       const key = crafting ? (usingPad ? '↑' : 'C') : (usingPad ? 'A' : 'E')
-      $('prompt').innerHTML = '<kbd>' + key + '</kbd> ' + text
+      $('prompt').innerHTML = '<kbd>' + key + '</kbd> ' + t(text)
     }
   }
 
@@ -309,13 +378,12 @@ function showTitle() {
   $('overlay').hidden = true
   $('titleScreen').hidden = false
   $('titleMenu').inert = false
-  $('continueGame').hidden = !game
-  $('titleMenu').querySelector('button:not([hidden])').focus()
+  const first = saves.list().some(r => r?.state) ? 'continue' : 'new'
+  $('titleMenu').querySelector('[data-action="' + first + '"]').focus()
 }
 
 // Start or resume the adventure and restart its ambient sounds and music.
-function enterWorld(fresh) {
-  if (fresh) game = new Game(newGame(undefined, -1), emit)
+function enterWorld(intro = null) {
   atTitle = false
   fx = []
   nextMap = now
@@ -323,14 +391,14 @@ function enterWorld(fresh) {
   $('message').hidden = true
   $('titleScreen').hidden = true
   $('hud').hidden = false
-  close()
+  if (intro == null) close()
+  else {
+    storyFrame = intro
+    show('story')
+    save()
+  }
   audio.resetScene()
   audio.play('start')
-  // Keep the game paused in the cave until the last frame or Skip intro.
-  if (fresh) {
-    storyFrame = 0
-    show('story')
-  }
   if (usingPad && audio.enabled && audio.context?.state !== 'running') {
     toast('Click or press a key to enable audio')
   }
@@ -340,6 +408,7 @@ function enterWorld(fresh) {
 function close() {
   if (atTitle) return showTitle()
   $('overlay').hidden = true
+  $('hud').inert = false
   dialog = ''
   keys.clear()
   save()
@@ -379,9 +448,8 @@ function mealList(s) {
 // Show ingredient stocks and keep a separate action for resting without cooking.
 function campMenu(s) {
   return btn('rest', 'Rest by the fire • Restore HP') + mealList(s) +
-    '<h3>Cook for the road</h3><p>Each dish uses one ingredient and one berry. You have ' +
-    s.items.berry + (s.items.berry === 1 ? ' berry.' : ' berries.') +
-    ' Eat a serving for 40 HP, 50 hunger and a three-minute bonus. ' +
+    '<h3>Cook for the road</h3>' + row(img('berry') + names.berry, s.items.berry) +
+    '<p>Each dish uses one ingredient and one berry. Eat a serving for 40 HP, 50 hunger and a three-minute bonus. ' +
     'A new meal replaces the active bonus.</p>' +
     Object.entries(dishes).map(([k, dish]) => {
       const count = s.ingredients[k] || 0
@@ -519,12 +587,12 @@ function previewGear(button) {
   const suit = defense[key] ? key : s.equipped
   const item = hand || defense[key] ? key : null
   drawPreview(panel.querySelector('canvas'), suit, slot)
-  panel.querySelector('strong').textContent = item ? names[item] : 'Equipped'
+  panel.querySelector('strong').textContent = t(item ? names[item] : 'Equipped')
   const stats = []
   if (suit) stats.push(protection(s, suit) + '% protection')
   if (weapons[slots[slot]]) stats.push(weaponDamage(s, slots[slot]) + ' damage')
   if (!item && !stats.length) stats.push(names[slots[slot]])
-  panel.querySelector('small').textContent = stats.join('\n')
+  panel.querySelector('small').textContent = stats.map(t).join('\n')
 }
 
 // Pointer, keyboard and touch previews only inspect the highlighted item.
@@ -616,7 +684,7 @@ function show(id, focus) {
       body = btn('resume', 'Resume', true) +
         (s.world >= 0 ? btn('worlds', 'World travel') : '') +
         btn('audio', 'Audio settings') + btn('help', 'How to play') +
-        btn('save', 'Save game') + btn('title', 'Save & return to title') + btn('confirm', 'New game')
+        btn('save', 'Save game') + btn('title', 'Save & return to title') + btn('new', 'New Game')
       break
 
     case 'audio':
@@ -627,10 +695,21 @@ function show(id, focus) {
         btn('settings', 'Back to pause menu')
       break
 
+    case 'newSlots':
+    case 'loadSlots':
+      title = id === 'newSlots' ? 'New Game' : 'Continue'
+      body = slotMenu(id === 'newSlots')
+      break
+
+    case 'invalid':
+      title = 'Unreadable save'
+      body = btn('loadSlots', 'Back', true)
+      break
+
     case 'confirm':
-      title = 'Start over?'
-      body = '<p>Your adventure and progress in all eight worlds will be replaced.</p>' +
-        btn('reset', 'Start new game') + btn(atTitle ? 'resume' : 'settings', 'Cancel', true)
+      title = 'Replace slot ' + (pendingSlot + 1) + '?'
+      body = '<p>All progress in this slot will be lost. The other slots will stay unchanged.</p>' +
+        btn('reset', 'Overwrite and start') + btn('newSlots', 'Cancel', true)
       break
 
     case 'help':
@@ -761,16 +840,23 @@ function show(id, focus) {
 
   const preview = ['pack', 'craft', 'weaponsmith', 'armorer'].includes(id)
   if (preview) body = gearPanel(body)
+  $('panel').classList.toggle('save-picker', id === 'newSlots' || id === 'loadSlots')
   $('panel').classList.toggle('story', id === 'story')
   $('panel').innerHTML =
     '<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">' +
     title + '</h2>' + body
+  localize($('panel'))
+  $('panel').dataset.padHints = t('A Select   •   B Back   •   RS Scroll')
   $('panel').scrollTop = 0
   $('titleMenu').inert = true
+  $('hud').inert = true
   $('overlay').hidden = false
   if (preview) previewGear($('panel').querySelector('.chosen'))
   if (id === 'map') drawMap($('atlas'), s, true)
-  if (usingPad) highlightChoice()
+  if (usingPad || ['newSlots', 'loadSlots', 'confirm'].includes(id)) {
+    highlightChoice()
+    if (!usingPad) $('panel').querySelector('.pad-focus')?.focus()
+  }
   // Enter activates the summon button when Crafting was opened at a ready gate.
   else if (id === 'craft' && !focus) $('panel').querySelector('.summon:enabled')?.focus()
   if (focus) $('panel').querySelector('.chosen')?.scrollIntoView({block: 'nearest'})
@@ -796,11 +882,11 @@ function adjustAudio(id) {
   if (id === 'sound') {
     audio.enabled = !audio.enabled
     if (audio.enabled) audio.unlock()
-    button.textContent = 'Sound • ' + (audio.enabled ? 'On' : 'Off')
+    button.textContent = t('Sound • ' + (audio.enabled ? 'On' : 'Off'))
   } else {
     // Wrap from 100% to 0% so one button can cycle through all five levels.
     audio.levels[id] = (audio.levels[id] + 25) % 125
-    button.textContent = volumeLabel(id)
+    button.textContent = t(volumeLabel(id))
   }
   audio.mix()
   audio.play('select')
@@ -809,6 +895,10 @@ function adjustAudio(id) {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
+  if (id.startsWith('slot-')) {
+    if (dialog === 'newSlots' || dialog === 'loadSlots') openSlot(Number(id.slice(5)), dialog === 'newSlots')
+    return
+  }
   if (id.startsWith('reply-')) {
     if (dialog !== 'friend' || !game.party.answer(id.slice(6))) return
     if (id === 'reply-join') close()
@@ -871,23 +961,30 @@ function action(id) {
       break
 
     case 'advance':
-      if (++storyFrame < prologue.length) show('story')
-      else close()
+      if (++storyFrame < prologue.length) {
+        show('story')
+        save()
+      } else close()
       break
 
     case 'resume':
+      if (dialog === 'confirm') return show('newSlots')
+      if (!atTitle && dialog === 'newSlots') return show('settings')
       audio.play('back')
       close()
       break
 
     case 'new':
-      if (game) show('confirm')
-      else enterWorld(true)
+      if (!atTitle) save()
+      show('newSlots')
       break
 
     case 'continue':
+      show('loadSlots')
+      break
+
     case 'reset':
-      enterWorld(id === 'reset')
+      if (dialog === 'confirm') openSlot(pendingSlot, true)
       break
 
     case 'title':
@@ -898,6 +995,7 @@ function action(id) {
 
     case 'save':
       close()
+      if (!lastSaveOK) return
       audio.play('save')
       toast('Game saved')
       break
@@ -943,6 +1041,10 @@ document.addEventListener('click', e => {
     if (e.target === $('overlay')) close()
     return
   }
+  if (b.dataset.language) {
+    applyLanguage(b.dataset.language)
+    return
+  }
   const {slot, recipe, action: id} = b.dataset
   if (slot !== undefined) {
     game.select(+slot)
@@ -951,7 +1053,7 @@ document.addEventListener('click', e => {
 
   if (recipe) {
     if (game.s.items[recipe]) {
-      $('feedback').textContent = 'Already crafted.'
+      $('feedback').textContent = t('Already crafted.')
       audio.play('error')
       return
     }
@@ -1005,8 +1107,8 @@ addEventListener('keydown', e => {
     return action('advance')
   }
   if (dialog === 'title') {
-    if (c === 'ArrowUp' || c === 'KeyW') titleChoice(-1)
-    if (c === 'ArrowDown' || c === 'KeyS') titleChoice(1)
+    if (c === 'ArrowUp' || c === 'ArrowLeft' || c === 'KeyW') titleChoice(-1)
+    if (c === 'ArrowDown' || c === 'ArrowRight' || c === 'KeyS') titleChoice(1)
     if (c === 'Enter' || c === 'Space') {
       e.preventDefault()
       titleChoice().click()
@@ -1015,7 +1117,7 @@ addEventListener('keydown', e => {
     return
   }
   if (c === 'Escape' && dialog) return action('resume')
-  if (atTitle && dialog === 'confirm') {
+  if (['confirm', 'newSlots', 'loadSlots'].includes(dialog)) {
     if (c === 'ArrowUp' || c === 'ArrowDown') {
       highlightChoice(c === 'ArrowUp' ? -1 : 1)
       $('panel').querySelector('.pad-focus').focus()
@@ -1024,7 +1126,7 @@ addEventListener('keydown', e => {
       e.preventDefault()
       const active = document.activeElement
       const choice = $('panel').contains(active) ? active : $('panel').querySelector('.primary')
-      choice.click()
+      choice?.click()
     }
     return
   }
@@ -1092,7 +1194,7 @@ function setControllerHints(enabled) {
   $('tip').hidden = true
   for (const hint of document.querySelectorAll('[data-pad]')) {
     hint.dataset.keyboard ??= hint.textContent
-    hint.textContent = enabled ? hint.dataset.pad : hint.dataset.keyboard
+    hint.textContent = enabled ? hint.dataset.pad : t(hint.dataset.keyboard)
   }
   if (enabled && dialog && dialog !== 'title') highlightChoice()
 }
@@ -1224,10 +1326,10 @@ function frame(timestamp) {
 }
 
 // Wait for both sprites and text metrics before drawing the first frame.
+$('loading').textContent = t('Loading Wild Portal…')
 await Promise.all([loadArt(), document.fonts.load('700 34px Pixel'), $('titleArt').decode()])
-const saved = load()
-if (saved) game = new Game(saved, emit)
 setup()
+applyLanguage(language)
 resize()
 $('loading').hidden = true
 showTitle()
