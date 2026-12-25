@@ -227,7 +227,9 @@ function hud() {
     const text = game.prompt(target)
     if ($('prompt').dataset.label !== text) {
       $('prompt').dataset.label = text
-      $('prompt').innerHTML = '<kbd>' + (usingPad ? 'A' : 'E') + '</kbd> ' + text
+      const crafting = target.type === 'portal' && s.stage === 0
+      const key = crafting ? (usingPad ? '↑' : 'C') : (usingPad ? 'A' : 'E')
+      $('prompt').innerHTML = '<kbd>' + key + '</kbd> ' + text
     }
   }
 
@@ -292,6 +294,18 @@ function close() {
   world.focus()
 }
 
+// Show the local guardian above the recipes and keep the crystal cost visible.
+function summonOption() {
+  if (!game.atSummoningGate()) return ''
+  const {world, items} = game.s
+  const ready = items.crystal >= 3
+  return '<button class="action summon' + (ready ? ' primary' : '') + '" data-action="summon"' +
+    (ready ? '' : ' disabled') + '>' + img('portal') +
+    '<span>Summon Boss<small>' + realm(world).guardian + '</small></span>' +
+    '<b>' + img('crystal') + ' ' + items.crystal + '/3</b></button>' +
+    (ready ? '' : btn('map', 'Find crystals on the map'))
+}
+
 // Pause play and build the requested panel, optionally highlighting a recipe.
 function show(id, focus) {
   keys.clear()
@@ -299,7 +313,7 @@ function show(id, focus) {
   dialog = id
   $('tip').hidden = true
   if (id === 'death') audio.play('death')
-  else if (['locked', 'obelisk'].includes(id)) audio.play('portal')
+  else if (id === 'obelisk') audio.play('portal')
   else if (id !== 'complete') audio.play('select')
   const s = game?.s, p = s?.player, bag = s?.items
   let title = '', body = ''
@@ -362,7 +376,7 @@ function show(id, focus) {
     case 'help':
       title = 'How to play'
       body =
-        '<p>Take the torch in Echo Cave and head north. Mine copper and iron with a pickaxe. Change armor in the backpack. Insert three crystals at a gate to summon its guardian immediately. Defeat it and stabilize the gate to unlock the next world. Revisit open gates from the pause menu.</p>' +
+        '<p>Take the torch in Echo Cave and head north. Mine copper and iron with a pickaxe. Change armor in the backpack. Bring three crystals to a portal, open Crafting and choose Summon Boss. Defeat the guardian and stabilize the gate to unlock the next world. Revisit open gates from the pause menu.</p>' +
         [
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
           ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
@@ -401,7 +415,7 @@ function show(id, focus) {
     // Include ore in both the displayed cost and the affordability check.
     case 'craft':
       title = img('craft') + 'Crafting'
-      body = '<div class="materials">' +
+      body = summonOption() + '<div class="materials">' +
         inventory.slice(0, 4).map(k =>
           '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
         Object.entries(recipes)
@@ -436,14 +450,7 @@ function show(id, focus) {
       title = 'Ancient inscription'
       body =
         '<p>“We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.”</p>' +
-        '<p>' + region.guardian + ' guards this gate. Inserting all three crystals awakens the guardian immediately.</p>'
-      break
-
-    case 'locked':
-      title = img('portal') + 'Ancient portal'
-      body =
-        '<p>Mine a crystal at each ruin with a pickaxe. Prepare for battle before inserting all three crystals here.</p>' +
-        places + btn('map', 'Find ruins', true)
+        '<p>' + region.guardian + ' guards this gate. Bring three crystals to the portal and choose Summon Boss in Crafting.</p>'
       break
 
     case 'death':
@@ -475,6 +482,8 @@ function show(id, focus) {
   $('overlay').hidden = false
   if (id === 'map') drawMap($('atlas'), s, true)
   if (usingPad) highlightChoice()
+  // Enter activates the summon button when Crafting was opened at a ready gate.
+  else if (id === 'craft' && !focus) $('panel').querySelector('.summon:enabled')?.focus()
   if (focus) $('panel').querySelector('.chosen')?.scrollIntoView({block: 'nearest'})
 }
 
@@ -560,6 +569,10 @@ function action(id) {
 
     case 'interact':
       game.interact()
+      return
+
+    case 'summon':
+      if (dialog === 'craft' && game.awakenGuardian()) close()
       return
 
     case 'dash':
@@ -755,11 +768,11 @@ function titleChoice(step = 0) {
 function highlightChoice(step = 0) {
   if (step) audio.play('navigate')
   const panel = $('panel')
-  const buttons = Array.from(panel.querySelectorAll('.action, .recipe'))
+  const buttons = Array.from(panel.querySelectorAll('.action:enabled, .recipe'))
   if (!buttons.length) return
 
   const current = panel.querySelector('.pad-focus')
-  const initial = panel.querySelector('.chosen, .primary') ?? buttons[0]
+  const initial = panel.querySelector('.chosen') ?? panel.querySelector('.primary') ?? buttons[0]
   const index = buttons.indexOf(current ?? initial)
   const next = buttons[(index + step + buttons.length) % buttons.length]
   current?.classList.remove('pad-focus')

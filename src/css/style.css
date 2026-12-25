@@ -101,6 +101,13 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 .recipe,.action{width:100%;margin-top:7px;min-height:44px;border:2px solid #484658}
 .action{justify-content:center}
 .action.primary,.recipe.chosen{color:#ffe09b;border-color:#dea655;background:#463328}
+/* Keep the guardian and crystal count together above the regular recipes. */
+.summon{text-align:left;justify-content:flex-start;padding:10px 12px}
+.summon small{display:block;color:#f5ecde;font-weight:500}
+.summon b{display:flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap}
+.summon b img{width:24px;height:24px}
+.summon:disabled{cursor:default;filter:none;color:#cccddd}
+.summon ~ .materials{margin-top:16px}
 .recipe{text-align:left}
 .recipe small{display:block;font:400 15px/1.4 var(--ui);margin-top:3px;color:#dfdfeb;text-shadow:none}
 .recipe b{white-space:nowrap;font-size:16px}

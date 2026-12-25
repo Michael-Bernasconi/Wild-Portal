@@ -61,7 +61,7 @@ const labels = {
   sign: 'Read sign',
   obelisk: 'Read inscription',
   crystal: 'Mine crystal',
-  portal: 'Inspect portal',
+  portal: 'Crafting → Summon Boss',
   fire: 'Rest by fire',
   tent: 'Sleep until dawn'
 }
@@ -118,7 +118,7 @@ export function quest(s, usingPad = false) {
     return ['Lost Relics', count('Mine crystals', s.items.crystal, 3),
       ['Find ruins on map', usingPad ? 'View' : 'M']]
   return [
-    ['Return to the gate', [region.gate.hint], ['Insert 3 crystals']],
+    ['Return to the gate', [region.gate.hint], ['Crafting → Summon Boss', usingPad ? '↑' : 'C']],
     ['The Guardian', ['Defeat ' + region.guardian.replace(/^The /, 'the ')]],
     ['One Last Step', ['Stabilize the portal']],
     [region.name + ' Restored', ['Travel or explore freely']]
@@ -229,9 +229,17 @@ export class Game {
     if (this.canStand({x: p.x, y: p.y + y})) p.y += y
   }
 
+  // The summoning option is available only beside this world's unopened gate.
+  atSummoningGate() {
+    const {world, stage, player} = this.s
+    return world >= 0 && stage === 0 && distance(player, gateFor(world)) < 60
+  }
+
   // Find the closest usable target, allowing extra reach for larger objects.
   nearby() {
     const {objects, player: p} = this.s
+    // Give the gate priority over the inscriptions on its surrounding pillars.
+    if (this.atSummoningGate()) return objects.find(o => o.type === 'portal')
     let best = null, near = 32
     for (const o of objects) {
       if (!labels[o.type] || o.depleted) continue
@@ -255,7 +263,7 @@ export class Game {
     if (o.type === 'portal') {
       if (this.s.stage === 2) return 'Stabilize portal'
       if (this.s.stage === 3) return 'World travel'
-      if (this.s.items.crystal >= 3) return 'Insert 3 crystals'
+      if (this.s.items.crystal < 3) return 'Crafting • ' + this.s.items.crystal + '/3 crystals'
     }
     if (o.skin === 'factory' && resources[o.type] === 'wood') return 'Salvage wood'
     if (o.skin === 'pylon' || o.skin === 'barrels') return 'Salvage stone'
@@ -299,8 +307,9 @@ export class Game {
         return
       }
       if (s.stage === 3) return this.emit('panel', 'complete')
-      if (s.items.crystal < 3) return this.emit('panel', 'locked')
-      return this.awakenGuardian()
+      // Inspecting the gate opens Crafting without spending any crystals.
+      if (this.atSummoningGate()) this.emit('panel', 'craft')
+      return
     }
 
     if (t === 'tent') {
@@ -459,10 +468,10 @@ export class Game {
     }
   }
 
-  // The first interaction with a full set starts combat in the current world.
+  // Only the Summon Boss button spends the crystals. Recheck range before starting combat.
   awakenGuardian() {
     const s = this.s, region = realm(s.world)
-    if (s.stage !== 0 || s.items.crystal < 3 || s.world === -1) return
+    if (!this.atSummoningGate() || s.items.crystal < 3) return false
 
     // Advance the stage before notifying the UI so repeated input cannot spawn another boss.
     s.items.crystal -= 3
@@ -479,6 +488,7 @@ export class Game {
     this.emit('sound', 'awaken')
     this.message(region.guardian + ' awakens!')
     this.emit('save')
+    return true
   }
 
   // Dash in the chosen direction with brief protection from damage.
