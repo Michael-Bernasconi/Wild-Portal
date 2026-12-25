@@ -6,7 +6,11 @@
 
 When the village bell rings, a violet star answers. Eight stone rings pull you through the sky. You wake on the floor of a cave with a torch at your side. Somewhere above you, the bell is still ringing.
 
-Choose **New Game** for the four illustrated scenes. Advance with **Enter**, **Space** or Xbox **A**. **Skip intro** takes you straight to the cave.
+Choose **New Game**, pick a save slot and select **Boy** or **Girl**. Both travelers have the same stats, abilities and equipment. Your choice appears in the prologue, in the world and in equipment previews.
+
+![Traveler selection with the girl highlighted](screenshots/travelers.png)
+
+Advance through the four illustrated scenes with **Enter**, **Space** or Xbox **A**. **Skip intro** takes you straight to the cave.
 
 1. Press **E** or Xbox **A** to take the torch. Walk north into the daylight to enter the Wildlands. The cave remains open south of the clearing.
 2. Collect the logs and break the rock in the cave, or harvest trees and rocks outdoors. Hold the interact button for repeated strikes.
@@ -166,8 +170,8 @@ Each restored gate opens the next world. Select **World travel** from the map or
 
 Choose **English**, **Italiano**, **Français**, **Deutsch** or **Español** on the title screen. English is the default. The browser remembers the choice for all three adventures. To change it during a game, pause and select **Save & return to title**.
 
-- **New Game** suggests the first empty slot. Choosing an occupied one asks for confirmation before replacing only that adventure. **Cancel** returns to the list.
-- **Continue** suggests the most recently saved adventure. Pick any occupied slot to resume, even during the prologue.
+- **New Game** suggests the first empty slot. Each adventure has its own traveler. If the slot is occupied, the game asks for confirmation after character selection. **Cancel** returns to the list.
+- **Continue** suggests the most recently saved adventure. Pick any occupied slot to resume with its traveler, even during the prologue. Older saves keep the original boy.
 - Use the arrow keys and **Enter**, click or tap an option, or use the D-pad and **A**. Press **Esc** or Xbox **B** to go back.
 
 ![Three adventures at different stages in the save selector](screenshots/save-slots.png)
