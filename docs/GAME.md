@@ -20,6 +20,22 @@ Walk up to a chest and press **E**, Xbox **A** or tap **Open chest**. The suppli
 - **Echo Cave** has a chest northwest of the torch with three berries and two wood.
 - **Highcrest Peak** lies in the northeast corner of the Wildlands. Take the eastern branch of the north trail, line up with the rope ladder and walk up to the snow shelf. The chest contains four iron, two copper and three berries. Walk down the ladder to return.
 
+## Campfire cooking
+
+Every regular enemy drops one ingredient and one berry. Build a campfire outdoors with **3 wood and 3 stone**. Stand next to it and press **E** or Xbox **A**. Select **Cook** to pack a meal, then **Eat** at the fire or from your backpack. Resting still restores your health and costs no ingredients.
+
+A serving restores 40 HP and 50 hunger. Its bonus lasts three minutes of gameplay. Eating a new meal replaces the previous bonus. The timer pauses in menus and resumes when you reload.
+
+| Dish | Ingredient plus one berry | Creatures | Bonus |
+| --- | --- | --- | --- |
+| Honey cakes | Wild honey | Slimes | +40 maximum HP |
+| Hunter’s stew | Game meat | Wolves, jackals, ice bears, lava rhinos | +10 attack damage |
+| Fireberry curry | Ember spice | Scorpions, magma lizards | +25% movement speed |
+| Mint broth | Mint leaves | Snow foxes, panthers, mutant frogs | Recover 2 HP per second |
+| Truffle soup | Moon truffle | Shadow bats, toxic boars | +8 percentage points of damage reduction |
+| Spark preserves | Spark salt | Mechanical spiders, cyber wolves | Double stamina recovery |
+| Astral tart | Starfruit | Star rays, winged stags | +60 maximum HP and +12 attack damage |
+
 ## Gear
 
 Open **Crafting** with **C** or D-pad up. New armor equips automatically. Open the **Backpack** with **B** or Xbox **Y** to change it. One piece of armor applies at a time.
@@ -29,6 +45,7 @@ Open **Crafting** with **C** or D-pad up. New armor equips automatically. Open t
 | Ranger vest | 6 wood, 6 stone | 40% |
 | Copper mail | 3 wood, 2 stone, 4 copper | 50% |
 | Iron mail | 4 wood, 3 stone, 6 iron | 60% |
+| Astral Mail | Relics from the first seven guardians | 70% |
 
 Select the torch with **8** or cycle to it using **LB / RB**. While held, it lights a small area around you at night, in Echo Cave and throughout Nightfall. Gathering with a tool switches away from the torch. If you left it in the cave, you can craft one from two wood and one stone.
 
@@ -38,6 +55,55 @@ Visit **Frost Reach** (world 3) to unlock the ninth quick slot and the wand reci
 
 Press **9** or cycle with **LB / RB** to equip it. Click or tap to aim. **Space**, the touch attack button and Xbox **X / RT** automatically target the nearest enemy in range. Each bolt costs 7 stamina and hits the first enemy in its path. It can break guardian shields.
 
+### Guardian rewards and upgrades
+
+Defeat a guardian to collect its relic and gold automatically. The first guardian awards 60 gold. Each successive guardian awards 20 more, up to 200 for the last one. Check **Backpack → Guardian relics** to see which worlds you still need.
+
+After defeating the Alpha Unit in Neon Foundry, open **Crafting → Astral Mail** to forge and equip the suit before entering Starfall Isles. The last guardian drops the Astral Crown. Bring it to the armorer to add five percentage points of protection to Astral Mail for free.
+
+Every world has a weaponsmith and an armorer. Check the map for the local pair of houses. Crossed swords mark the weaponsmith and a shield marks the armorer. In the Wildlands, follow the southern trail from the clearing and turn east before the Moon Ruins. Approach a shop door and press **E** or Xbox **A**.
+
+![The red-roofed weaponsmith and the blue-roofed armorer on the southern lane](screenshots/workshops.png)
+
+- The **weaponsmith** adds 5 attack damage per level to your axe, pickaxe, sword or wand.
+- The **armorer** adds three percentage points of damage reduction per level to a piece of armor.
+
+Each item has three upgrades costing 40, 70 and 100 gold. The upgrades stay with that item when you change equipment or worlds. A fully upgraded, crowned suit of Astral Mail reduces incoming damage by 84%.
+
+Highlight a weapon, tool or armor in **Backpack**, **Crafting** or a workshop to preview it on the traveler. The preview shows its current stats. Select owned gear in the backpack to equip it.
+
+![Previewing iron mail at the Frost Reach armorer](screenshots/gear-preview.png)
+
+### Regional equipment
+
+Each workshop also sells a permanent local bonus. The weaponsmith improves every weapon in that world. The armorer's protection works with any outfit. Buy each bonus once and it activates automatically whenever you return. The price below is for each purchase.
+
+| World | Shops from spawn | Armorer | Weapon damage | Gold |
+| --- | --- | --- | --- | --- |
+| Wildlands | Southeast | Briar lining halves damage from wolves and slimes | +6 | 15 |
+| Amber Dunes | North | Oasis wrap prevents extra hunger in the heat | +8 | 20 |
+| Frost Reach | Northeast | Frost lining removes the cold sprint penalty | +10 | 25 |
+| Nightfall | North | Moon lantern lights the area while you carry a weapon | +12 | 30 |
+| Ember Caldera | Northwest | Basalt soles block 75% of lava damage | +14 | 35 |
+| Fallout Marsh | Northwest | Rad filter blocks 75% of acid damage and prevents stamina loss from acid | +16 | 40 |
+| Neon Foundry | Northeast | Grounding mesh blocks 75% of coil damage | +18 | 45 |
+| Starfall Isles | North | Star mantle blocks 75% of meteor damage | +20 | 50 |
+
+### Guardian abilities
+
+Each defeated guardian unlocks a power. The first equips automatically. Change it in **Backpack → Abilities**. Press **F**, hold **LT** and click **RS**, or tap the relic next to Crafting. Powers share a 20-second cooldown that survives changing abilities, traveling and saving. Forging Astral Mail keeps the powers unlocked.
+
+| Guardian | Ability | Effect |
+| --- | --- | --- |
+| The Warden | Verdant Bloom | Recover 50 HP |
+| The Sand King | Sand Rush | Refill stamina and move 60% faster for 6 seconds |
+| The Glacier Bear | Glacial Lock | Freeze nearby enemies for 4 seconds |
+| The Hollow Panther | Shadow Veil | Avoid hits for 4 seconds |
+| The Basalt Titan | Caldera Blast | Deal 120 damage to enemies around you |
+| The Rad Tusk | Leech Pulse | Deal 65 damage and recover 15 HP per target |
+| The Alpha Unit | Overdrive | Gain 40 attack for 8 seconds |
+| The Last Astral Stag | Supernova | Deal 220 damage in a wide area and recover all HP |
+
 ## Worlds
 
 Open the map with **M** or Xbox **View**. The ring matches the color of the local portal. The sign near the starting point also gives directions. Mine one crystal at each of the three ruins. Prepare a weapon, armor and berries, then return to the portal.
@@ -45,6 +111,8 @@ Open the map with **M** or Xbox **View**. The ring matches the color of the loca
 ![Portal colors in world order, from emerald green in the Wildlands to pink in Starfall Isles](screenshots/portals.png)
 
 Stand beside the portal and open **Crafting** with **C** or **D-pad up**. The **Summon Boss** button shows the guardian's name and your crystal count. Select it with **Enter**, Xbox **A** or a tap to spend three crystals and start the fight immediately. You can close the menu to prepare without spending anything.
+
+Each successive guardian has more HP, hits harder and recovers faster between melee attacks. Four local guards join the first four guardians. Five join each of the last four. Look for their orange health bars. They have different HP and can intercept wand shots. Defeated guards drop ingredients. Surviving guards disperse when the guardian falls.
 
 The blue bar shows the guardian's shield. Attacks drain it first, and any remaining damage carries over to the red health bar. The shield returns once at half health. At close range, leave the red circle before a slam or step behind the guardian when a red cone signals a sweep.
 
@@ -86,6 +154,7 @@ If you start with a controller and hear nothing, click the game or press a keybo
 | Move, sprint, dodge | WASD or arrow keys, Shift, Q |
 | Gather and interact | E or click a nearby object |
 | Attack | Space or click |
+| Guardian ability | F or tap the equipped relic |
 | Select gear, eat berries, build | 1–9 or the quick slots |
 | Backpack, crafting, map | B, C, M |
 | Help, pause | H, Esc |
@@ -101,6 +170,7 @@ Connect the controller, focus the game tab and press a button. The game switches
 | Move, sprint | Left stick, hold LT or click and hold the left stick |
 | Interact, gather | A, hold to gather |
 | Attack, dodge | X or RT to attack, B to dodge |
+| Guardian ability | Hold LT and click RS |
 | Cycle tools, weapons and torch | LB / RB or D-pad left / right |
 | Backpack, craft, eat berries | Y, D-pad up, D-pad down |
 | Map, pause, help | View, Menu, click the right stick |
