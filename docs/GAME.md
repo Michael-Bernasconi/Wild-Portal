@@ -164,9 +164,17 @@ Each restored gate opens the next world. Select **World travel** from the map or
 
 ### Starting and saving
 
-Choose **New Game** to begin the prologue or **Continue** to resume your last save. Use the arrow keys and **Enter**, click or tap an option, or use the D-pad and **A**.
+Choose **English**, **Italiano**, **Français**, **Deutsch** or **Español** on the title screen. English is the default. The browser remembers the choice for all three adventures. To change it during a game, pause and select **Save & return to title**.
 
-Progress saves automatically in the current browser at the same address. Open the pause menu to save manually or choose **Save & return to title**. There is one save slot. Starting a new game asks for confirmation before replacing an existing adventure.
+- **New Game** suggests the first empty slot. Choosing an occupied one asks for confirmation before replacing only that adventure. **Cancel** returns to the list.
+- **Continue** suggests the most recently saved adventure. Pick any occupied slot to resume, even during the prologue.
+- Use the arrow keys and **Enter**, click or tap an option, or use the D-pad and **A**. Press **Esc** or Xbox **B** to go back.
+
+![Three adventures at different stages in the save selector](screenshots/save-slots.png)
+
+Each occupied slot shows the local save date and time, region, level, in-game day, guardians defeated and companions unlocked. Hover over the two counts to see the names. Story progress counts five milestones per world, one for each of the three crystals, one for the guardian and one for stabilizing the gate. The percentage is rounded. Companion missions are optional.
+
+Progress saves automatically in the current browser at the same address. Open the pause menu to save manually or choose **Save & return to title**. An adventure from the single-slot version is available in slot 1. Its date is unknown until the next save. A **Temporary save** is available only in the current page until the browser can write to storage again.
 
 ### Audio
 

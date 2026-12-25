@@ -15,7 +15,10 @@ Wild-Portal/
 │   ├── css/
 │   │   └── style.css       Interface and responsive layouts
 │   ├── js/
-│   │   ├── main.js         Game loop, controls, menus and saves
+│   │   ├── main.js         Game loop, controls and menus
+│   │   ├── saves.js        Slot storage and story progress
+│   │   ├── i18n.js         Language selection and text formatting
+│   │   ├── locales/        Menu, story, equipment and companion translations
 │   │   ├── audio.js        Sound effects, ambience and music
 │   │   ├── gamepad.js      Controller input and menu navigation
 │   │   ├── game.js         Player actions and progression
@@ -38,3 +41,9 @@ Wild-Portal/
 ├── package.json            Start and test commands
 └── README.md
 ```
+
+## Languages and saves
+
+Use English for the source text. Each row in `src/js/locales/` contains the English text followed by Italian, French, German and Spanish, separated by vertical bars. Use numbered placeholders for values that change during play. Pass dynamic feedback through `t()` and apply `localize()` to newly rendered menus.
+
+Slot 1 uses the existing `wild-portal-v1` local storage key. Slots 2 and 3 append `-2` and `-3`. Language selection uses `wild-portal-language` and stays independent of campaign state.
