@@ -1,6 +1,6 @@
 # Wild Portal
 
-[Back to the README](../README.md) · [Worlds](#worlds) · [Controls](#controls)
+[Back to the README](../README.md) · [Companions](#companions) · [Worlds](#worlds) · [Controls](#controls)
 
 ## Echo Cave
 
@@ -12,6 +12,35 @@ Choose **New Game** for the four illustrated scenes. Advance with **Enter**, **S
 2. Collect the logs and break the rock in the cave, or harvest trees and rocks outdoors. Hold the interact button for repeated strikes.
 3. Craft a pickaxe from four wood and three stone. Orange veins yield copper and silver veins yield iron. Each deposit gives two units.
 4. Pick berries for health and hunger. A campfire heals you. A shelter sets a local checkpoint and lets you sleep until dawn.
+
+## Companions
+
+Look for a red scarf between the weaponsmith and the armorer in each world. In the Wildlands, take the south trail from spawn and turn east. Fenrir is waiting on the lane. Approach and press **E**, Xbox **A**, or tap **Talk to Fenrir**.
+
+![Fenrir waiting between the Wildlands workshops](screenshots/fenrir.png)
+
+Each friend offers an optional side quest. Choose how to help or select **Maybe later**.
+
+- **Explore** the marked ruins. Interact with each gold diamond, then return to your friend. These markers work even after the crystals have been mined.
+- **Deliver** the requested supplies. The game takes the items only when you confirm the handover.
+- To try the other plan, talk to your friend again. Completed field tasks stay recorded. You only need to finish one plan.
+
+![Two ways to help Fenrir reunite his pack](screenshots/companion-dialogue.png)
+
+Choose **Travel with me** to invite your new friend, or **Wait for me here** to keep your current companion. One friend travels with you through portals and returns with you at checkpoints. To switch, visit the other companion's home world and speak to them between the workshops. Your previous companion returns home. Completed quests stay complete.
+
+Open **Backpack → Companions** for the journal. **Map → World travel** takes you back to unlocked worlds. Companion abilities work automatically.
+
+| World | Companion | Side quest | Benefit |
+| --- | --- | --- | --- |
+| Wildlands | Fenrir | The Lost Pack | Bites enemies in close combat |
+| Amber Dunes | Sahara | A Map of Sand | Marks copper and iron on the map and highlights unopened chests |
+| Frost Reach | Bjorn | A Winter Shelter | Reduces damage from hits by 20% |
+| Nightfall | Nyx | Voices in the Dark | Lights the path and reveals nearby enemies |
+| Ember Caldera | Ignis | The Last Ember | Fires at nearby enemies |
+| Fallout Marsh | Toxic | Clear Waters | Poisons nearby enemies for three pulses |
+| Neon Foundry | AX-7 | Signal Lost | Fires plasma bolts and recovers one extra ore per deposit |
+| Starfall Isles | Astra | A Nest of Stars | Fires starlight bolts and heals 2 HP per second |
 
 ## Treasure chests
 
