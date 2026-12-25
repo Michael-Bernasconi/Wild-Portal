@@ -27,7 +27,9 @@ Select the torch with **8** or cycle to it using **LB / RB**. While held, it lig
 
 ## Worlds
 
-Open the map with **M** or Xbox **View**. The purple ring marks the gate. The sign near the starting point also gives directions. Find the three crystal ruins. Mine one crystal at each ruin. Prepare a sword, armor and berries, then return to the portal. Press **E** or Xbox **A** once to insert all three crystals. The guardian appears immediately. Dodge out of red circles during the fight. After the guardian falls, interact with the gate again to stabilize it.
+Open the map with **M** or Xbox **View**. The purple ring marks the gate. The sign near the starting point also gives directions. Mine one crystal at each of the three ruins. Prepare a sword, armor and berries, then return to the portal.
+
+Stand beside the portal and open **Crafting** with **C** or **D-pad up**. The **Summon Boss** button shows the guardian's name and your crystal count. Select it with **Enter**, Xbox **A** or a tap to spend three crystals and start the fight immediately. You can close the menu to prepare without spending anything. Dodge out of red circles during the fight. After the guardian falls, interact with the gate again to stabilize it.
 
 | Order | World | Portal from spawn | Creatures | Survival tip |
 | --- | --- | --- | --- | --- |
