@@ -120,6 +120,23 @@ export function water(x, y, index = 0) {
 // The mountain is anchored at the foot of the south slope in the northeast corner.
 export const summit = {x: 578, y: -466, size: 405}
 
+// A rope ladder ends on a narrow snow shelf just below the point of the peak.
+export const ladder = {x: summit.x + 42, bottom: summit.y + 6, top: summit.y - 198}
+
+// Only the traveler can climb. Keep the rest of the cliffs solid for enemies and buildings.
+export function onAscent(x, y) {
+  const {x: rail, top, bottom} = ladder
+  return (Math.abs(x - rail) <= 14 && y <= bottom && y >= top) ||
+    Math.hypot((x - rail - 12) / 39, (y - top + 8) / 18) <= 1
+}
+
+// Keep opened chests in the local save so returning to either room never refills them.
+export function addChest(objects, index) {
+  if ((index !== -1 && index !== 0) || objects.some(o => o.type === 'chest')) return
+  const spot = index === -1 ? {x: -82, y: -34} : {x: ladder.x + 22, y: ladder.top - 14}
+  objects.push({type: 'chest', ...spot, size: 34, opened: false})
+}
+
 // A branch off the northern path winds east to a clearing below the summit.
 export function peakTrail(x) {
   const t = x / summit.x
@@ -141,6 +158,7 @@ export function onMountain(x, y, index = 0, margin = 0) {
 // Reserve the whole footprint for buildings, including both banks and bridge entrances.
 export function clearGround(x, y, index, margin = 0) {
   if (index === 7) return !skyGap(x, y, margin)
+  if (index === 0 && Math.hypot(x - ladder.x, y - ladder.bottom) < 28 + margin) return false
   return !onMountain(x, y, index, margin) && bankDistance(x, y, index) > margin &&
     !onBridge(x, y, index, margin)
 }
@@ -183,6 +201,7 @@ export const solidRadius = {
   crystal: 10,
   sign: 5,
   tent: 14,
+  chest: 12,
   fire: 6,
   mountain: 21
 }
@@ -199,17 +218,16 @@ export function starterNodes() {
 
 // A quiet starting room contains the ingredients for a first pickaxe.
 function makeCave() {
-  return {
-    objects: [
-      {type: 'exit', x: 0, y: -91, size: 46},
-      {type: 'torch', x: 27, y: 20, size: 14},
-      {type: 'logs', x: -73, y: 34, size: 33},
-      {type: 'rock', x: 86, y: -14, size: 36},
-      {type: 'copper', x: -132, y: -17, size: 34},
-      {type: 'iron', x: 139, y: 54, size: 36}
-    ],
-    enemies: []
-  }
+  const objects = [
+    {type: 'exit', x: 0, y: -91, size: 46},
+    {type: 'torch', x: 27, y: 20, size: 14},
+    {type: 'logs', x: -73, y: 34, size: 33},
+    {type: 'rock', x: 86, y: -14, size: 36},
+    {type: 'copper', x: -132, y: -17, size: 34},
+    {type: 'iron', x: 139, y: 54, size: 36}
+  ]
+  addChest(objects, -1)
+  return {objects, enemies: []}
 }
 
 // Place each gate's obelisks relative to its center, leaving space for the guardian.
@@ -466,5 +484,6 @@ export function makeWorld(seed, index = 0) {
       if (covers) o.size = 32
     }
   }
+  addChest(objects, index)
   return {objects, enemies}
 }

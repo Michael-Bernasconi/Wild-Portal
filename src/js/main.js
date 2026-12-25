@@ -1,4 +1,4 @@
-import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots, defense} from './game.js'
+import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots, defense, wandUnlocked} from './game.js'
 import {worlds, realm} from './realms.js'
 import {shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, icons} from './art.js'
@@ -78,7 +78,8 @@ function emit(type, data, extra) {
   // A world change clears local effects and saves the new location without replaying the story.
   if (type === 'travel') {
     enterWorld(false)
-    toast(realm(game.s.world).name)
+    const region = realm(game.s.world)
+    toast(game.s.world === 2 && !game.s.items.wand ? region.name + ' • Magic wand available in Crafting' : region.name)
     return
   }
 
@@ -108,8 +109,14 @@ function emit(type, data, extra) {
         vy: -Math.random() * 63,
         life: 0.32,
         color: ({wood: '#ffe58d', stone: '#dadbec', crystal: '#8effff', berry: '#ff3554',
-          copper: '#ff9d59', iron: '#bcccee'})[extra]
+          copper: '#ff9d59', iron: '#bcccee', chest: '#ffd453'})[extra]
       })
+  }
+
+  // Shield numbers rise above health damage when one strike hits both bars.
+  if (type === 'block') {
+    audio.play(data.shield ? 'shield' : 'shatter')
+    fx.push({text: extra, x: data.x, y: data.y - 62, vy: -24, vx: 0, color: '#91ffff', life: 0.95})
   }
 
   if (['loot', 'hurt', 'damage'].includes(type)) {
@@ -210,6 +217,7 @@ function hud() {
 
   Array.from($('hotbar').children).forEach((el, i) => {
     const k = slots[i]
+    if (k === 'wand') el.hidden = !wandUnlocked(s)
     el.classList.toggle('selected', s.slot === i)
     el.querySelector('i').hidden = !recipes[k] || !!s.items[k]
     const b = el.querySelector('b')
@@ -300,7 +308,7 @@ function summonOption() {
   const {world, items} = game.s
   const ready = items.crystal >= 3
   return '<button class="action summon' + (ready ? ' primary' : '') + '" data-action="summon"' +
-    (ready ? '' : ' disabled') + '>' + img('portal') +
+    (ready ? '' : ' disabled') + '>' + img('portal' + world) +
     '<span>Summon Boss<small>' + realm(world).guardian + '</small></span>' +
     '<b>' + img('crystal') + ' ' + items.crystal + '/3</b></button>' +
     (ready ? '' : btn('map', 'Find crystals on the map'))
@@ -376,11 +384,12 @@ function show(id, focus) {
     case 'help':
       title = 'How to play'
       body =
-        '<p>Take the torch in Echo Cave and head north. Mine copper and iron with a pickaxe. Change armor in the backpack. Bring three crystals to a portal, open Crafting and choose Summon Boss. Defeat the guardian and stabilize the gate to unlock the next world. Revisit open gates from the pause menu.</p>' +
+        '<p>Take the torch in Echo Cave and look for the chest before heading north. Mine copper and iron with a pickaxe. Change armor in the backpack.</p>' +
+        '<p>Bring three crystals to a portal, open Crafting and choose Summon Boss. Break the blue shield and dodge the red attack zones. The shield returns once at half health. Defeat the guardian and stabilize the gate to unlock the next world.</p>' +
         [
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
           ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
-          ['Quick slots', '1 – 8'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
+          ['Quick slots', '1 – 9'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
           ['Pause / Back', 'Esc']
         ].map(a => row(...a))
           .join('') +
@@ -392,7 +401,7 @@ function show(id, focus) {
           ['Map / Pause', 'View / Menu'], ['Help', 'Press RS'], ['Navigate', 'D-pad / Left stick'],
           ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
         ].map(a => row(...a)).join('') +
-        '<p>Hold E or A to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>' +
+        '<p>Hold E or A to gather. Eat berries to restore hunger and health. In Frost Reach, craft the magic wand. Click or tap to aim, or hold Attack to target the nearest enemy. Sidestep red lines before guardians fire.</p>' +
         btn('resume', atTitle ? 'Back to title' : 'Back to the game', true)
       break
 
@@ -400,7 +409,7 @@ function show(id, focus) {
       title = img('pack') + 'Backpack'
       body = row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
         inventory.map(k => row(img(k) + names[k], bag[k])).join('') + '<p>Gear</p>' +
-        ['axe', 'pick', 'sword', 'torch']
+        ['axe', 'pick', 'sword', 'torch', 'wand']
           .filter(k => bag[k])
           .map(k => row(img(k) + names[k], slots[s.slot] === k ? 'Held' : 'Ready'))
           .join('') +
@@ -419,6 +428,7 @@ function show(id, focus) {
         inventory.slice(0, 4).map(k =>
           '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
         Object.entries(recipes)
+          .filter(([k]) => k !== 'wand' || wandUnlocked(s))
           .map(([k, [w, r, info, ore, cost]]) => {
             const ready = bag.wood >= w && bag.stone >= r && (!ore || bag[ore] >= cost)
             const price = w + img('wood') + ' ' + r + img('stone') + (ore ? ' ' + cost + img(ore) : '')
@@ -634,7 +644,7 @@ world.addEventListener('pointerdown', e => {
     o && Math.abs(pos.x - o.x) < o.size * 0.55 + 6 && pos.y > o.y - o.size - 10 && pos.y < o.y + 9)
     game.interact(o)
   else
-    game.attack()
+    game.attack(pos)
 })
 
 const shortcuts = {
@@ -686,7 +696,7 @@ addEventListener('keydown', e => {
   if (shortcuts[c] && (!dialog || dialog === shortcuts[c])) return action(shortcuts[c])
   if (dialog) return
   keys.add(c)
-  if (/^Digit[1-8]$/.test(c)) game.select(Number(c.slice(-1)) - 1)
+  if (/^Digit[1-9]$/.test(c)) game.select(Number(c.slice(-1)) - 1)
   if (c === 'KeyE') game.interact()
   if (c === 'Space') game.attack()
 })

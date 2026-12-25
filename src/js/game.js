@@ -1,20 +1,28 @@
 import {
   makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
-  clearGround, limit, distance, clamp, solidRadius, starterNodes
+  clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent
 } from './world.js'
+import {advanceBolt, bolt, chargeTime, volleyRange, wandAim} from './magic.js'
+import {insideStrike, prepareGuardian, impactDuration, windDuration} from './guardian.js'
 import {worlds, realm, activeHazard} from './realms.js'
 
 // Armor reduces incoming damage by the listed percentage.
 export const defense = {armor: 40, copperMail: 50, ironMail: 60}
 
 // Keyboard shortcuts and controller cycling follow this order.
-export const slots = ['fist', 'axe', 'pick', 'sword', 'berry', 'fire', 'tent', 'torch']
+export const slots = ['fist', 'axe', 'pick', 'sword', 'berry', 'fire', 'tent', 'torch', 'wand']
+
+// Visiting Frost Reach unlocks the recipe permanently, including on earlier maps.
+export function wandUnlocked(s) {
+  return s.world >= 2 || s.unlocked > 2 || Object.hasOwn(s.visited, 2) || !!s.items.wand
+}
 
 export const names = {
   fist: 'Bare hands',
   axe: 'Stone axe',
   pick: 'Pickaxe',
   sword: 'Ironwood sword',
+  wand: 'Magic wand',
   berry: 'Wild berries',
   fire: 'Campfire',
   tent: 'Shelter',
@@ -34,6 +42,7 @@ export const recipes = {
   pick: [4, 3, 'Mine crystals and gather stone faster.'],
   axe: [3, 2, 'Fell trees in a single strike.'],
   sword: [5, 5, 'Deal heavy damage in combat.'],
+  wand: [5, 2, 'Fire a magic bolt at a distant enemy.', 'copper', 3],
   armor: [6, 6, 'Wear it to reduce damage by 40%.'],
   copperMail: [3, 2, 'Reduce incoming damage by 50%.', 'copper', 4],
   ironMail: [4, 3, 'Reduce incoming damage by 60%.', 'iron', 6],
@@ -57,6 +66,7 @@ const labels = {
   cave: 'Enter Echo Cave',
   exit: 'Leave cave',
   torch: 'Take torch',
+  chest: 'Open chest',
   bush: 'Pick berries',
   sign: 'Read sign',
   obelisk: 'Read inscription',
@@ -119,7 +129,8 @@ export function quest(s, usingPad = false) {
       ['Find ruins on map', usingPad ? 'View' : 'M']]
   return [
     ['Return to the gate', [region.gate.hint], ['Crafting → Summon Boss', usingPad ? '↑' : 'C']],
-    ['The Guardian', ['Defeat ' + region.guardian.replace(/^The /, 'the ')]],
+    ['The Guardian', [s.enemies.some(e => e.type === 'boss' && e.shield > 0) ?
+      'Break the blue shield' : 'Defeat ' + region.guardian.replace(/^The /, 'the ')]],
     ['One Last Step', ['Stabilize the portal']],
     [region.name + ' Restored', ['Travel or explore freely']]
   ][s.stage]
@@ -149,6 +160,8 @@ export class Game {
       if (local !== state && local.stage > 0) local.crystals = 0
       updatePortal(local, Number(index))
       if (!state.terrainVersion) updateGeography(local, Number(index))
+      addChest(local.objects, Number(index))
+      for (const e of local.enemies) if (e.type === 'boss') prepareGuardian(e, Number(index))
     }
     state.terrainVersion ??= 1
 
@@ -156,6 +169,7 @@ export class Game {
     this.emit = emit
     this.hitTime = this.cool = this.invincible = this.dash = this.dashCool = 0
     this.walk = 0
+    this.bolts = []
   }
 
   // Move only local progress into the archive. Gear and player stats travel together.
@@ -182,6 +196,7 @@ export class Game {
     Object.assign(s.player, {x: 0, y: 8, face: 'front'})
     this.walk = this.cool = this.dash = this.hitTime = this.dashCool = 0
     this.invincible = 1
+    this.bolts.length = 0
     this.emit('travel')
     return true
   }
@@ -217,7 +232,8 @@ export class Game {
     if (this.s.world === -1 && Math.hypot(pos.x / 226, (pos.y - 17) / 106) > 1 &&
         !(Math.abs(pos.x) < 32 && pos.y >= -109 && pos.y <= -40)) return false
     return Math.max(Math.abs(pos.x), Math.abs(pos.y)) < limit &&
-      !onMountain(pos.x, pos.y, this.s.world, radius) && !water(pos.x, pos.y, this.s.world) &&
+      (!onMountain(pos.x, pos.y, this.s.world, radius) || onAscent(pos.x, pos.y)) &&
+      !water(pos.x, pos.y, this.s.world) &&
       !this.s.objects.some(
         o => solidRadius[o.type] && Math.abs(o.x - pos.x) < 48 &&
           Math.hypot(o.x - pos.x, (o.y - pos.y) * 1.45) < solidRadius[o.type] + radius)
@@ -242,7 +258,7 @@ export class Game {
     if (this.atSummoningGate()) return objects.find(o => o.type === 'portal')
     let best = null, near = 32
     for (const o of objects) {
-      if (!labels[o.type] || o.depleted) continue
+      if (!labels[o.type] || o.depleted || o.opened) continue
       if (o.type === 'portal' && this.s.stage === 1) continue
       const d = distance(o, p) - (solidRadius[o.type] || 3) * 0.65
       if (d < near) {
@@ -281,6 +297,22 @@ export class Game {
 
     if (t === 'exit') return this.travel(0)
     if (t === 'cave') return this.travel(-1)
+
+    // Grant each stash once and save the open lid along with the new inventory.
+    if (t === 'chest') {
+      if (o.opened || this.nearby() !== o) return
+      const loot = s.world === -1 ? {berry: 3, wood: 2} : {iron: 4, copper: 2, berry: 3}
+      o.opened = true
+      o.flash = 0.45
+      for (const [key, count] of Object.entries(loot)) {
+        s.items[key] += count
+        if (key in s.gathered) s.gathered[key] += count
+      }
+      this.emit('burst', o, 'chest')
+      this.message(Object.entries(loot).map(([key, count]) => '+' + count + ' ' + names[key]).join(' • '))
+      this.emit('save')
+      return
+    }
 
     // Picking up the cave torch also puts it in the active hand.
     if (t === 'torch') {
@@ -363,6 +395,10 @@ export class Game {
   // Spend materials only after equipping gear or finding room to build.
   craft(key) {
     const s = this.s, p = s.player, [wood, stone, , ore, cost] = recipes[key]
+    if (key === 'wand' && !wandUnlocked(s)) {
+      this.message('Unlock the wand in Frost Reach')
+      return false
+    }
     const building = key === 'fire' || key === 'tent'
     if (!building && s.items[key]) return false
     if (s.items.wood < wood || s.items.stone < stone) {
@@ -413,6 +449,7 @@ export class Game {
   // A quick slot can equip gear, consume food or open a recipe.
   select(i) {
     const s = this.s, p = s.player, k = slots[i]
+    if (k === 'wand' && !wandUnlocked(s)) return this.message('Unlock the wand in Frost Reach')
     if (k === 'berry') {
       if (!s.items.berry) return this.message('Gather berries from bushes')
       if (p.food >= 100 && p.hp >= maxHP(p)) return this.message('Already full')
@@ -437,10 +474,22 @@ export class Game {
     if (o) p.face = o.x < p.x ? 'left' : 'right'
   }
 
-  // Damage all enemies in reach and award loot or quest progress on defeat.
-  attack() {
+  // A wand launches one bolt. A melee swing hits every enemy in reach.
+  attack(point) {
     const {player: p, enemies, slot} = this.s
     if (this.cool > 0 || p.energy < 6) return
+
+    if (slots[slot] === 'wand') {
+      if (!this.s.items.wand || p.energy < 7) return
+      const angle = wandAim(p, enemies, point)
+      this.strike(null, 7)
+      this.cool = 0.46
+      this.castAngle = angle
+      p.face = Math.cos(angle) < 0 ? 'left' : 'right'
+      this.bolts.push(bolt(p, angle, 26 + (p.level - 1) * 3))
+      this.emit('sound', 'cast')
+      return
+    }
 
     const hits = enemies.filter(e => distance(e, p) < (e.type === 'boss' ? 56 : 39))
     this.strike(hits[0], 6)
@@ -448,23 +497,56 @@ export class Game {
     // Play one swing per attack, even if it misses or hits several enemies.
     this.emit('sound', slots[slot] === 'sword' ? 'sword' : 'swing')
 
-    for (const e of hits) {
-      const dmg = ([10, 19, 15, 34][slot] ?? 10) + (p.level - 1) * 3
-      e.hp -= dmg
-      e.flash = 0.16
-      this.emit('hurt', e, '−' + dmg)
-      if (e.hp <= 0) {
-        enemies.splice(enemies.indexOf(e), 1)
-        this.gain(e.type === 'boss' ? 100 : 20)
-        if (e.type === 'boss') {
-          this.s.stage = 2
-          this.emit('sound', 'fallen')
-          this.message(realm(this.s.world).guardian + ' has fallen')
-        } else {
-          this.s.items.berry++
-          this.message('+1 Wild berries')
-        }
+    const damage = ([10, 19, 15, 34][slot] ?? 10) + (p.level - 1) * 3
+    for (const e of hits) this.hitEnemy(e, damage)
+  }
+
+  // Resolve shields, loot and guardian progress identically for melee and magic.
+  hitEnemy(e, dmg) {
+    const {enemies} = this.s
+    // Excess damage carries through the shield on the hit that breaks it.
+    if (e.shield > 0) {
+      const absorbed = Math.min(e.shield, dmg)
+      e.shield -= absorbed
+      dmg -= absorbed
+      e.shieldFlash = 0.28
+      this.emit('block', e, e.shield ? '−' + absorbed : 'Shield broken')
+      if (!dmg) return
+    }
+    e.hp -= dmg
+    e.flash = 0.16
+    this.emit('hurt', e, '−' + dmg)
+    // Each guardian gets one more shield when first crossing half health.
+    if (e.type === 'boss' && !e.recharged && e.hp > 0 && e.hp <= e.max / 2) {
+      e.recharged = true
+      e.shield = e.shieldMax
+      this.emit('sound', 'shield')
+    }
+    if (e.hp <= 0) {
+      enemies.splice(enemies.indexOf(e), 1)
+      this.gain(e.type === 'boss' ? 100 : 20)
+      if (e.type === 'boss') {
+        this.s.stage = 2
+        this.emit('sound', 'fallen')
+        this.message(realm(this.s.world).guardian + ' has fallen')
+      } else {
+        this.s.items.berry++
+        this.message('+1 Wild berries')
       }
+    }
+  }
+
+  // Consume each bolt on first contact. Dodging and armor also protect against spells.
+  updateBolts(dt) {
+    const {player, enemies} = this.s
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const shot = this.bolts[i]
+      const target = advanceBolt(shot, dt, shot.hostile ? [player] : enemies)
+      if (target) {
+        if (shot.hostile) this.damage(shot.damage)
+        else this.hitEnemy(target, shot.damage)
+      }
+      if (target || shot.remaining <= 0) this.bolts.splice(i, 1)
     }
   }
 
@@ -476,15 +558,17 @@ export class Game {
     // Advance the stage before notifying the UI so repeated input cannot spawn another boss.
     s.items.crystal -= 3
     s.stage = 1
-    if (s.items.sword) s.slot = slots.indexOf('sword')
+    if (s.items.sword && slots[s.slot] !== 'wand') s.slot = slots.indexOf('sword')
 
     // Keep the guardian beside the traveler so its health bar leaves the player visible.
     const home = guardianHome(s.world, s.player)
     const hp = 320 + s.world * 110
-    s.enemies.push({
+    const guardian = {
       type: 'boss', skin: region.fauna?.[1] || 'boss', ...home, home, hp, max: hp,
       cool: 1, wind: 0, flash: 0
-    })
+    }
+    prepareGuardian(guardian, s.world)
+    s.enemies.push(guardian)
     this.emit('sound', 'awaken')
     this.message(region.guardian + ' awakens!')
     this.emit('save')
@@ -559,23 +643,52 @@ export class Game {
       if (o.type === 'fire' && distance(o, p) < 51) p.hp = Math.min(maxHP(p), p.hp + 10 * dt)
     }
 
+    this.updateBolts(dt)
     for (const e of s.enemies) {
       const d = distance(e, p), boss = e.type === 'boss', wolf = e.type === 'wolf'
-      if (d > 350) continue
+      if (d > 350 && !e.cast) continue
       e.cool = Math.max(0, e.cool - dt)
       e.flash = Math.max(0, e.flash - dt)
+      if (boss) {
+        e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt)
+        e.impact = Math.max(0, e.impact - dt)
+      }
       const reach = boss ? 49 : wolf ? 23 : 18
       e.moving = false
+
+      // Freeze the firing angle while charging so a sidestep avoids the entire volley.
+      if (boss && region.volley && e.cast > 0) {
+        e.cast = Math.max(0, e.cast - dt)
+        if (!e.cast) {
+          for (const offset of region.volley)
+            this.bolts.push(bolt(e, e.aim + offset, 16 + 3 * s.world, true))
+          this.emit('sound', 'volley')
+          e.cool = 1.65
+        }
+        continue
+      }
 
       // Check range when the strike lands so the player has time to dodge.
       if (e.wind > 0) {
         e.wind -= dt
         if (e.wind <= 0) {
-          if (d < reach + 5)
+          if (boss) {
+            e.impact = impactDuration
+            this.emit('sound', e.sweeping ? 'sword' : 'slam')
+          }
+          if (boss ? insideStrike(e, p) : d < reach + 5)
             this.damage((boss ? 28 : wolf ? 15 : 9) + s.world * (boss ? 5 : 3))
           e.cool = boss ? 0.85 : 1.1
         }
-      } else if (d < (boss ? 235 : wolf ? 124 : 91)) {
+      } else if (boss && e.impact > 0) {
+        // Keep the strike centered at the point where its warning appeared.
+        continue
+      } else if (boss && region.volley && !e.cool && d >= 80 && d < volleyRange) {
+        e.cast = chargeTime
+        e.aim = Math.atan2(p.y - e.y, p.x - e.x)
+        e.flip = p.x > e.x
+        this.emit('sound', 'charge')
+      } else if (d < (boss ? 260 : wolf ? 124 : 91)) {
         if (d > reach - 5) {
           const speed = (boss ? 34 : wolf ? 49 : 25) * (1 + s.world * 0.06) * dt / d
           const a = (p.x - e.x) * speed, b = (p.y - e.y) * speed
@@ -589,7 +702,12 @@ export class Game {
           }
         } else if (!e.cool) {
           // Start the warning sound and the visible attack radius together.
-          e.wind = (boss ? 0.68 : 0.4) - s.world * 0.015
+          if (boss) {
+            e.sweeping = e.sweeping === false
+            e.aim = Math.atan2(p.y - e.y, p.x - e.x)
+            e.flip = s.world > 0 ? p.x > e.x : p.x < e.x
+            e.wind = windDuration(e, s.world)
+          } else e.wind = 0.4 - s.world * 0.015
           this.emit('sound', e.type)
         }
       }
@@ -601,10 +719,12 @@ export class Game {
       p.food = 80
       p.energy = 100
       Object.assign(p, s.checkpoint)
+      this.bolts.length = 0
 
       for (const e of s.enemies) {
         Object.assign(e, e.home)
         e.wind = 0
+        if (e.type === 'boss') e.impact = e.cast = 0
       }
       this.invincible = 3
       this.emit('panel', 'death')

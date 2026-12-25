@@ -7,19 +7,20 @@ export const cave = {
 // Array order sets difficulty and unlocks. Fauna lists the smaller and larger enemy.
 // Pillar offsets are relative to the portal. Each route lists intermediate stops
 // from spawn to the gate, Sun, Star and Moon ruins, in that order.
+// Gate colors also tint the atlas and summoning menu. Volleys list angles in radians.
 // River centers are measured across the flow. Bridge positions run along it.
 // The palette ends with the trail, water and highlight colors.
 export const worlds = [
   {
     name: 'Wildlands', guardian: 'The Warden',
-    gate: {x: 116, y: -26, hint: 'East of the clearing'},
+    gate: {x: 116, y: -26, color: '#22ef90', hint: 'East of the clearing'},
     river: {center: -194, bend: 22, period: 54, radius: 36, bridges: [39, -452, 503]},
     pillars: [[-63, -10], [60, 3]],
-    guide: 'Cross the western bridge to reach the Sun Ruins. Look northeast for Highcrest Peak.'
+    guide: 'Cross the western bridge to reach the Sun Ruins. Follow the northeast trail and climb the ladder to find the chest on Highcrest Peak.'
   },
   {
     name: 'Amber Dunes', guardian: 'The Sand King',
-    gate: {x: 300, y: -178, hint: 'Northeast, right fork'},
+    gate: {x: 300, y: -178, color: '#ffbd27', hint: 'Northeast, right fork'},
     river: {eastWest: true, center: 226, bend: 54, period: 154, radius: 28, bridges: [-463, 210]},
     pillars: [[-73, 4], [73, 4], [0, -89]],
     paths: [
@@ -35,7 +36,8 @@ export const worlds = [
   },
   {
     name: 'Frost Reach', guardian: 'The Glacier Bear',
-    gate: {x: -465, y: -452, hint: 'Northwest, upper bridge'},
+    gate: {x: -465, y: -452, color: '#41eaff', hint: 'Northwest, upper bridge'},
+    volley: [0],
     river: {center: -273, bend: 60, period: 165, radius: 34, bridges: [-452, 145, 570]},
     pillars: [[-75, -28], [75, -28], [-94, 37], [94, 37]],
     paths: [
@@ -51,7 +53,7 @@ export const worlds = [
   },
   {
     name: 'Nightfall', guardian: 'The Hollow Panther',
-    gate: {x: 405, y: 352, hint: 'Southeast, lower fork'},
+    gate: {x: 405, y: 352, color: '#aa56ff', hint: 'Southeast, lower fork'},
     river: {eastWest: true, center: -309, bend: 43, period: 116, radius: 31, bridges: [-350, 73, 422]},
     pillars: [[-80, -35], [64, -8], [-15, -90]],
     paths: [
@@ -67,7 +69,8 @@ export const worlds = [
   },
   {
     name: 'Ember Caldera', guardian: 'The Basalt Titan',
-    gate: {x: 18, y: -612, hint: 'North, at the crater rim'},
+    gate: {x: 18, y: -612, color: '#ff4929', hint: 'North, at the crater rim'},
+    volley: [-0.22, 0, 0.22],
     river: {center: 219, bend: 41, period: 120, radius: 29, bridges: [-254, 102, 564]},
     pillars: [[-80, 5], [80, 5], [-64, -70], [64, -70]],
     paths: [
@@ -83,7 +86,7 @@ export const worlds = [
   },
   {
     name: 'Fallout Marsh', guardian: 'The Rad Tusk',
-    gate: {x: -573, y: 503, hint: 'Southwest, central bridge'},
+    gate: {x: -573, y: 503, color: '#baff22', hint: 'Southwest, central bridge'},
     river: {eastWest: true, center: 266, bend: 78, period: 212, radius: 37, bridges: [-510, -67, 471]},
     pillars: [[-83, -43], [70, -68], [101, -32]],
     paths: [
@@ -99,7 +102,8 @@ export const worlds = [
   },
   {
     name: 'Neon Foundry', guardian: 'The Alpha Unit',
-    gate: {x: 636, y: 0, hint: 'East, beyond the junction'},
+    gate: {x: 636, y: 0, color: '#3964ff', hint: 'East, beyond the junction'},
+    volley: [-0.12, 0, 0.12],
     river: {center: 409, bend: 0, period: 1, radius: 30, bridges: [-480, 0, 480]},
     pillars: [[-94, 30], [94, 30], [-94, -77], [94, -77]],
     paths: [
@@ -115,7 +119,8 @@ export const worlds = [
   },
   {
     name: 'Starfall Isles', guardian: 'The Last Astral Stag',
-    gate: {x: 72, y: 590, hint: 'South, on the last island'},
+    gate: {x: 72, y: 590, color: '#ff4aae', hint: 'South, on the last island'},
+    volley: [-0.44, -0.22, 0, 0.22, 0.44],
     pillars: [[-82, 0], [-58, -63], [0, 100], [58, -63], [82, 0]],
     paths: [[], [[-266, 39]], [[-266, 39]], []],
     guide: 'Watch the ground for falling stars. Leave the bright circles before impact.',

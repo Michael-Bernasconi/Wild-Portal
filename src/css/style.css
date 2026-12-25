@@ -76,6 +76,8 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 #hotbar{gap:5px;padding:9px;background:#201f2d}
 .slot{position:relative;width:62px;height:62px;background:linear-gradient(#2c3042,#454455);border:2px solid #121320;box-shadow:inset 0 0 0 2px #696271;border-radius:4px}
 .slot img{width:41px;height:41px;position:relative;top:3px}
+/* Fit the ninth slot on narrow screens once the wand unlocks. */
+#hotbar:has([data-slot="8"]:not([hidden])) .slot{width:55px}
 .slot span,.slot b{position:absolute;font-size:15px;line-height:15px;left:5px;top:3px;color:#ffefc7}
 .slot b{left:auto;top:auto;right:4px;bottom:4px}
 .slot.selected{background:linear-gradient(#654827,#ab7030);border-color:#ffdc76;box-shadow:inset 0 0 0 2px #f8b23f,0 0 0 2px #fff0a5,0 0 12px #ffa3229c}

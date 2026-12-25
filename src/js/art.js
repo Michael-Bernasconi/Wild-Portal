@@ -1,7 +1,10 @@
-import {realm, activeHazard} from './realms.js'
+import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
 import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, limit, clamp} from './world.js'
 import {slots} from './game.js'
+import {drawAscent, drawChest} from './treasure.js'
+import {warnGuardian, guardianPose, strikeEffect, barrier} from './guardian.js'
+import {drawBolt, drawVolley, wandSprite, chargeTime} from './magic.js'
 
 export const sprites = {}
 export const icons = {}
@@ -33,6 +36,29 @@ async function load(file, defs) {
     sprites[key] = result
     icons[key] = result.toDataURL()
   }
+}
+
+// Tint the violet energy and rune highlights once, preserving the stone arch and vines.
+function portalSprite(color) {
+  const c = document.createElement('canvas')
+  c.width = sprites.portal.width
+  c.height = sprites.portal.height
+  const g = c.getContext('2d')
+  g.drawImage(sprites.portal, 0, 0)
+  const pixels = g.getImageData(0, 0, c.width, c.height)
+  const rgb = color.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255)
+  const data = pixels.data
+  for (let i = 0; i < data.length; i += 4) {
+    const low = data[i + 1], high = data[i + 2]
+    if (high <= low + 9 || data[i] <= low || data[i] > high) continue
+    const mix = Math.min(1, (high - low - 9) / 32)
+    for (let channel = 0; channel < 3; channel++) {
+      const tint = low + (high - low) * rgb[channel]
+      data[i + channel] += (tint - data[i + channel]) * mix
+    }
+  }
+  g.putImageData(pixels, 0, 0)
+  return c
 }
 
 // Load all sheets in parallel using source rectangles in pixels.
@@ -97,6 +123,13 @@ export async function loadArt() {
       portrait: [96, 18, 225, 230]
     })
   ])
+  sprites.wand = wandSprite()
+  icons.wand = sprites.wand.toDataURL()
+  for (const [index, region] of worlds.entries()) {
+    const key = 'portal' + index
+    sprites[key] = portalSprite(region.gate.color)
+    icons[key] = sprites[key].toDataURL()
+  }
 }
 
 const round = Math.round
@@ -142,9 +175,13 @@ function mote(g, x, y, c, a) {
 }
 
 // Fade scenery that hides the player and add particles to glowing objects.
-function drawObject(g, o, p, t, time) {
+function drawObject(g, o, p, t, time, index) {
   const {type: k, size: w, x, y} = o
   if (k === 'exit') return
+  if (k === 'chest') {
+    if (!o.opened || o.flash > 0) glow(g, x, y - 15, 32, '#ffc53777')
+    return drawChest(g, o, t)
+  }
   // Use the simulation clock so the bright phase matches the damage window.
   if (k === 'meteor' || k === 'coil') {
     const active = activeHazard(k, time)
@@ -174,10 +211,8 @@ function drawObject(g, o, p, t, time) {
   }
   if (o.flash > 0) g.translate(Math.sin(t * 60) * 2, 0)
   if (p.y < y && p.y > y - w && Math.abs(p.x - x) < w * 0.45) g.globalAlpha = 0.48
-  if (o.restored) g.filter = 'hue-rotate(-90deg)'
-  sprite(g, o.skin || k, x, y, w)
+  sprite(g, k === 'portal' ? 'portal' + index : o.skin || k, x, y, w)
   if (k === 'torch') glow(g, x, y - 21, 21, '#ffb338cc')
-  if (o.restored) g.filter = 'none'
   g.globalAlpha = 1
   if (o.damaged) {
     g.fillStyle = '#18202a'
@@ -187,7 +222,7 @@ function drawObject(g, o, p, t, time) {
   }
   const magic = k === 'portal' || k === 'crystal' || k === 'fire'
   if (magic) {
-    const c = k === 'portal' && !o.restored ? '#ca7fff' : k === 'fire' ? '#ff8b21' : '#4aefff'
+    const c = k === 'portal' ? gateFor(index).color : k === 'fire' ? '#ff8b21' : '#4aefff'
     g.globalCompositeOperation = 'lighter'
     glow(g, x, y - w * 0.5, w * 0.66, c + '36')
     for (let i = 0; i < 32; i++) {
@@ -200,7 +235,7 @@ function drawObject(g, o, p, t, time) {
       for (let i = 0; i < 12; i++) {
         const u = t * 1.3 + i * 0.524
         mote(
-          g, x + Math.cos(u) * (11 + i * 1.3), y - 54 + Math.sin(u) * (11 + i * 1.3), '#ffe8ff',
+          g, x + Math.cos(u) * (11 + i * 1.3), y - 54 + Math.sin(u) * (11 + i * 1.3), o.restored ? '#ffe082' : c,
           0.88)
       }
   }
@@ -225,6 +260,15 @@ function character(g, game) {
     g.save()
     g.translate(dx + dir * 9, dy - 10)
     g.scale(dir, 1)
+    // Point the crystal along the shot instead of drawing a melee swing.
+    if (slots[slot] === 'wand') {
+      const angle = game.castAngle ?? 0
+      g.rotate(game.hitTime ? Math.atan2(Math.sin(angle), dir * Math.cos(angle)) + Math.PI / 2 : 0.42)
+      sprite(g, 'wand', 0, 4, 13)
+      glow(g, 0, -17, game.hitTime ? 18 : 8, '#b874ffcc')
+      g.restore()
+      return
+    }
     const torch = slots[slot] === 'torch'
     g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : torch ? 0.18 : -0.5)
     sprite(g, slots[slot], 5, 4, torch ? 10 : slot ? 18 : 11)
@@ -241,24 +285,39 @@ function character(g, game) {
 }
 
 // Show the attack radius during wind-up and the health bar after damage.
-function creature(g, e, t) {
+function creature(g, e, t, index) {
   const boss = e.type === 'boss', wolf = e.type === 'wolf'
   const w = boss ? 70 : wolf ? 42 : e.skin && e.skin !== 'slime' ? 31 : 22
   const jump = e.moving ? round(Math.abs(Math.sin(t * 10)) * 4) : 0
-  if (e.wind > 0) {
-    ellipse(g, e.x, e.y, boss ? 54 : wolf ? 28 : 23, boss ? 54 : wolf ? 28 : 23, '#dd2a3666')
+  if (e.wind > 0 && !boss) {
+    ellipse(g, e.x, e.y, wolf ? 28 : 23, wolf ? 28 : 23, '#dd2a3666')
     mote(g, e.x, e.y - w, '#ffb595', 1)
   }
+  // Keep the shadow on the ground while the guardian jumps or lunges.
+  const pose = boss ? guardianPose(e, index) : {x: 0, y: 0}
+  g.translate(round(e.x + pose.x), round(e.y + pose.y - jump))
+  if (boss) glow(g, 0, -28, 54, e.shield ? '#54dfff77' : '#fc65b688')
   if (e.flash > 0) g.globalAlpha = 0.5
-  if (boss) glow(g, e.x, e.y - 28, 54, '#fc65b688')
-  sprite(g, e.skin || e.type, e.x, e.y - jump, w, e.flip, e.wind ? 3 : round(Math.sin(t * 4)))
+  sprite(g, e.skin || e.type, 0, 0, w, e.flip, e.wind > 0 && !boss ? 3 : round(Math.sin(t * 4)))
   g.globalAlpha = 1
+  if (boss) {
+    barrier(g, e, t)
+    if (e.cast > 0) {
+      const r = 4 + 8 * (1 - e.cast / chargeTime)
+      glow(g, 0, -32, 3 * r, gateFor(index).color)
+      ellipse(g, 0, -32, r, r, '#fffada')
+    }
+  }
   if (e.hp < e.max || boss) {
-    const top = round(e.y - w * 0.92 - 6), x = round(e.x - w * 0.5)
+    const top = boss ? -83 : round(-w * 0.92 - 6), x = round(-w * 0.5)
     g.fillStyle = '#261e2d'
-    g.fillRect(x, top, w, 5)
+    g.fillRect(x, top, w, e.shield ? 9 : 5)
     g.fillStyle = '#ff5054'
     g.fillRect(x + 1, top + 1, round((w - 2) * e.hp / e.max), 3)
+    if (e.shield) {
+      g.fillStyle = '#58eaff'
+      g.fillRect(x + 1, top + 5, round((w - 2) * e.shield / e.shieldMax), 3)
+    }
   }
 }
 
@@ -280,6 +339,12 @@ function lighting(g, s, scene, x, y, w, h, t) {
   // Erase darkness only at light sources, leaving distant pixels untouched.
   mask.globalCompositeOperation = 'destination-out'
   for (const o of scene) {
+    if (o.type === 'boss') {
+      // The shield and attack glow reveal the danger zone even in Nightfall.
+      glow(mask, o.x, o.y - 20, 112, '#fff')
+      if (o.wind > 0 || o.impact > 0 || o.cast > 0) glow(mask, o.x, o.y, 105, '#fff')
+    }
+    if (o.type === 'chest' && !o.opened) glow(mask, o.x, o.y - 12, 45, '#fff')
     if (o.type === 'fire') glow(mask, o.x, o.y - 10, 88, '#fff')
     if (o.type === 'portal') glow(mask, o.x, o.y - 48, 100, '#fff')
     if (o.type === 'exit') glow(mask, o.x, o.y, 90, '#fff')
@@ -321,7 +386,10 @@ export function paint(g, game, t, fx) {
   } else {
     terrain(g, x, y, w, h, t, index)
     // The peak can fill the view even when its base is outside the visible scene.
-    if (index === 0) sprite(g, 'summit', summit.x, summit.y, summit.size)
+    if (index === 0 && x + w > summit.x - summit.size / 2 && y < summit.y + 10) {
+      sprite(g, 'summit', summit.x, summit.y, summit.size)
+      drawAscent(g)
+    }
   }
 
   const visible = o => o.x > x - 70 && o.x < x + w + 70 && o.y > y - 10 && o.y < y + h + 160
@@ -330,6 +398,11 @@ export function paint(g, game, t, fx) {
   // Draw lower objects last so they overlap anything standing behind them.
   scene.sort((a, b) => a.y - b.y)
 
+  // Draw attack warnings under the traveler and the impact above both fighters.
+  // A distant guardian can aim into the viewport from just beyond its edge.
+  const boss = game.s.stage === 1 ? enemies.find(o => o.type === 'boss') : null
+  if (boss?.wind > 0) warnGuardian(g, boss, index)
+  if (boss?.cast > 0) drawVolley(g, boss, worlds[index])
   for (const o of scene) {
     if (o.type === 'exit' || o.type === 'meteor') continue
     const size = o.size || (o.type === 'boss' ? 50 : 23)
@@ -337,18 +410,30 @@ export function paint(g, game, t, fx) {
     ellipse(g, o.x, o.y - 2, size * 0.29, size * 0.09, '#10263277')
   }
 
+  // Keep the traveler visible during lunges that overlap their position.
+  if (boss && boss.y > p.y && Math.abs(boss.x - p.x) < 44 && boss.y - p.y < 70) {
+    scene.splice(scene.indexOf(p), 1)
+    scene.splice(scene.indexOf(boss) + 1, 0, p)
+  }
   for (const o of scene) {
     g.save()
     if (o === p)
       character(g, game)
     else if (o.max)
-      creature(g, o, t)
+      creature(g, o, t, index)
     else
-      drawObject(g, o, p, t, time)
+      drawObject(g, o, p, t, time, index)
     g.restore()
   }
 
+  if (boss?.impact > 0) strikeEffect(g, boss, index)
   lighting(g, game.s, scene, x, y, w, h, t)
+  // Magic stays visible in the dark without lighting the entire surrounding area.
+  for (const shot of game.bolts) {
+    const color = shot.hostile ? gateFor(index).color : '#c575ff'
+    glow(g, shot.x, shot.y - 13, 19, color + 'b0')
+    drawBolt(g, shot, color)
+  }
   // Sand blows sideways, snow falls and embers rise.
   const drift = index === 1 ? 38 : 6
   const fall = index === 2 ? 26 : index === 4 ? -15 : index === 7 ? 12 : 0
@@ -387,6 +472,8 @@ export function drawMap(canvas, s, full = false) {
     g.fillStyle = '#101629'
     g.fillRect(0, 0, n, n)
     g.drawImage(caveArt, 0, n * 0.22, n, n * 0.56)
+    const chest = s.objects.find(o => o.type === 'chest' && !o.opened)
+    if (chest) drawChest(g, {x: n / 2 + chest.x * n / 620, y: n / 2 + chest.y * n / 620}, 0, true)
     ellipse(g, n / 2 + s.player.x * n / 620, n / 2 + s.player.y * n / 620, 4, 4, '#fff')
     return
   }
@@ -459,9 +546,10 @@ export function drawMap(canvas, s, full = false) {
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 
   for (const o of s.objects) {
+    if (o.type === 'chest' && !o.opened) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
     if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
   }
-  sprite(g, 'portal', px(gate.x), py(gate.y) + 7, 18)
+  sprite(g, 'portal' + s.world, px(gate.x), py(gate.y) + 7, 18)
   const a = px(s.player.x), b = py(s.player.y)
   g.beginPath()
   g.moveTo(a, b - 7)

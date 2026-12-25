@@ -196,6 +196,41 @@ export class GameAudio {
 
     const v = vary()
     switch (name) {
+      // The latch clicks just before the lid swings open.
+      case 'chest':
+        this.puff(3700, 900, 0.09, 0.4)
+        this.tone(170, 390, 0.26, 0.11, 0.06, 'triangle')
+        this.puff(1200, 460, 0.19, 0.25, 0.21)
+        break
+
+      // A broken shield adds a cascade of short glassy impacts.
+      case 'shield':
+      case 'shatter':
+        this.tone(920 * v, 580, 0.28, 0.16)
+        this.puff(4100, 1550, 0.17, 0.34)
+        if (name === 'shatter') {
+          for (let i = 0; i < 6; i++)
+            this.tone(2400 * vary(), 870 * vary(), 0.21, 0.07, i * 0.029)
+        }
+        break
+
+      // The rising warning leaves time to sidestep before the volley fires.
+      case 'charge':
+        this.tone(140, 740, 0.8, 0.13, 0, 'triangle')
+        this.puff(430, 2800, 0.83, 0.23)
+        break
+
+      case 'cast':
+      case 'volley':
+        this.tone(name === 'cast' ? 1260 : 510, 160, 0.26, 0.18, 0, 'triangle')
+        this.puff(4300, 470, 0.3, 0.26)
+        break
+
+      case 'slam':
+        this.puff(1100, 84, 0.44, 0.68)
+        this.tone(132, 32, 0.44, 0.38, 0, 'triangle')
+        break
+
       // Combine a sharp initial crack with the lower resonance of the material.
       case 'wood':
         this.puff(2200, 350, 0.17, 0.44)
