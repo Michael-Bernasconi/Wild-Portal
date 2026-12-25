@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game, newGame, quest, maxHP} from '../src/js/game.js'
-import {gate, shrines, bridges, river, distance} from '../src/js/world.js'
+import {gate, gateFor, shrinesFor, bridges, river, distance} from '../src/js/world.js'
 
 // Advance time in fixed steps without waiting for real animation frames.
 function tick(game, seconds) {
@@ -51,7 +51,9 @@ test('gather, craft, mine all three crystals and defeat the portal guardian', ()
   assert.ok(game.craft('pick'))
   assert.equal(s.items.wood + s.items.stone, 0)
   assert.equal(game.craft('pick'), false)
-  assert.equal(game.activateRune('Sun'), false)
+  const portal = s.objects.find(o => o.type === 'portal')
+  game.interact(portal)
+  assert.deepEqual(events.at(-1), ['panel', 'locked'])
   assert.equal(s.stage, 0)
   for (const o of crystals) {
     approach(o)
@@ -74,13 +76,20 @@ test('gather, craft, mine all three crystals and defeat the portal guardian', ()
   assert.ok(game.craft('sword'))
   assert.ok(p.level > 1)
   Object.assign(p, {x: gate.x, y: gate.y + 25})
+  // The gate should start combat on the first press without opening a dialog.
+  assert.equal(game.prompt(game.nearby()), 'Insert 3 crystals')
+  assert.equal(game.canGather(portal), false)
+  events.length = 0
   game.interact()
-  assert.deepEqual(events.at(-1), ['panel', 'puzzle'])
-  assert.ok(game.activateRune('Sun'))
-  assert.equal(game.activateRune('Star'), false)
-  assert.equal(game.runes.length, 0)
-  for (const rune of ['Sun', 'Moon', 'Star']) assert.ok(game.activateRune(rune))
   assert.equal(s.stage, 1)
+  assert.equal(s.items.crystal, 0)
+  assert.equal(quest(s)[0], 'The Guardian')
+  assert.ok(events.some(([type, name]) => type === 'sound' && name === 'awaken'))
+  assert.ok(!events.some(([type]) => type === 'panel'))
+  assert.equal(events.at(-1)[0], 'save')
+  game.interact(portal)
+  assert.equal(s.enemies.filter(e => e.type === 'boss').length, 1)
+
   for (let i = 0; i < 30 && s.stage === 1; i++) {
     game.attack()
     tick(game, 0.34)
@@ -114,9 +123,11 @@ test('camp checkpoint, damage, hunger and healing survive a reload', () => {
 })
 
 test('all shrines and the portal can be reached from spawn on foot', () => {
-  for (const seed of [0, 2, 63, 111, 312, 12431]) {
-    const game = new Game(newGame(seed))
-    const goals = [...shrines, gate]
+  const routes = [0, 2, 63, 111, 312, 12431].map(seed => [seed, 0])
+  for (let i = 1; i < 8; i++) routes.push([55, i], [1234, i])
+  for (const [seed, index] of routes) {
+    const game = new Game(newGame(seed, index))
+    const goals = [...shrinesFor(index), gateFor(index)]
 
     const open = [{x: 0, y: 8}], visited = new Set()
 
@@ -149,6 +160,25 @@ test('all shrines and the portal can be reached from spawn on foot', () => {
         if (game.canStand(next)) open.push(next)
       }
     }
-    assert.equal(goals.length, 0)
+    assert.equal(goals.length, 0, `World ${index + 1} • seed ${seed}`)
   }
+})
+
+test('a partial set stays in the backpack and reloading combat preserves one boss', () => {
+  const state = newGame(37)
+  const game = new Game(state)
+  Object.assign(state.items, {pick: 1, crystal: 2})
+  const portal = state.objects.find(o => o.type === 'portal')
+  game.interact(portal)
+  assert.equal(state.items.crystal, 2)
+  assert.equal(state.stage, 0)
+  assert.ok(!state.enemies.some(e => e.type === 'boss'))
+
+  state.items.crystal++
+  game.interact(portal)
+  const resumed = new Game(JSON.parse(JSON.stringify(state)))
+  resumed.interact(resumed.s.objects.find(o => o.type === 'portal'))
+  assert.equal(resumed.s.stage, 1)
+  assert.equal(resumed.s.items.crystal, 0)
+  assert.equal(resumed.s.enemies.filter(e => e.type === 'boss').length, 1)
 })

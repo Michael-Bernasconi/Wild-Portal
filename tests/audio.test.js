@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {GameAudio} from '../src/js/audio.js'
 import {Game, newGame} from '../src/js/game.js'
-import {gate, river} from '../src/js/world.js'
+import {bridgesFor, gate, river} from '../src/js/world.js'
 
 // Record scheduled notes and noise without requiring a browser or audio device.
 function recorder() {
@@ -62,6 +62,15 @@ test('footsteps follow distance and change on wooden bridges', () => {
   audio.footsteps({x: x - 20, y: 39})
   audio.footsteps({x, y: 39})
   assert.notEqual(sounds[0][1], path[1])
+
+  // The desert deck runs north to south across an east-west channel.
+  const deck = sounds[0][1]
+  const crossing = bridgesFor(1)[0], y = river(crossing, 1)
+  sounds.length = 0
+  audio.resetScene()
+  audio.footsteps({x: crossing, y: y - 20}, 1)
+  audio.footsteps({x: crossing, y}, 1)
+  assert.equal(sounds[0][1], deck)
 })
 
 test('river and portal ambience follow the player', () => {
@@ -76,6 +85,10 @@ test('river and portal ambience follow the player', () => {
   assert.ok(levels.hum > 0 && levels.stream === 0)
   audio.landscape({player: {x: river(39), y: 39}, objects: []}, true, 2)
   assert.ok(levels.stream > 0 && levels.hum === 0)
+  audio.landscape({world: 1, player: {x: 0, y: river(0, 1)}, objects: []}, false, 3)
+  assert.ok(levels.stream > 0)
+  audio.landscape({world: 1, player: {x: river(0), y: 0}, objects: []}, false, 4)
+  assert.equal(levels.stream, 0)
 })
 
 test('combat and crafting cues follow successful actions and cooldowns', () => {
@@ -94,4 +107,17 @@ test('combat and crafting cues follow successful actions and cooldowns', () => {
   game.dodge(1, 0)
   game.dodge(1, 0)
   assert.deepEqual(events, ['build', 'craft', 'sword', 'dash'])
+})
+
+test('portal ambience follows the regional gate instead of the original clearing', () => {
+  const {audio} = recorder()
+  const levels = {}
+  for (const name of ['stream', 'wind', 'hum', 'shimmer'])
+    audio[name] = {setTargetAtTime: value => levels[name] = value}
+  const state = newGame(18, 5)
+  audio.landscape({...state, player: gate}, false, 1)
+  assert.equal(levels.hum, 0)
+  const portal = state.objects.find(o => o.type === 'portal')
+  audio.landscape({...state, player: portal}, false, 2)
+  assert.ok(levels.hum > 0)
 })
