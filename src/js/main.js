@@ -3,6 +3,7 @@ import {
   abilities, abilityCooldown, fitted, fittings, weapons, dishes, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage
 } from './rewards.js'
 import {worlds, realm} from './realms.js'
+import {companions, progress} from './companions.js'
 import {guardCount} from './guardian.js'
 import {villageFor, shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, drawPreview, icons} from './art.js'
@@ -239,6 +240,13 @@ function hud() {
 
   // Rebuild the quest panel only when its objectives or counters change.
   const [title, ...rows] = quest(s, usingPad)
+  const status = progress(s, s.world)
+  if (status) {
+    const friend = companions[s.world]
+    const task = status.search ? friend.task : 'Bring ' + names[friend.item].toLowerCase()
+    rows.push([status.ready ? 'Return to ' + friend.name : task,
+      status.ready ? '✓' : status.count + '/' + status.goal, status.ready])
+  }
   const str = title + rows.join()
   if (str !== previousQuest) {
     previousQuest = str
@@ -429,6 +437,69 @@ function abilityMenu(s) {
     }).join('') + btn('pack', 'Backpack')
 }
 
+// Show the remaining ruins by name, including those whose crystals have been mined.
+function fieldTask(index, sites) {
+  const ruins = shrinesFor(index)
+  return sites.map(i => ruins[i].name).join(' + ') + ' Ruins'
+}
+
+// Share the same objective text between the local map and the companion journal.
+function requestText(s, i) {
+  const friend = companions[i], status = progress(s, i)
+  if (s.companion === i) return 'Traveling with you'
+  if (s.bonds[i]?.done) return 'Waiting between the workshops'
+  if (!status) return 'Meet ' + friend.name + ' between the workshops'
+  if (status.ready) return 'Return to ' + friend.name + ' at the workshops'
+  if (status.search) return friend.task + ' • ' + fieldTask(i, status.remaining)
+  return 'Bring ' + names[friend.item].toLowerCase() + ' • ' + status.count + '/' + status.goal
+}
+
+// A conversation changes the quest only through explicit replies. A new
+// friendship does not dismiss the current companion until the player agrees.
+function conversation(s, finished) {
+  const i = s.world, friend = companions[i], bond = s.bonds[i], status = progress(s, i)
+  const active = companions[s.companion]
+  const line = bond?.done ? (finished ? friend.thanks : 'Back again! Shall we travel together?') :
+    !bond ? friend.greeting : status.ready ? 'You’re back! How did it go?' :
+      'How is it going? We can try a different plan if you like.'
+  let body = '<div class="speaker">' + img('friend' + i) + '<div><strong>' +
+    friend.name + '</strong><p>“' + line + '”</p></div></div>' +
+    '<p class="perk">' + friend.perk + '</p>'
+  if (bond?.done) {
+    if (active) body += '<p>' + active.name + ' will return to ' + worlds[s.companion].name +
+      '. You can always go back and ask them to join you again.</p>'
+    return body + btn('reply-join', 'Travel with me, ' + friend.name, true) +
+      btn('resume', 'Wait for me here')
+  }
+
+  const supplies = friend.cost + ' × ' + names[friend.item].toLowerCase()
+  if (status) {
+    body += row(status.search ? friend.task : 'Bring ' + supplies, status.count + ' / ' + status.goal)
+    if (status.ready)
+      body += btn('reply-finish', status.search ? 'I took care of it.' : 'Give ' + supplies, true)
+    else if (status.search)
+      body += '<p>Look for the gold diamonds at ' + fieldTask(i, status.remaining) +
+        '. Interact with each marker, then come back.</p>'
+  }
+  if (bond?.route !== 'search')
+    body += offer('reply-search', friend.icon, friend.search, fieldTask(i, friend.sites), 'Explore', true)
+  if (bond?.route !== 'delivery')
+    body += offer('reply-delivery', friend.item, friend.delivery, supplies, 'Deliver', true)
+  return body + btn('resume', bond ? 'I’ll be back' : 'Maybe later', !!status && !status.ready)
+}
+
+// The journal is read-only. Recruitment and switching happen in the home village.
+function companionJournal(s) {
+  return '<p>Travel with one companion at a time. To switch, visit a friend in their home world and talk to them between the two workshops.</p>' +
+    companions.map((friend, i) => {
+      const known = i <= s.unlocked, active = i === s.companion
+      return '<div class="journal-entry' + (active ? ' traveling' : '') + '">' +
+        img('friend' + i) + '<div><strong>' + friend.name + ' • ' + worlds[i].name + '</strong>' +
+        '<small>' + (known ? requestText(s, i) : 'World locked') + '</small>' +
+        (known ? '<small>' + friend.perk + '</small>' : '') + '</div></div>'
+    }).join('') + btn('map', 'View map') + btn('pack', 'Backpack')
+}
+
 // The preview stays beside the scrolling list so long inventories never hide the traveler.
 function gearPanel(body) {
   return '<div class="equipment"><aside id="preview">' +
@@ -486,6 +557,16 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'friend':
+      title = companions[s.world].quest
+      body = conversation(s, focus === 'finished')
+      break
+
+    case 'companions':
+      title = 'Companions'
+      body = companionJournal(s)
+      break
+
     case 'fire':
       title = img('pot') + 'Campfire'
       body = campMenu(s)
@@ -557,6 +638,7 @@ function show(id, focus) {
       body =
         '<p>Take the torch in Echo Cave and look for the chest before heading north. Mine copper and iron with a pickaxe. Change armor in the backpack.</p>' +
         '<p>Bring three crystals to a portal, open Crafting and choose Summon Boss. Break the blue shield and dodge the red attack zones. The shield returns once at half health. Defeat the guardian and stabilize the gate to unlock the next world.</p>' +
+        '<p>Talk to the friend between each pair of workshops. Help them with a side quest, then invite them along. Check Backpack → Companions for progress.</p>' +
         '<p>Cook creature drops at a campfire. Each guardian brings four or five guards and unlocks a power. Choose it under Backpack → Abilities. Find both shops on the map. Spend gold on local protection and weapon bonuses. Collect seven relics to forge Astral Mail for the final battle.</p>' +
         [
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
@@ -584,6 +666,8 @@ function show(id, focus) {
           s.relics.length + ' / ' + relics.length) +
         btn('abilities', img('relic' + (s.ability ?? 0)) + 'Abilities • ' +
           (abilities[s.ability]?.name || 'Locked')) +
+        btn('companions', img('friend' + (s.companion ?? 0)) + 'Companions • ' +
+          (companions[s.companion]?.name || 'Traveling solo')) +
         (p.meal ? row(mealBonus(p).name, mealBonus(p).effect) : '') + mealList(s) +
         '<h3>Materials</h3>' + inventory.map(k => row(img(k) + names[k], bag[k])).join('') +
         Object.keys(dishes).filter(k => s.ingredients[k])
@@ -629,6 +713,7 @@ function show(id, focus) {
       body = '<canvas id="atlas" width="434" height="434"></canvas>' + places +
         '<p>' + region.guide + '</p>' +
         (s.world >= 0 ? row('Workshops', villageFor(s.world).hint + ' of spawn') +
+          btn('companions', img('friend' + s.world) + requestText(s, s.world)) +
           '<p>Crossed swords mark the weaponsmith. Look for a shield above the armorer’s door.</p>' : '') +
         (s.world === -1 ? '' : '<p>You are the white arrow. Red dots mark hostile creatures.</p>' +
           btn('worlds', 'World travel'))
@@ -638,6 +723,7 @@ function show(id, focus) {
       title = 'Trail marker'
       body =
         '<p>' + region.guide + '</p>' +
+        '<p>' + requestText(s, s.world) + ' • ' + villageFor(s.world).hint + ' of spawn.</p>' +
         places + btn('map', 'View map', true)
       break
 
@@ -723,6 +809,12 @@ function adjustAudio(id) {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
+  if (id.startsWith('reply-')) {
+    if (dialog !== 'friend' || !game.party.answer(id.slice(6))) return
+    if (id === 'reply-join') close()
+    else show('friend', id === 'reply-finish' ? 'finished' : undefined)
+    return
+  }
   if (id.startsWith('travel-')) return game.travel(Number(id.slice(7)))
   // Keep the shop or kitchen open after buying an upgrade or packing a meal.
   if (id.startsWith('fit-') || id.startsWith('upgrade-') || id.startsWith('cook-') || id === 'crown') {

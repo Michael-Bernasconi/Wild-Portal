@@ -1,0 +1,233 @@
+import {distance, shrinesFor, villageFor, water, solidRadius} from './world.js'
+import {bolt} from './magic.js'
+
+// Each traveler offers a choice between field work and a delivery. Field work
+// stays possible even if a returning player has already mined every crystal.
+export const companions = [
+  {
+    name: 'Fenrir', quest: 'The Lost Pack', perk: 'Bites enemies that get close to you.',
+    greeting: 'The flood washed away our scent trail. My pack is still out there. Can you help me lead them home?',
+    search: 'I’ll mark the trail back from the ruins.', task: 'Mark the trail', sites: [2], icon: 'logs',
+    delivery: 'I’ll bring berries to lay a scent trail.', item: 'berry', cost: 3,
+    thanks: 'Hear them howling? They found their way back! Now let me watch your back.'
+  },
+  {
+    name: 'Sahara', quest: 'A Map of Sand', perk: 'Marks copper, iron and unopened chests on your maps.',
+    greeting: 'A sandstorm stole my map. I can find treasure by scent, but try finding an oasis with a nose full of sand!',
+    search: 'I’ll copy the old maps at the ruins.', task: 'Copy the map', sites: [0, 1], icon: 'map',
+    delivery: 'I’ll bring wood for new trail signs.', item: 'wood', cost: 8,
+    thanks: 'There’s the oasis! I owe you a treasure or two. Shall we go digging?'
+  },
+  {
+    name: 'Bjorn', quest: 'A Winter Shelter', perk: 'Reduces damage from incoming hits by 20%.',
+    greeting: 'Our den collapsed under the snow. The cubs need a roof before the wind picks up again.',
+    search: 'I’ll recover the old shelter beams.', task: 'Recover a beam', sites: [1, 2], icon: 'wood',
+    delivery: 'I’ll bring stone for a new den.', item: 'stone', cost: 9,
+    thanks: 'The little ones are safe and warm. From now on, I’ll stand between you and danger.'
+  },
+  {
+    name: 'Nyx', quest: 'Voices in the Dark', flying: true, perk: 'Lights your way and reveals nearby enemies in the dark.',
+    greeting: 'My sisters follow the sound of the bells. Someone silenced them. How will we call the flock home?',
+    search: 'I’ll wake the bells at the ruins.', task: 'Ring the bell', sites: [0, 2], icon: 'relic3',
+    delivery: 'I’ll bring copper to cast a new bell.', item: 'copper', cost: 4,
+    thanks: 'Listen to all those wings! I’ll light your way, even on the darkest nights.'
+  },
+  {
+    name: 'Ignis', quest: 'The Last Ember', flying: true, perk: 'Launches fireballs at nearby enemies.',
+    greeting: 'The fire in our hatchery is dying. The eggs won’t hatch if the ashes go cold. What can we do?',
+    search: 'I’ll gather embers from the old braziers.', task: 'Gather an ember', sites: [1, 0], icon: 'fire',
+    delivery: 'I’ll bring firewood for the hatchery.', item: 'wood', cost: 12,
+    thanks: 'One of the eggs just cracked! My flame is yours whenever you need it.',
+    shot: '#ff722e', damage: 24, interval: 2.4
+  },
+  {
+    name: 'Toxic', quest: 'Clear Waters', perk: 'Poisons enemies nearby for three pulses of damage.',
+    greeting: 'The marsh is turning sour. Even I wouldn’t swim in that stuff. Can we clean the nursery pond?',
+    search: 'I’ll open the freshwater valves.', task: 'Open the valve', sites: [2, 0], icon: 'relic5',
+    delivery: 'I’ll bring stone for a gravel filter.', item: 'stone', cost: 12,
+    thanks: 'I can see the tadpoles again! How about I put my venom to good use?'
+  },
+  {
+    name: 'AX-7', quest: 'Signal Lost', flying: true, perk: 'Fires plasma bolts and extracts one extra ore per deposit.',
+    greeting: 'Navigation offline. Last known location… a fish pond? That cannot be right. How should we repair my receiver?',
+    search: 'I’ll realign the three signal relays.', task: 'Align the relay', sites: [0, 1, 2], icon: 'relic6',
+    delivery: 'I’ll bring iron for a new antenna.', item: 'iron', cost: 6,
+    thanks: 'Position confirmed. New destination requested. May I suggest wherever you are going?',
+    shot: '#5afaff', damage: 16, interval: 1.5
+  },
+  {
+    name: 'Astra', quest: 'A Nest of Stars', flying: true, perk: 'Restores 2 HP per second and fires starlight bolts.',
+    greeting: 'The falling stars shattered my nest. My hatchlings are safe, but they have nowhere to sleep.',
+    search: 'I’ll collect starlight from all three ruins.', task: 'Catch starlight', sites: [2, 1, 0], icon: 'relic7',
+    delivery: 'I’ll bring copper to weave a new nest.', item: 'copper', cost: 8,
+    thanks: 'Look up. Three little stars are sleeping soundly. Let me fly beside you.',
+    shot: '#ff98dc', damage: 18, interval: 2
+  }
+]
+
+// Share one progress calculation between conversations, the journal and the HUD.
+export function progress(s, index) {
+  const friend = companions[index], bond = s.bonds[index]
+  if (!bond || bond.done) return null
+  const search = bond.route === 'search'
+  const count = search ? bond.found.length : s.items[friend.item]
+  const goal = search ? friend.sites.length : friend.cost
+  const remaining = search ? friend.sites.filter(i => !bond.found.includes(i)) : []
+  return {search, count, goal, remaining, ready: count >= goal}
+}
+
+// A camp from a previous visit may occupy a marker before its quest starts.
+// Move the marker locally, leaving buildings, checkpoints and shrine loot intact.
+function clearSpot(s, point) {
+  const blocked = pos => s.objects.some(o => solidRadius[o.type] &&
+    distance(o, pos) < solidRadius[o.type] + 8)
+  if (!blocked(point)) return point
+  for (const radius of [26, 42, 58]) {
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6
+      const x = point.x + Math.round(radius * Math.cos(angle))
+      const y = point.y + Math.round(radius * Math.sin(angle))
+      if (!water(x, y, s.world) && !blocked({x, y})) return {...point, x, y}
+    }
+  }
+  return point
+}
+
+// The waiting companion and quest props are derived from the save. They are
+// never stored among harvested resources or duplicated in archived worlds.
+export function questActors(s) {
+  const i = s.world
+  if (i < 0 || s.companion === i) return []
+  const [left, right] = villageFor(i).shops
+  const actors = [{type: 'friend', x: (left.x + right.x) / 2, y: left.y + 44, size: 37}]
+  const status = progress(s, i)
+  if (status?.remaining.length) {
+    const ruins = shrinesFor(i)
+    for (const site of status.remaining) {
+      const {x, y} = ruins[site]
+      actors.push({type: 'objective', x, y: y + 36, site, size: 22})
+    }
+  }
+  return actors.map(o => clearSpot(s, o))
+}
+
+// A party has a single active follower. Only friendships and quest choices
+// persist across saves. Walking paths and attack poses belong to the scene.
+export class Party {
+  constructor(game) {
+    this.game = game
+    game.s.bonds ??= {}
+    game.s.companion ??= null
+    this.reset()
+  }
+
+  // Rejoin the player on safe ground after a portal crossing or respawn.
+  reset() {
+    const {s} = this.game
+    this.actors = questActors(s)
+    this.follower = null
+    this.trail = []
+    if (s.companion == null) return
+    const {x, y} = s.player
+    const spot = [[-26, 5], [26, 5], [0, 25], [0, -25]].map(([dx, dy]) =>
+      ({x: x + dx, y: y + dy})).find(pos => this.game.canStand(pos))
+    this.follower = {type: 'follower', ...(spot || {x, y}), size: 28, cool: 1, pose: 0}
+    this.trail.push({x, y})
+  }
+
+  // Check proximity again on every choice. Only a completed delivery consumes items.
+  answer(choice) {
+    const {s} = this.game, i = s.world, friend = companions[i]
+    if (!friend || this.game.nearby()?.type !== 'friend') return false
+    const bond = s.bonds[i]
+    if (choice === 'join') {
+      if (!bond?.done) return false
+      s.companion = i
+      this.reset()
+      this.game.emit('sound', 'equip')
+      this.game.message(friend.name + ' joined you')
+    } else if (bond?.done) return false
+    else if (choice === 'finish') {
+      if (!progress(s, i)?.ready) return false
+      if (bond.route === 'delivery') s.items[friend.item] -= friend.cost
+      bond.done = true
+      this.game.emit('sound', 'crystal')
+    } else if (choice === 'search' || choice === 'delivery') {
+      s.bonds[i] = {route: choice, found: bond?.found || [], done: false}
+    } else return false
+    this.actors = questActors(s)
+    this.game.emit('save')
+    return true
+  }
+
+  // One interaction per ruin, independent of mining or guardian progress.
+  inspect(target) {
+    const {s} = this.game
+    if (target.type !== 'objective' || !this.actors.includes(target) || this.game.nearby() !== target) return
+    s.bonds[s.world].found.push(target.site)
+    this.actors = questActors(s)
+    const status = progress(s, s.world), friend = companions[s.world]
+    this.game.emit('sound', 'pickup')
+    this.game.message(status.ready ? 'Return to ' + friend.name :
+      friend.quest + ' • ' + status.count + ' / ' + status.goal)
+    this.game.emit('save')
+  }
+
+  // Follow recent footsteps around corners and across narrow bridges. Clip the
+  // queue by distance so sprinting or a dash never leaves the companion behind.
+  follow(dt) {
+    const f = this.follower, p = this.game.s.player, path = this.trail
+    const last = path.at(-1), gap = distance(p, last)
+    // Resample long frames so the distance to the traveler is independent of FPS.
+    for (let i = 3; i <= gap; i += 3) {
+      path.push({x: last.x + (p.x - last.x) * i / gap, y: last.y + (p.y - last.y) * i / gap})
+    }
+    while (path.length > 10) path.shift()
+    f.moving = false
+    if (path.length < 9 && distance(f, p) < 33) return
+    const next = path[0], d = distance(next, f)
+    if (d < 1) return
+    const step = Math.min(1, dt * Math.max(100, distance(p, f) * 4) / d)
+    if (Math.abs(next.x - f.x) > 0.5) f.flip = next.x > f.x
+    f.x += (next.x - f.x) * step
+    f.y += (next.y - f.y) * step
+    f.moving = true
+  }
+
+  // Attacks use the game's ordinary shield, XP and loot rules. Friendly shots
+  // share collision detection with wand bolts and can be intercepted by guards.
+  update(dt) {
+    const f = this.follower
+    if (!f) return
+    this.follow(dt)
+    f.pose = Math.max(0, f.pose - dt)
+    f.cool = Math.max(0, f.cool - dt)
+    const {s} = this.game, index = s.companion, friend = companions[index]
+    if (f.cool || (!friend.shot && index !== 0 && index !== 5)) return
+    let target, range = friend.shot ? 156 : index === 5 ? 85 : 46
+    for (const enemy of s.enemies) {
+      const d = distance(s.player, enemy)
+      if (d < range) {
+        target = enemy
+        range = d
+      }
+    }
+    if (!target) return
+    f.flip = target.x > f.x
+    f.pose = 0.35
+    f.cool = friend.interval || (index === 5 ? 3.5 : 1.25)
+    if (friend.shot) {
+      const angle = Math.atan2(target.y - f.y, target.x - f.x)
+      const shot = bolt(f, angle, friend.damage)
+      shot.color = friend.shot
+      this.game.bolts.push(shot)
+    } else if (index === 5) {
+      for (const e of s.enemies) {
+        if (distance(s.player, e) < 85) e.poison = {ticks: 3, delay: 0}
+      }
+    } else {
+      f.bite = {x: target.x, y: target.y}
+      this.game.hitEnemy(target, 11 + s.player.level)
+    }
+  }
+}

@@ -342,3 +342,15 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   #preview canvas{grid-row:span 2}
   #panel:has(.equipment){scroll-padding-top:80px}
 }
+
+/* The speaker stays next to the dialogue even on small touch screens. */
+.speaker,.journal-entry{display:flex;align-items:center;gap:14px;border:2px solid #52546c;border-radius:6px;padding:12px;background:#16192a}
+.speaker img{width:26%;max-width:100px;filter:drop-shadow(0 3px 1px #0e0e1c)}
+.speaker strong,.journal-entry strong{color:var(--gold)}
+#panel .speaker p{margin:4px 0;line-height:1.4}
+#panel .perk{color:#a6eac9;font-size:16px}
+.journal-entry{margin:8px 0}
+.journal-entry img{width:54px;height:54px}
+.journal-entry small{display:block;color:#dbdbea;margin-top:3px}
+.journal-entry.traveling{border-color:#72c3a2;background:#163333}
+.journal-entry.traveling small:first-of-type{color:#a6eac9}

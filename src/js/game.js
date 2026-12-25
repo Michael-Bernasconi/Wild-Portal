@@ -3,6 +3,7 @@ import {
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
   addWorkshops, villageFor
 } from './world.js'
+import {Party, companions} from './companions.js'
 import {advanceBolt, bolt, chargeTime, volleyRange, wandAim} from './magic.js'
 import {insideStrike, prepareGuardian, impactDuration, windDuration, summonGuards} from './guardian.js'
 import {worlds, realm, activeHazard} from './realms.js'
@@ -93,6 +94,8 @@ export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0) {
     unlocked: Math.max(0, world),
     visited: {},
     equipped: null,
+    bonds: {},
+    companion: null,
     ...makeWorld(seed, world),
     player: {x: 0, y: 8, face: 'front', hp: 100, energy: 100, food: 100, xp: 0, level: 1},
     items: {wood: 0, stone: 0, copper: 0, iron: 0, berry: 0, crystal: 0, fist: 1},
@@ -184,6 +187,7 @@ export class Game {
     this.walk = 0
     this.pulse = null
     this.bolts = []
+    this.party = new Party(this)
   }
 
   // Move only local progress into the archive. Gear and player stats travel together.
@@ -212,6 +216,7 @@ export class Game {
     this.invincible = 1
     this.bolts.length = 0
     this.pulse = null
+    this.party.reset()
     this.emit('travel')
     return true
   }
@@ -272,6 +277,13 @@ export class Game {
     // Give the gate priority over the inscriptions on its surrounding pillars.
     if (this.atSummoningGate()) return objects.find(o => o.type === 'portal')
     let best = null, near = 32
+    for (const actor of this.party.actors) {
+      const d = distance(actor, p) - 6
+      if (d < near) {
+        best = actor
+        near = d
+      }
+    }
     for (const o of objects) {
       if (!labels[o.type] || o.depleted || o.opened) continue
       if (o.type === 'portal' && this.s.stage === 1) continue
@@ -291,6 +303,8 @@ export class Game {
 
   // Describe the action available at this stage or for this resource variant.
   prompt(o) {
+    if (o.type === 'friend') return 'Talk to ' + companions[this.s.world].name
+    if (o.type === 'objective') return companions[this.s.world].task
     if (o.type === 'portal') {
       if (this.s.stage === 2) return 'Stabilize portal'
       if (this.s.stage === 3) return 'World travel'
@@ -309,6 +323,12 @@ export class Game {
       return
     }
     const s = this.s, p = s.player, o = target, t = o.type
+
+    if (t === 'friend') {
+      if (this.nearby() === o) this.emit('panel', 'friend')
+      return
+    }
+    if (t === 'objective') return this.party.inspect(o)
 
     if (t === 'exit') return this.travel(0)
     if (t === 'cave') return this.travel(-1)
@@ -393,7 +413,8 @@ export class Game {
       return
     }
 
-    const n = ore ? 2 : kind === 'berry' ? 3 : kind === 'crystal' ? 1 : kind === 'wood' ? 4 : 3
+    // AX-7 extracts one extra unit from metal deposits only.
+    const n = ore ? (s.companion === 6 ? 3 : 2) : kind === 'crystal' ? 1 : kind === 'wood' ? 4 : 3
     s.items[kind] += n
     if (kind in s.gathered) s.gathered[kind] += n
 
@@ -524,6 +545,7 @@ export class Game {
           .find(
             a => distance(a, {x: 0, y: 8}) > size * 0.4 && this.canStand(a, size * 0.44) &&
               clearGround(a.x, a.y, s.world, size * 0.45) &&
+              !this.party.actors.some(o => distance(o, a) < size / 2 + 20) &&
               !villageFor(s.world).shops.some(h => distance(a, {x: h.x, y: h.y + 39}) < 28 + size / 2) &&
               !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gateFor(s.world), a) > 90)
       if (!pos) {
@@ -739,7 +761,8 @@ export class Game {
     if (this.invincible || activeAbility(this.s)?.immune) return
     const p = this.s.player
     const reduction = protection(this.s, this.s.equipped) + (mealBonus(p)?.guard || 0)
-    const dmg = Math.ceil(amount * (100 - reduction) / 100)
+    const guard = this.s.companion === 2 ? 0.8 : 1
+    const dmg = Math.ceil(amount * guard * (100 - reduction) / 100)
     p.hp -= dmg
     this.invincible = 0.6
     this.emit('damage', p, '−' + dmg)
@@ -767,7 +790,8 @@ export class Game {
       }
     }
     const meal = mealBonus(p)
-    if (meal?.heal && p.hp > 0) p.hp = Math.min(maxHP(p), p.hp + meal.heal * dt)
+    const healing = (meal?.heal || 0) + (s.companion === 7 ? 2 : 0)
+    if (healing && p.hp > 0) p.hp = Math.min(maxHP(p), p.hp + healing * dt)
     const length = Math.hypot(x, y)
     const fast = run && p.energy > 1 && length
     const region = realm(s.world)
@@ -805,7 +829,17 @@ export class Game {
       if (o.type === 'fire' && distance(o, p) < 51) p.hp = Math.min(maxHP(p), p.hp + 10 * dt)
     }
 
+    if (p.hp > 0) this.party.update(dt)
     this.updateBolts(dt)
+    // Resolve venom before enemy movement. A lethal pulse may remove the
+    // guardian and its escort together, so iterate a snapshot of poisoned targets.
+    for (const e of s.enemies.filter(enemy => enemy.poison)) {
+      e.poison.delay -= dt
+      if (e.poison.delay > 0) continue
+      e.poison.delay += 1
+      if (--e.poison.ticks === 0) delete e.poison
+      this.hitEnemy(e, 8)
+    }
     for (const e of s.enemies) {
       const d = distance(e, p), boss = e.type === 'boss', wolf = e.type === 'wolf'
       if (e.frozen > 0) {
@@ -889,6 +923,7 @@ export class Game {
       p.food = 80
       p.energy = 100
       Object.assign(p, s.checkpoint)
+      this.party.reset()
       this.bolts.length = 0
 
       for (const e of s.enemies) {

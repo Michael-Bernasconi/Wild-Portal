@@ -1,6 +1,7 @@
 import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
 import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, workshops, limit, clamp} from './world.js'
+import {companions, progress, questActors} from './companions.js'
 import {slots} from './game.js'
 import {abilities, fitted} from './rewards.js'
 import {drawAscent, drawChest} from './treasure.js'
@@ -87,6 +88,12 @@ export async function loadArt() {
     caveArt.decode(),
     load('summit', {summit: [0, 0, 1536, 1024]}),
     load('rewards', rewardDefs),
+    load('companions', {
+      friend0: [27, 9, 410, 418], friend1: [476, 17, 369, 400],
+      friend2: [896, 52, 402, 375], friend3: [1317, 45, 457, 308],
+      friend4: [11, 460, 464, 401], friend5: [477, 522, 375, 337],
+      friend6: [918, 473, 356, 361], friend7: [1340, 445, 433, 431]
+    }),
     load('villages', iconGrid(worlds.flatMap((_, i) => ['weaponsmith' + i, 'armorer' + i]))),
     load('workshops', {
       astralMail: [8, 719, 370, 343], meal: [384, 702, 327, 360],
@@ -362,6 +369,7 @@ function creature(g, e, t, index) {
       ellipse(g, 0, -32, r, r, '#fffada')
     }
   }
+  if (e.poison) glow(g, 0, -w / 2, w, '#5ffe45bb')
   if (e.frozen > 0) {
     glow(g, 0, -w / 2, w, '#5bedffbb')
     sprite(g, 'ice', 0, 2, w * 0.6)
@@ -410,7 +418,13 @@ function lighting(g, s, scene, x, y, w, h, t) {
   }
   // A torch in the backpack stays dark until its quick slot is selected.
   const p = s.player, lit = s.items.torch && slots[s.slot] === 'torch'
-  const lantern = s.world === 3 && fitted(s, 'ward')
+  const lantern = s.companion === 3 || (s.world === 3 && fitted(s, 'ward'))
+  if (s.companion === 3) {
+    for (const o of scene) if (o.max && Math.hypot(o.x - p.x, o.y - p.y) < 210)
+      glow(mask, o.x, o.y - 15, 50, '#fff')
+  }
+  for (const o of scene) if (o.type === 'friend' || o.type === 'objective')
+    glow(mask, o.x, o.y - 23, 72, '#fff')
   if (lit || lantern) {
     const radius = lantern ? 155 : 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
     glow(mask, p.x, p.y - 12, radius, '#fff')
@@ -419,6 +433,40 @@ function lighting(g, s, scene, x, y, w, h, t) {
   mask.restore()
   g.drawImage(shadow, x, y)
   if (lit) glow(g, p.x, p.y - 12, 88, '#ffae3936')
+}
+
+// Floating gold markers distinguish a new request, a task and a waiting ally.
+function drawFriend(g, s, o, t) {
+  const following = o.type === 'follower', task = o.type === 'objective'
+  const i = following ? s.companion : s.world
+  const friend = companions[i], bob = Math.sin(t * 4 + i)
+  const hop = o.moving ? Math.abs(Math.sin(t * 12)) * 4 : 0
+  let x = o.x, y = o.y - (friend.flying ? 10 + bob * 3 : hop)
+  if (task) {
+    glow(g, x, o.y - 8, 24, '#ffd357bb')
+    sprite(g, friend.icon, x, o.y + bob * 2, o.size)
+  } else {
+    if (o.pose > 0) {
+      const lunge = Math.sin(o.pose / 0.35 * Math.PI)
+      if (o.bite) {
+        x += (o.bite.x - x) * lunge
+        y += (o.bite.y - y) * lunge - 6 * lunge
+      }
+      glow(g, x, y - 10, 22, friend.shot || (i === 5 ? '#91ff53' : '#ffde8a'))
+    }
+    sprite(g, 'friend' + i, x, y, o.size, following ? o.flip : s.player.x > x, round(bob))
+  }
+  if (following) return
+  const bond = s.bonds[i]
+  const symbol = task ? '◆' : bond?.done ? '♥' : !bond || progress(s, i).ready ? '!' : '?'
+  const h = round(y - o.size - 8 + bob * 2)
+  ellipse(g, x, h, 8, 8, '#20192c')
+  g.strokeStyle = '#ffdb70'
+  g.stroke()
+  g.fillStyle = bond?.done ? '#ff8b89' : '#ffdb70'
+  g.font = 'bold 12px system-ui'
+  g.textAlign = 'center'
+  g.fillText(symbol, x, h + 4)
 }
 
 // Draw the visible scene in depth order and return the camera origin for pointer input.
@@ -455,6 +503,9 @@ export function paint(g, game, t, fx) {
   const visible = o => o.x > x - 70 && o.x < x + w + 70 && o.y > y - 10 && o.y < y + h + 160
   const scene = [...objects.filter(visible), ...enemies.filter(visible), p]
 
+  for (const o of game.party.actors) if (visible(o)) scene.push(o)
+  if (game.party.follower) scene.push(game.party.follower)
+
   // Draw lower objects last so they overlap anything standing behind them.
   scene.sort((a, b) => a.y - b.y)
 
@@ -479,6 +530,8 @@ export function paint(g, game, t, fx) {
     g.save()
     if (o === p)
       character(g, game)
+    else if (o.type === 'friend' || o.type === 'objective' || o.type === 'follower')
+      drawFriend(g, game.s, o, t)
     else if (o.max)
       creature(g, o, t, index)
     else
@@ -491,7 +544,7 @@ export function paint(g, game, t, fx) {
   if (game.pulse || game.s.cast) drawAbility(g, game, t)
   // Magic stays visible in the dark without lighting the entire surrounding area.
   for (const shot of game.bolts) {
-    const color = shot.hostile ? gateFor(index).color : '#c575ff'
+    const color = shot.hostile ? gateFor(index).color : shot.color || '#c575ff'
     glow(g, shot.x, shot.y - 13, 19, color + 'b0')
     drawBolt(g, shot, color)
   }
@@ -605,6 +658,10 @@ export function drawMap(canvas, s, full = false) {
       ellipse(g, x, y, w, w, rock ? '#59635f' : palette?.[0] || '#246337')
       ellipse(g, x - 1, y - 2, w * 0.78, w * 0.76, rock ? '#a1a696' : palette?.[1] || '#3e883e')
     }
+    if (s.companion === 1 && (o.type === 'copper' || o.type === 'iron')) {
+      ellipse(g, x, y, 4, 4, '#362540')
+      ellipse(g, x, y, 3, 3, o.type === 'copper' ? '#ffa337' : '#e5faff')
+    }
     if (['fire', 'tent', 'cave'].includes(o.type)) sprite(g, o.type, x, y, 13)
   }
   if (s.world === 0) sprite(g, 'summit', px(summit.x), py(summit.y), summit.size * scale)
@@ -613,8 +670,24 @@ export function drawMap(canvas, s, full = false) {
   for (const o of s.objects) {
     if (o.type === 'weaponsmith' || o.type === 'armorer')
       sprite(g, o.skin, px(o.x), py(o.y) + 3, full ? 27 : 21)
+    if (s.companion === 1 && o.type === 'chest' && !o.opened)
+      ellipse(g, px(o.x), py(o.y) - 5, 11, 11, '#ffe26a')
     if (o.type === 'chest' && !o.opened) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
     if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
+  }
+  // Keep the quest markers visible after the nearby crystals are mined.
+  for (const o of questActors(s)) {
+    const x = px(o.x), y = py(o.y)
+    if (o.type === 'friend') {
+      ellipse(g, x, y, 11, 11, '#ffe59a')
+      sprite(g, 'friend' + s.world, x, y + 9, 21)
+    } else {
+      ellipse(g, x, y, 7, 7, '#221c35')
+      g.fillStyle = '#ffda59'
+      g.font = 'bold 12px system-ui'
+      g.textAlign = 'center'
+      g.fillText('◆', x, y + 4)
+    }
   }
   sprite(g, 'portal' + s.world, px(gate.x), py(gate.y) + 7, 18)
   const a = px(s.player.x), b = py(s.player.y)
