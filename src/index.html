@@ -36,6 +36,11 @@
         <div id="meters"></div>
       </section>
       <section id="quest"></section>
+      <!-- Show earned gold and the current meal without opening the backpack. -->
+      <div id="bonuses" hidden>
+        <span id="wallet"><img data-icon="gold" alt="Gold"><b id="coins"></b></span>
+        <span id="buff"><img data-icon="meal" alt=""><b id="mealTime"></b></span>
+      </div>
     </div>
     <header>
       <h1 id="region">Wildlands</h1>
@@ -51,6 +56,9 @@
     <div id="tools">
       <button class="frame" data-action="pack" title="Backpack (B)" aria-label="Backpack"><img data-icon="pack" alt=""><kbd data-pad="Y">B</kbd></button>
       <button class="frame" data-action="craft" title="Crafting (C)" aria-label="Crafting"><img data-icon="craft" alt=""><kbd data-pad="↑">C</kbd></button>
+      <button id="ability" class="frame" data-action="ability" hidden>
+        <img alt=""><kbd data-pad="LT+RS">F</kbd><b id="cooldown"></b>
+      </button>
     </div>
     <nav id="hotbar" class="frame" aria-label="Quick slots"></nav>
     <div id="hints">

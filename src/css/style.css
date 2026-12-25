@@ -49,6 +49,11 @@ h2,h1,h3,p{margin:0}
 .task{font-size:16px;display:flex;gap:9px;align-items:center;margin-top:4px}
 .task img{width:23px;height:23px}
 .task b{margin-left:auto;color:var(--gold)}
+#bonuses{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:290px}
+#bonuses span{display:flex;align-items:center;gap:6px;background:#151727ed;padding:5px 9px;border-radius:4px;font-size:15px}
+#bonuses img{width:21px;height:21px}
+#wallet{color:var(--gold)}
+#buff{color:#abf6bc}
 .done,.done b,.ok{color:#98ea85!important}
 header,#message,#prompt,#hotbar,#tip{left:50%;transform:translateX(-50%)}
 header{display:grid;justify-items:center;top:17px}
@@ -103,6 +108,15 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 .recipe,.action{width:100%;margin-top:7px;min-height:44px;border:2px solid #484658}
 .action{justify-content:center}
 .action.primary,.recipe.chosen{color:#ffe09b;border-color:#dea655;background:#463328}
+/* Prices stay on the right while longer equipment and meal names wrap on the left. */
+.action.offer{justify-content:flex-start;text-align:left;padding:10px}
+.offer span{flex:1;min-width:0}
+.offer b{color:var(--gold);white-space:nowrap;font-size:15px}
+.offer small{display:block;color:#dbdbea;font-size:14px;font-weight:400;margin-top:3px}
+.offer:disabled{cursor:default;filter:none;background:#1a1c30;border-color:#38384b;color:#babdce}
+.offer:disabled img{opacity:.6}
+.offer:disabled b{color:#b4b6c8}
+.offer:disabled small{color:#b4b6c8}
 /* Keep the guardian and crystal count together above the regular recipes. */
 .summon{text-align:left;justify-content:flex-start;padding:10px 12px}
 .summon small{display:block;color:#f5ecde;font-weight:500}
@@ -308,3 +322,23 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 #panel #feedback:empty{display:none}
 #panel #feedback{position:sticky;bottom:-12px;background:#1d2032;padding:8px 0;margin-bottom:0}
 #prompt kbd{position:static}
+
+/* The relic button uses the same scale as the neighboring backpack and crafting buttons. */
+#cooldown:not(:empty){position:absolute;inset:0;display:grid;place-items:center;background:#111429bb;color:var(--gold);font-size:21px}
+#ability kbd{z-index:1}
+@media(min-aspect-ratio:1/1) and (max-width:1090px){
+  #tools #ability{position:absolute;bottom:80px;left:0}
+}
+
+/* Keep the live gear preview in the dialog while recipes and offers scroll past it. */
+#panel:has(.equipment){width:min(740px,94vw)}
+.equipment{display:grid;grid-template-columns:174px minmax(0,1fr);gap:18px;align-items:start}
+#preview{position:sticky;top:0;display:grid;justify-items:center;gap:6px;padding:12px 8px;border:2px solid #977042;border-radius:6px;background:linear-gradient(#292d48,#151829);text-align:center;color:var(--gold)}
+#preview canvas{width:100%;image-rendering:pixelated}
+#preview small{color:#f3ecdf;white-space:pre-line;line-height:1.4}
+@media(max-width:670px){
+  .equipment{grid-template-columns:minmax(0,1fr);gap:8px}
+  #preview{top:-16px;z-index:2;grid-template-columns:76px 1fr;padding:4px 10px;gap:0 10px;justify-items:start;text-align:left}
+  #preview canvas{grid-row:span 2}
+  #panel:has(.equipment){scroll-padding-top:80px}
+}
