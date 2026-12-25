@@ -19,15 +19,16 @@ Wild-Portal/
 │   │   ├── audio.js        Sound effects, ambience and music
 │   │   ├── gamepad.js      Controller input and menu navigation
 │   │   ├── game.js         Player actions and progression
+│   │   ├── realms.js       Gates, river courses, trails, creatures and hazards
 │   │   ├── world.js        World generation and landmarks
 │   │   ├── terrain.js      Terrain rendering
 │   │   └── art.js          Sprites, effects and maps
 │   └── assets/
-│       ├── backgrounds/    Title screen artwork
+│       ├── backgrounds/    Title, prologue and cave artwork
 │       ├── fonts/          Local font and license
 │       └── sprites/        Character, environment and item sheets
 ├── server/index.js         Local HTTP server
-├── tests/                  Gameplay, controller and audio tests
+├── tests/                  Gameplay, geography, controller and audio tests
 ├── docs/                   Game guide, artwork notes and screenshots
 ├── package.json            Start and test commands
 └── README.md

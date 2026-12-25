@@ -1,25 +1,52 @@
 # Wild Portal
 
-[Back to the README](../README.md) · [Controls](#controls) · [The multiverse concept](#the-multiverse-concept)
+[Back to the README](../README.md) · [Worlds](#worlds) · [Controls](#controls)
 
-## The Wildlands
+## Echo Cave
 
-You wake up in a forest clearing with empty hands and no memory of how you arrived. A stone gate flickers among the trees. Three missing crystals are the key to restoring it.
+When the village bell rings, a violet star answers. Eight stone rings pull you through the sky. You wake on the floor of a cave with a torch at your side. Somewhere above you, the bell is still ringing.
 
-The Wildlands is the first and only playable world in this build. Each new game changes the wilderness beyond the starting clearing.
+Choose **New Game** for the four illustrated scenes. Advance with **Enter**, **Space** or Xbox **A**. **Skip intro** takes you straight to the cave.
 
-### First steps
+1. Press **E** or Xbox **A** to take the torch. Walk north into the daylight to enter the Wildlands. The cave remains open south of the clearing.
+2. Collect the logs and break the rock in the cave, or harvest trees and rocks outdoors. Hold the interact button for repeated strikes.
+3. Craft a pickaxe from four wood and three stone. Orange veins yield copper and silver veins yield iron. Each deposit gives two units.
+4. Pick berries for health and hunger. A campfire heals you. A shelter sets a local checkpoint and lets you sleep until dawn.
 
-1. Walk up to a tree and hold **E** or **A** on an Xbox controller. Gather four pieces of wood and three stones from nearby trees and rocks.
-2. Open **Crafting** and make a pickaxe. Use the map to find the three ruins and mine a crystal at each one.
-3. Pick berries for food and health. A campfire heals you, and a shelter sets your respawn point.
-4. Read the inscriptions near the portal. Craft a sword and armor before you try the rune puzzle.
+## Gear
 
-Once you restore the gate, you can keep exploring the Wildlands.
+Open **Crafting** with **C** or D-pad up. New armor equips automatically. Open the **Backpack** with **B** or Xbox **Y** to change it. One piece of armor applies at a time.
+
+| Armor | Materials | Damage reduction |
+| --- | --- | --- |
+| Ranger vest | 6 wood, 6 stone | 40% |
+| Copper mail | 3 wood, 2 stone, 4 copper | 50% |
+| Iron mail | 4 wood, 3 stone, 6 iron | 60% |
+
+Select the torch with **8** or cycle to it using **LB / RB**. While held, it lights a small area around you at night, in Echo Cave and throughout Nightfall. Gathering with a tool switches away from the torch. If you left it in the cave, you can craft one from two wood and one stone.
+
+## Worlds
+
+Open the map with **M** or Xbox **View**. The purple ring marks the gate. The sign near the starting point also gives directions. Find the three crystal ruins. Mine one crystal at each ruin. Prepare a sword, armor and berries, then return to the portal. Press **E** or Xbox **A** once to insert all three crystals. The guardian appears immediately. Dodge out of red circles during the fight. After the guardian falls, interact with the gate again to stabilize it.
+
+| Order | World | Portal from spawn | Creatures | Survival tip |
+| --- | --- | --- | --- | --- |
+| 1 | Wildlands | East of the clearing | Slimes, wolves | Cross the western bridge to reach the Sun Ruins. Highcrest Peak rises in the northeast. |
+| 2 | Amber Dunes | Northeast, right fork | Scorpions, jackals | Carry food for the desert heat. |
+| 3 | Frost Reach | Northwest, upper bridge | Snow foxes, ice bears | Save stamina for dodging in the cold. |
+| 4 | Nightfall | Southeast, lower fork | Shadow bats, panthers | Keep a torch ready. Bats fly across the river. |
+| 5 | Ember Caldera | North, at the crater rim | Magma lizards, lava rhinos | Avoid burning vents and use reinforced crossings. |
+| 6 | Fallout Marsh | Southwest, central bridge | Mutant frogs, toxic boars | Radioactive pools drain health and stamina. |
+| 7 | Neon Foundry | East, beyond the junction | Mechanical spiders, cyber wolves | Cross the coils between pulses. |
+| 8 | Starfall Isles | South, on the last island | Star rays, winged stags | Time your crossings to avoid falling stars. |
+
+Each restored gate opens the next world. Select **World travel** from the map or pause menu to revisit unlocked worlds. Equipment, materials and levels travel with you. Crystals, camps, checkpoints, harvested resources and enemies belong to their own world.
+
+![First morning outside Echo Cave](screenshots/wildlands.png)
 
 ### Starting and saving
 
-Choose **New Game** to create a world or **Continue** to resume your last save. Use the arrow keys and **Enter**, click or tap an option, or use the D-pad and **A**.
+Choose **New Game** to begin the prologue or **Continue** to resume your last save. Use the arrow keys and **Enter**, click or tap an option, or use the D-pad and **A**.
 
 Progress saves automatically in the current browser at the same address. Open the pause menu to save manually or choose **Save & return to title**. There is one save slot. Starting a new game asks for confirmation before replacing an existing adventure.
 
@@ -38,7 +65,7 @@ If you start with a controller and hear nothing, click the game or press a keybo
 | Move, sprint, dodge | WASD or arrow keys, Shift, Q |
 | Gather and interact | E or click a nearby object |
 | Attack | Space or click |
-| Select gear, eat berries, build | 1–7 or the quick slots |
+| Select gear, eat berries, build | 1–8 or the quick slots |
 | Backpack, crafting, map | B, C, M |
 | Help, pause | H, Esc |
 
@@ -53,67 +80,8 @@ Connect the controller, focus the game tab and press a button. The game switches
 | Move, sprint | Left stick, hold LT or click and hold the left stick |
 | Interact, gather | A, hold to gather |
 | Attack, dodge | X or RT to attack, B to dodge |
-| Cycle equipped tools and weapons | LB / RB or D-pad left / right |
+| Cycle tools, weapons and torch | LB / RB or D-pad left / right |
 | Backpack, craft, eat berries | Y, D-pad up, D-pad down |
 | Map, pause, help | View, Menu, click the right stick |
-| Navigate menus and rune choices | D-pad or left stick |
+| Navigate menus | D-pad or left stick |
 | Confirm, close, scroll | A, B, right stick |
-
----
-
-The following sections describe the broader design, including worlds and portal mechanics planned beyond this build.
-
-## The multiverse concept
-
-Wild Portal is an adventure and survival video game in which the player explores a multiverse composed of mysterious, untamed worlds interconnected through ancient dimensional portals.
-
-The player awakens in an unknown world, without equipment or any memory of how they arrived. They soon discover the existence of a forgotten technology capable of opening portals to other dimensions.
-
-Each world features unique ecosystems, creatures, resources, dangers, and laws of physics. The objective is to survive, become progressively more powerful, and uncover the origin of the portals.
-
-## Gameplay
-
-The full game would let players do the following.
-
-- Explore procedurally generated worlds.
-- Gather natural resources and rare materials.
-- Craft weapons, tools, armor, and structures.
-- Fight hostile creatures and dimensional bosses.
-- Discover ancient ruins and forgotten civilizations.
-- Solve puzzles to unlock new portals.
-- Upgrade their character and acquire new abilities.
-- Build a personal base across dimensions.
-
-## The Worlds
-
-Each portal leads to a different dimension:
-
-- **Wildlands** (playable) — Dense forests, mountains, and untouched wilderness.
-- **Frozen Abyss:** Frozen landscapes and never-ending snowstorms.
-- **Crimson Desert:** Red deserts and ancient ruins.
-- **Floating Isles:** Mysterious islands suspended in the sky.
-- **Shadow Realm:** A dark dimension inhabited by mysterious creatures.
-- **Cyber Ruins:** The remnants of a technologically advanced civilization.
-- **The Void:** An unstable dimension hiding the ultimate secret of the multiverse.
-
-## Portal Mechanics
-
-Portals are the core mechanic of the game. Players can activate them using dimensional crystals and alter their destinations through different combinations of resources.
-
-Some portals are permanent, while others are temporary. Some lead to resource-rich worlds, while others conceal extremely powerful enemies.
-
-Every journey through a portal represents a choice between risk and reward.
-
-## Progression
-
-Progression is based on exploration, the discovery of new technologies, and equipment upgrades.
-
-Resources obtained in one dimension can be used to overcome obstacles in others. No world is completely independent from the rest.
-
-## Art Style
-
-A stylized blend of fantasy and science fiction, featuring immersive environments, distinctive color palettes for each dimension, particle effects, and glowing dimensional portals.
-
-## Final Objective
-
-Discover who built the portals, uncover why the multiverse is becoming increasingly unstable, and ultimately decide whether to restore its balance or seize control of the dimensional network.
