@@ -4,6 +4,7 @@ const buttons = [
   'up', 'down', 'left', 'right'
 ]
 
+// Map gameplay buttons to the same actions used by the keyboard and menus.
 const shortcuts = {
   menu: 'settings',
   view: 'map',
@@ -30,6 +31,7 @@ function movement([x = 0, y = 0]) {
 }
 
 export class Controller {
+  // Track held buttons across frames so each press triggers a single action.
   constructor() {
     this.index = null
     this.held = new Set()
@@ -51,6 +53,7 @@ export class Controller {
     }
     if (!pad) return {disconnected: changed, x: 0, y: 0}
 
+    // Analog triggers report pressure, while most buttons report only a pressed state.
     const held = new Set(buttons.filter((name, i) => {
       const button = pad.buttons[i]
       return button?.pressed || button?.value > 0.5
@@ -89,6 +92,7 @@ export class Controller {
     return input
   }
 
+  // Combine the D-pad and the dominant stick axis into one navigation step.
   menuDirection(held, x, y) {
     const axis = Math.abs(x) > Math.abs(y) ? x : y
     if (held.has('up') || held.has('left')) return -1

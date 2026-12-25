@@ -1,9 +1,12 @@
-import {terrain} from './terrain.js'
-import {river, width, gate, shrines, bridges, limit, clamp, distance} from './world.js'
+import {realm, activeHazard} from './realms.js'
+import {terrain, islandMask, traceRoutes} from './terrain.js'
+import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, limit, clamp} from './world.js'
 import {slots} from './game.js'
 
 export const sprites = {}
 export const icons = {}
+const caveArt = new Image()
+const shadow = document.createElement('canvas')
 
 // Cut a sprite sheet into canvas images and matching icons for the interface.
 async function load(file, defs) {
@@ -40,7 +43,36 @@ export async function loadArt() {
       .split(' ')
   itemNames.forEach(
     (name, i) => itemDefs[name] = [Math.floor(i % 4 * 313.5), Math.floor(i / 4) * 314, 313, 312])
+  caveArt.src = new URL('../assets/backgrounds/cave.png', import.meta.url)
   await Promise.all([
+    caveArt.decode(),
+    load('summit', {summit: [0, 0, 1536, 1024]}),
+    load('gear', {
+      torch: [120, 17, 190, 389], copperMail: [450, 76, 354, 296],
+      ironMail: [853, 77, 359, 304], copper: [37, 470, 348, 308],
+      iron: [445, 466, 359, 311], logs: [846, 480, 378, 294],
+      lava: [31, 882, 358, 312], acid: [431, 885, 375, 317], coil: [853, 832, 360, 344]
+    }),
+    load('fauna', {
+      scorpion: [8, 17, 294, 279], jackal: [320, 34, 296, 256],
+      snowFox: [640, 53, 291, 237], iceBear: [940, 22, 307, 264],
+      shadowBat: [2, 332, 306, 260], panther: [316, 340, 306, 248],
+      magmaLizard: [630, 380, 304, 202], lavaRhino: [938, 307, 314, 275],
+      mutantFrog: [10, 665, 301, 228], toxicBoar: [315, 632, 308, 265],
+      mechSpider: [632, 643, 302, 250], cyberWolf: [945, 634, 304, 259],
+      starRay: [4, 957, 298, 275], wingedStag: [318, 933, 304, 310],
+      caveBat: [635, 994, 298, 188]
+    }),
+    load('biomes', {
+      cactus: [44, 9, 224, 301], palm: [330, 0, 283, 311],
+      snowPine: [650, 0, 262, 303], ice: [942, 0, 312, 300],
+      deadTree: [11, 317, 299, 298], fungus: [313, 315, 308, 300],
+      emberTree: [624, 311, 314, 304], basalt: [949, 312, 294, 307],
+      willow: [0, 620, 311, 312], barrels: [317, 631, 269, 301],
+      factory: [640, 621, 280, 309], pylon: [958, 623, 255, 308],
+      sakura: [0, 937, 312, 308], amethyst: [317, 939, 304, 292],
+      cave: [623, 943, 315, 296]
+    }),
     load('items', itemDefs), load('forest', {
       oak: [8, 5, 398, 381],
       pine: [480, 6, 290, 380],
@@ -69,6 +101,7 @@ export async function loadArt() {
 
 const round = Math.round
 
+// Ground shadows and attack warnings share the same filled shape.
 function ellipse(g, x, y, w, h, color) {
   g.fillStyle = color
   g.beginPath()
@@ -86,6 +119,7 @@ export function sprite(g, key, x, y, size, flip = false, squash = 0) {
   g.restore()
 }
 
+// Fade a light source smoothly to transparent at the edge of its radius.
 function glow(g, x, y, r, color) {
   const gradient = g.createRadialGradient(x, y, 0, x, y, r)
   gradient.addColorStop(0, color)
@@ -108,10 +142,30 @@ function mote(g, x, y, c, a) {
 }
 
 // Fade scenery that hides the player and add particles to glowing objects.
-function drawObject(g, o, p, t) {
+function drawObject(g, o, p, t, time) {
   const {type: k, size: w, x, y} = o
+  if (k === 'exit') return
+  // Use the simulation clock so the bright phase matches the damage window.
+  if (k === 'meteor' || k === 'coil') {
+    const active = activeHazard(k, time)
+    const color = k === 'coil' ? '#45eaff' : '#ffe59e'
+    if (k === 'coil') {
+      g.globalAlpha = active ? 1 : 0.4
+      sprite(g, k, x, y, w)
+      g.globalAlpha = 1
+    }
+    ellipse(g, x, y - 15, 22, 22, color + (active ? '80' : '20'))
+    g.strokeStyle = color
+    if (active || k === 'meteor') g.stroke()
+    if (k === 'meteor') {
+      const drop = Math.max(0, 3.8 - time % 5)
+      glow(g, x, y - 15 - drop * 34, active ? 43 : 14, color)
+      mote(g, x, y - 15 - drop * 34, '#ffffff', 1)
+    }
+    return
+  }
   if (k === 'mountain') {
-    sprite(g, 'rock', x, y, w, false, -24)
+    sprite(g, o.skin || 'rock', x, y, w, false, -24)
     return
   }
   if (o.depleted) {
@@ -121,7 +175,8 @@ function drawObject(g, o, p, t) {
   if (o.flash > 0) g.translate(Math.sin(t * 60) * 2, 0)
   if (p.y < y && p.y > y - w && Math.abs(p.x - x) < w * 0.45) g.globalAlpha = 0.48
   if (o.restored) g.filter = 'hue-rotate(-90deg)'
-  sprite(g, k, x, y, w)
+  sprite(g, o.skin || k, x, y, w)
+  if (k === 'torch') glow(g, x, y - 21, 21, '#ffb338cc')
   if (o.restored) g.filter = 'none'
   g.globalAlpha = 1
   if (o.damaged) {
@@ -160,13 +215,20 @@ function character(g, game) {
   sprite(
     g, p.face === 'left' ? 'right' : p.face, dx, dy, p.face === 'back' ? 23 : 25, p.face === 'left',
     round(walk))
+  // Fit the chestplate to the front or side view before drawing the held tool.
+  if (game.s.equipped) {
+    const side = p.face === 'left' || p.face === 'right'
+    sprite(g, game.s.equipped, dx, dy - 4, side ? 12 : 15, p.face === 'left', 2)
+  }
   if (game.hitTime || slot) {
     const dir = p.face === 'left' ? -1 : 1
     g.save()
     g.translate(dx + dir * 9, dy - 10)
     g.scale(dir, 1)
-    g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : -0.5)
-    sprite(g, slots[slot], 5, 4, slot ? 18 : 11)
+    const torch = slots[slot] === 'torch'
+    g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : torch ? 0.18 : -0.5)
+    sprite(g, slots[slot], 5, 4, torch ? 10 : slot ? 18 : 11)
+    if (torch) glow(g, 5, -12, 12, '#ffc45caa')
     g.restore()
     if (game.hitTime) {
       g.strokeStyle = '#fffdcdcc'
@@ -181,14 +243,15 @@ function character(g, game) {
 // Show the attack radius during wind-up and the health bar after damage.
 function creature(g, e, t) {
   const boss = e.type === 'boss', wolf = e.type === 'wolf'
-  const w = boss ? 67 : wolf ? 38 : 22
+  const w = boss ? 70 : wolf ? 42 : e.skin && e.skin !== 'slime' ? 31 : 22
   const jump = e.moving ? round(Math.abs(Math.sin(t * 10)) * 4) : 0
   if (e.wind > 0) {
     ellipse(g, e.x, e.y, boss ? 54 : wolf ? 28 : 23, boss ? 54 : wolf ? 28 : 23, '#dd2a3666')
     mote(g, e.x, e.y - w, '#ffb595', 1)
   }
   if (e.flash > 0) g.globalAlpha = 0.5
-  sprite(g, e.type, e.x, e.y - jump, w, e.flip, e.wind ? 3 : round(Math.sin(t * 4)))
+  if (boss) glow(g, e.x, e.y - 28, 54, '#fc65b688')
+  sprite(g, e.skin || e.type, e.x, e.y - jump, w, e.flip, e.wind ? 3 : round(Math.sin(t * 4)))
   g.globalAlpha = 1
   if (e.hp < e.max || boss) {
     const top = round(e.y - w * 0.92 - 6), x = round(e.x - w * 0.5)
@@ -199,15 +262,67 @@ function creature(g, e, t) {
   }
 }
 
+// Cut soft, local pools of light out of a separate darkness layer.
+function lighting(g, s, scene, x, y, w, h, t) {
+  const night = clamp(Math.abs((s.time % 1440) / 60 - 12) - 5, 0, 2) * 0.39
+  const shade = s.world === -1 ? 0.27 : s.world === 3 ? 0.79 : night
+  if (!shade) return
+  if (shadow.width !== w || shadow.height !== h) {
+    shadow.width = w
+    shadow.height = h
+  }
+  const mask = shadow.getContext('2d')
+  mask.clearRect(0, 0, w, h)
+  mask.save()
+  mask.fillStyle = 'rgba(5, 8, 36, ' + shade + ')'
+  mask.fillRect(0, 0, w, h)
+  mask.translate(-x, -y)
+  // Erase darkness only at light sources, leaving distant pixels untouched.
+  mask.globalCompositeOperation = 'destination-out'
+  for (const o of scene) {
+    if (o.type === 'fire') glow(mask, o.x, o.y - 10, 88, '#fff')
+    if (o.type === 'portal') glow(mask, o.x, o.y - 48, 100, '#fff')
+    if (o.type === 'exit') glow(mask, o.x, o.y, 90, '#fff')
+  }
+  // A torch in the backpack stays dark until its quick slot is selected.
+  const p = s.player, lit = s.items.torch && slots[s.slot] === 'torch'
+  if (lit) {
+    const radius = 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
+    glow(mask, p.x, p.y - 12, radius, '#fff')
+    glow(mask, p.x, p.y - 12, radius * 0.7, '#fff')
+  }
+  mask.restore()
+  g.drawImage(shadow, x, y)
+  if (lit) glow(g, p.x, p.y - 12, 88, '#ffae3936')
+}
+
 // Draw the visible scene in depth order and return the camera origin for pointer input.
 export function paint(g, game, t, fx) {
   const {player: p, objects, enemies, time} = game.s
   const w = g.canvas.width, h = g.canvas.height
-  const x = round(p.x - w / 2), y = round(p.y - h / 2 - 13)
+  const index = game.s.world, cave = index === -1, palette = realm(index).colors
+  // Follow the player horizontally only when the cave is wider than the screen.
+  const x = round((cave && w >= 620 ? 0 : p.x) - w / 2)
+  // Ease the view upward near the foothills while keeping the traveler above the hotbar.
+  const approach = index === 0 ?
+    clamp(1 - Math.hypot((p.x - summit.x) * 0.5, p.y - summit.y) / 210, 0, 1) : 0
+  const peakY = summit.y - summit.size * 2 / 3
+  const lift = approach * clamp(p.y - peakY - h / 2 + 10, 0, h * 0.3)
+  const y = round((cave ? 0 : p.y - 13 - lift) - h / 2)
   g.imageSmoothingEnabled = false
   g.save()
   g.translate(-x, -y)
-  terrain(g, x, y, w, h, t)
+  if (cave) {
+    g.fillStyle = '#070916'
+    g.fillRect(x, y, w, h)
+    g.drawImage(caveArt, -310, -174, 620, 349)
+    sprite(g, 'caveBat', -119 + Math.sin(t) * 42, -81 + Math.cos(t * 2) * 9,
+      23, Math.cos(t) > 0, round(Math.sin(t * 13) * 3))
+  } else {
+    terrain(g, x, y, w, h, t, index)
+    // The peak can fill the view even when its base is outside the visible scene.
+    if (index === 0) sprite(g, 'summit', summit.x, summit.y, summit.size)
+  }
 
   const visible = o => o.x > x - 70 && o.x < x + w + 70 && o.y > y - 10 && o.y < y + h + 160
   const scene = [...objects.filter(visible), ...enemies.filter(visible), p]
@@ -216,6 +331,7 @@ export function paint(g, game, t, fx) {
   scene.sort((a, b) => a.y - b.y)
 
   for (const o of scene) {
+    if (o.type === 'exit' || o.type === 'meteor') continue
     const size = o.size || (o.type === 'boss' ? 50 : 23)
     ellipse(g, o.x + size * 0.06, o.y - 2, size * 0.47, size * 0.128, '#163d3080')
     ellipse(g, o.x, o.y - 2, size * 0.29, size * 0.09, '#10263277')
@@ -228,34 +344,25 @@ export function paint(g, game, t, fx) {
     else if (o.max)
       creature(g, o, t)
     else
-      drawObject(g, o, p, t)
+      drawObject(g, o, p, t, time)
     g.restore()
   }
 
-  const night = clamp(Math.abs((time % 1440) / 60 - 12) - 5, 0, 2) / 3
-  if (night > 0) {
-    g.fillStyle = 'rgba(12,21,76,' + night + ')'
-    g.fillRect(x, y, w, h)
-    g.globalCompositeOperation = 'lighter'
-
-    for (const o of scene) {
-      if (o.type === 'fire') glow(g, o.x, o.y - 10, 88, '#ff7b32ad')
-      if (o.type === 'portal') glow(g, o.x, o.y - 48, 92, '#bf65ff99')
-    }
-    glow(g, p.x, p.y - 10, 58, '#ffe6934d')
-    g.globalCompositeOperation = 'source-over'
-  }
-  for (let i = 0; i < 65; i++) {
+  lighting(g, game.s, scene, x, y, w, h, t)
+  // Sand blows sideways, snow falls and embers rise.
+  const drift = index === 1 ? 38 : 6
+  const fall = index === 2 ? 26 : index === 4 ? -15 : index === 7 ? 12 : 0
+  for (let i = 0; i < (cave ? 25 : 65); i++) {
     const u = i * 0.725 + t * 0.37
-    mote(
-      g, x + (i * 157 + t * 6) % w, y + (i * 387 + Math.sin(u) * 13 + h) % h, '#fff59c',
-      0.48 + 0.47 * Math.sin(u * 2))
+    const dy = (i * 387 + Math.sin(u) * 13 + t * fall) % h
+    mote(g, x + (i * 157 + t * drift) % w, y + (dy + h) % h,
+      palette?.[7] || (cave ? '#6feaff' : '#fff59c'), 0.48 + 0.47 * Math.sin(u * 2))
   }
 
   for (const a of fx) {
     g.globalAlpha = clamp(a.life * 3, 0, 1)
     if (a.text) {
-      g.font = 'bold 10px Pixel, monospace'
+      g.font = '700 11px system-ui, sans-serif'
       g.textAlign = 'center'
       g.lineWidth = 2
       g.strokeStyle = '#15182d'
@@ -274,33 +381,68 @@ export function paint(g, game, t, fx) {
 // Center the minimap on the player and the full map on the world origin.
 export function drawMap(canvas, s, full = false) {
   const g = canvas.getContext('2d'), n = canvas.width, scale = n / (full ? limit * 2 + 80 : 620)
-  g.fillStyle = '#86b653'
+  const palette = realm(s.world).colors
+  // The cave spans a single room, so its map can use the artwork directly.
+  if (s.world === -1) {
+    g.fillStyle = '#101629'
+    g.fillRect(0, 0, n, n)
+    g.drawImage(caveArt, 0, n * 0.22, n, n * 0.56)
+    ellipse(g, n / 2 + s.player.x * n / 620, n / 2 + s.player.y * n / 620, 4, 4, '#fff')
+    return
+  }
+  g.fillStyle = palette?.[2] || '#86b653'
   g.fillRect(0, 0, n, n)
   const center = full ? {x: 0, y: 0} : s.player
   const px = x => round((x - center.x) * scale + n / 2),
         py = y => round((y - center.y) * scale + n / 2)
-  for (let j = 0; j < n; j++) {
-    const y = center.y + (j - n / 2) / scale
-    const r = river(y), w = width(y)
-    g.fillStyle = '#286f70'
-    g.fillRect(px(r - w) - 1, j, round(w * 2 * scale) + 2, 1)
-    g.fillStyle = '#36c8d0'
-    g.fillRect(px(r - w), j, round(w * 2 * scale), 1)
+  const horizontal = eastWest(s.world)
+  // Use the same island outlines as the playable terrain.
+  if (s.world === 7) {
+    g.fillStyle = palette[6]
+    g.fillRect(0, 0, n, n)
+    g.save()
+    islandMask(g, px, py, scale)
+    g.fillStyle = palette[2]
+    g.fillRect(0, 0, n, n)
+    g.restore()
+  } else {
+    // Sample the channel relative to the map center, which follows the player on the minimap.
+    const across = horizontal ? py : px
+    g.save()
+    if (horizontal) g.transform(0, 1, 1, 0, 0, 0)
+    for (let j = 0; j < n; j++) {
+      const t = (horizontal ? center.x : center.y) + (j - n / 2) / scale
+      const r = river(t, s.world), w = width(t, s.world)
+      g.fillStyle = '#286f70'
+      g.fillRect(across(r - w) - 1, j, round(w * 2 * scale) + 2, 1)
+      g.fillStyle = palette?.[6] || '#36c8d0'
+      g.fillRect(across(r - w), j, round(w * 2 * scale), 1)
+    }
+    g.restore()
   }
   g.lineWidth = full ? 5 : 3
   g.strokeStyle = '#f7ce7d'
-  g.beginPath()
-  for (const [x, y] of [
-         [-760, 39], [-120, 39], [0, 0], [gate.x, gate.y], [0, 0], [-60, 0], [-96, -130], [0, -315],
-         [30, -504]])
-    g.lineTo(px(x), py(y))
-  g.moveTo(px(0), py(0))
-  g.lineTo(px(5), py(130))
-  g.lineTo(px(130), py(491))
+  const gate = gateFor(s.world)
+  if (s.world) {
+    traceRoutes(g, s.world, px, py)
+  } else {
+    g.beginPath()
+    for (const [x, y] of [
+           [-760, 39], [-120, 39], [0, 0], [gate.x, gate.y], [0, 0], [-60, 0], [-96, -130], [0, -315],
+           [30, -504]])
+      g.lineTo(px(x), py(y))
+    g.moveTo(px(0), py(0))
+    g.lineTo(px(5), py(130))
+    g.lineTo(px(130), py(491))
+    g.moveTo(px(0), py(peakTrail(0)))
+    for (let x = 20; x <= summit.x; x += 20) g.lineTo(px(x), py(peakTrail(x)))
+  }
   g.stroke()
-  for (const y of bridges) {
+  for (const t of bridgesFor(s.world)) {
+    const bank = river(t, s.world) - 52
     g.fillStyle = '#a56336'
-    g.fillRect(px(river(y) - 52), py(y) - 2, round(104 * scale), 4)
+    if (horizontal) g.fillRect(px(t) - 2, py(bank), 4, round(104 * scale))
+    else g.fillRect(px(bank), py(t) - 2, round(104 * scale), 4)
   }
 
   for (const o of s.objects) {
@@ -308,17 +450,16 @@ export function drawMap(canvas, s, full = false) {
     if (x < -10 || y < -10 || x > n + 10 || y > n + 10) continue
     if (['oak', 'pine', 'elm', 'mountain', 'rock'].includes(o.type)) {
       const rock = o.type === 'rock' || o.type === 'mountain', w = round(o.size * scale * 0.41)
-      ellipse(g, x, y, w, w, rock ? '#59635f' : '#246337')
-      ellipse(g, x - 1, y - 2, w * 0.78, w * 0.76, rock ? '#a1a696' : '#3e883e')
+      ellipse(g, x, y, w, w, rock ? '#59635f' : palette?.[0] || '#246337')
+      ellipse(g, x - 1, y - 2, w * 0.78, w * 0.76, rock ? '#a1a696' : palette?.[1] || '#3e883e')
     }
-    if (o.type === 'fire' || o.type === 'tent') sprite(g, o.type, x, y, 13)
+    if (['fire', 'tent', 'cave'].includes(o.type)) sprite(g, o.type, x, y, 13)
   }
+  if (s.world === 0) sprite(g, 'summit', px(summit.x), py(summit.y), summit.size * scale)
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 
-  for (const o of shrines) {
-    const x = px(o.x), y = py(o.y)
-    if (!s.objects.some(a => a.type === 'crystal' && a.depleted && a.x === o.x))
-      sprite(g, 'crystal', x, y + 8, 17)
+  for (const o of s.objects) {
+    if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
   }
   sprite(g, 'portal', px(gate.x), py(gate.y) + 7, 18)
   const a = px(s.player.x), b = py(s.player.y)

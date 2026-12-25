@@ -1,6 +1,14 @@
-import {makeWorld, gate, water, limit, distance, clamp, solidRadius, shrines} from './world.js'
+import {
+  makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
+  clearGround, limit, distance, clamp, solidRadius, starterNodes
+} from './world.js'
+import {worlds, realm, activeHazard} from './realms.js'
 
-export const slots = ['fist', 'axe', 'pick', 'sword', 'berry', 'fire', 'tent']
+// Armor reduces incoming damage by the listed percentage.
+export const defense = {armor: 40, copperMail: 50, ironMail: 60}
+
+// Keyboard shortcuts and controller cycling follow this order.
+export const slots = ['fist', 'axe', 'pick', 'sword', 'berry', 'fire', 'tent', 'torch']
 
 export const names = {
   fist: 'Bare hands',
@@ -11,27 +19,44 @@ export const names = {
   fire: 'Campfire',
   tent: 'Shelter',
   armor: 'Ranger vest',
+  copperMail: 'Copper mail',
+  ironMail: 'Iron mail',
+  copper: 'Copper',
+  iron: 'Iron',
+  torch: 'Torch',
   wood: 'Wood',
   stone: 'Stone',
   crystal: 'Dimensional crystal'
 }
 
-// Each recipe lists wood cost, stone cost and the description shown in the menu.
+// Each recipe lists wood cost, stone cost, description and optional ore cost.
 export const recipes = {
   pick: [4, 3, 'Mine crystals and gather stone faster.'],
   axe: [3, 2, 'Fell trees in a single strike.'],
   sword: [5, 5, 'Deal heavy damage in combat.'],
   armor: [6, 6, 'Wear it to reduce damage by 40%.'],
+  copperMail: [3, 2, 'Reduce incoming damage by 50%.', 'copper', 4],
+  ironMail: [4, 3, 'Reduce incoming damage by 60%.', 'iron', 6],
+  torch: [2, 1, 'Hold to light your surroundings at night.'],
   fire: [3, 3, 'Build here. Stay close to heal.'],
   tent: [8, 4, 'Build here. Set a checkpoint and sleep until dawn.']
 }
 
-const trees = ['oak', 'pine', 'elm']
+const resources = {
+  oak: 'wood', elm: 'wood', pine: 'wood', logs: 'wood', rock: 'stone',
+  bush: 'berry', copper: 'copper', iron: 'iron', crystal: 'crystal'
+}
 const labels = {
   oak: 'Chop wood',
   elm: 'Chop wood',
   pine: 'Chop wood',
   rock: 'Mine stone',
+  logs: 'Take firewood',
+  iron: 'Mine iron',
+  copper: 'Mine copper',
+  cave: 'Enter Echo Cave',
+  exit: 'Leave cave',
+  torch: 'Take torch',
   bush: 'Pick berries',
   sign: 'Read sign',
   obelisk: 'Read inscription',
@@ -42,30 +67,43 @@ const labels = {
 }
 
 // Create the world and player state stored in a save.
-export function newGame(seed = Math.random() * 4294967296 >>> 0) {
+export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0) {
   return {
     seed,
-    ...makeWorld(seed),
+    world,
+    terrainVersion: 1,
+    unlocked: Math.max(0, world),
+    visited: {},
+    equipped: null,
+    ...makeWorld(seed, world),
     player: {x: 0, y: 8, face: 'front', hp: 100, energy: 100, food: 100, xp: 0, level: 1},
-    items: {wood: 0, stone: 0, berry: 0, crystal: 0, fist: 1},
+    items: {wood: 0, stone: 0, copper: 0, iron: 0, berry: 0, crystal: 0, fist: 1},
     gathered: {wood: 0, stone: 0},
     slot: 0,
     time: 480,
+    // Portal stages progress from gathering to combat, stabilization and travel.
     stage: 0,
     checkpoint: {x: 0, y: 8}
   }
 }
 
+// Each level adds five points to the starting health bar.
 export const maxHP = p => 95 + p.level * 5
 
+// The campaign clock stores elapsed minutes starting on day one.
 export const day = s => Math.floor(s.time / 1440) + 1
 
+// Show the current time on a 24-hour clock.
 export const timeString = s => [Math.floor(s.time / 60) % 24, Math.floor(s.time) % 60]
                                  .map(n => String(n).padStart(2, '0'))
                                  .join(':')
 
 // Derive the current objective from gathered resources, gear and portal progress.
 export function quest(s, usingPad = false) {
+  if (s.world === -1) return ['Awakening',
+    ['Take the torch', s.items.torch ? '✓' : usingPad ? 'A' : 'E', !!s.items.torch],
+    ['Walk north to the light']]
+  const region = realm(s.world)
   const count = (label, n, m) => [label, Math.min(n, m) + '/' + m, n >= m]
   if (!s.items.pick) {
     if (s.gathered.wood < 4 || s.gathered.stone < 3)
@@ -75,25 +113,88 @@ export function quest(s, usingPad = false) {
       ]
     return ['Tools of Survival', ['Craft a pickaxe', usingPad ? '↑' : 'C']]
   }
-  if (s.items.crystal < 3)
+  // Once the gate holds the crystals, its stage determines the next objective.
+  if (s.stage === 0 && s.items.crystal < 3)
     return ['Lost Relics', count('Mine crystals', s.items.crystal, 3),
       ['Find ruins on map', usingPad ? 'View' : 'M']]
   return [
-    ['Ancient Echoes', ['Solve the portal puzzle']], ['The Guardian', ['Defeat the Warden']],
-    ['One Last Step', ['Stabilize the portal']], ['Wildlands Restored', ['Explore freely']]
+    ['Return to the gate', [region.gate.hint], ['Insert 3 crystals']],
+    ['The Guardian', ['Defeat ' + region.guardian.replace(/^The /, 'the ')]],
+    ['One Last Step', ['Stabilize the portal']],
+    [region.name + ' Restored', ['Travel or explore freely']]
   ][s.stage]
 }
 
 export class Game {
   // Keep movement and combat timers separate from the saved state.
   constructor(state, emit = () => {}) {
+    // Upgrade original single-world saves in place, preserving camps and gear.
+    if (state.world == null) {
+      state.world = 0
+      state.visited = {}
+      state.unlocked = state.stage === 3 ? 1 : 0
+      state.equipped = state.items.armor ? 'armor' : null
+      state.items.copper ??= 0
+      state.items.iron ??= 0
+      for (const node of starterNodes()) {
+        while ([state.player, state.checkpoint, ...state.objects].some(o => distance(node, o) < 24))
+          node.y += 30
+        state.objects.push(node)
+      }
+    }
+    // Older saves still counted crystals in the backpack after opening a gate.
+    if (state.stage > 0) state.items.crystal = 0
+    // Migrate saved regions together, including camps left behind in earlier worlds.
+    for (const [index, local] of [[state.world, state], ...Object.entries(state.visited)]) {
+      if (local !== state && local.stage > 0) local.crystals = 0
+      updatePortal(local, Number(index))
+      if (!state.terrainVersion) updateGeography(local, Number(index))
+    }
+    state.terrainVersion ??= 1
+
     this.s = state
     this.emit = emit
     this.hitTime = this.cool = this.invincible = this.dash = this.dashCool = 0
     this.walk = 0
-    this.runes = []
   }
 
+  // Move only local progress into the archive. Gear and player stats travel together.
+  travel(index) {
+    const s = this.s
+    if (!Number.isInteger(index) || index < -1 || index > s.unlocked ||
+        index >= worlds.length || index === s.world) return false
+    if ((s.world === -1 && index !== 0) || (index === -1 && s.world !== 0)) return false
+    s.visited[s.world] = {
+      objects: s.objects, enemies: s.enemies, stage: s.stage,
+      checkpoint: s.checkpoint, crystals: s.items.crystal
+    }
+    // Generate a destination once, then resume its saved enemies and checkpoint.
+    const local = s.visited[index] || {
+      ...makeWorld(s.seed, index), stage: 0, checkpoint: {x: 0, y: 8}, crystals: 0
+    }
+    delete s.visited[index]
+    s.world = index
+    s.objects = local.objects
+    s.enemies = local.enemies
+    s.checkpoint = local.checkpoint
+    s.stage = local.stage
+    s.items.crystal = local.crystals
+    Object.assign(s.player, {x: 0, y: 8, face: 'front'})
+    this.walk = this.cool = this.dash = this.hitTime = this.dashCool = 0
+    this.invincible = 1
+    this.emit('travel')
+    return true
+  }
+
+  // Owned armor can be swapped without consuming more materials.
+  equipArmor(key) {
+    if (!defense[key] || !this.s.items[key]) return false
+    this.s.equipped = key
+    this.emit('sound', 'equip')
+    return true
+  }
+
+  // Send short feedback without pausing the simulation.
   message(text) {
     this.emit('message', text)
   }
@@ -112,7 +213,11 @@ export class Game {
 
   // Check the map bounds, water and solid objects for the requested clearance.
   canStand(pos, radius = 4) {
-    return Math.max(Math.abs(pos.x), Math.abs(pos.y)) < limit && !water(pos.x, pos.y) &&
+    // The cave floor is oval except for the narrow stairway at its north edge.
+    if (this.s.world === -1 && Math.hypot(pos.x / 226, (pos.y - 17) / 106) > 1 &&
+        !(Math.abs(pos.x) < 32 && pos.y >= -109 && pos.y <= -40)) return false
+    return Math.max(Math.abs(pos.x), Math.abs(pos.y)) < limit &&
+      !onMountain(pos.x, pos.y, this.s.world, radius) && !water(pos.x, pos.y, this.s.world) &&
       !this.s.objects.some(
         o => solidRadius[o.type] && Math.abs(o.x - pos.x) < 48 &&
           Math.hypot(o.x - pos.x, (o.y - pos.y) * 1.45) < solidRadius[o.type] + radius)
@@ -130,6 +235,7 @@ export class Game {
     let best = null, near = 32
     for (const o of objects) {
       if (!labels[o.type] || o.depleted) continue
+      if (o.type === 'portal' && this.s.stage === 1) continue
       const d = distance(o, p) - (solidRadius[o.type] || 3) * 0.65
       if (d < near) {
         best = o
@@ -139,8 +245,21 @@ export class Game {
     return best
   }
 
+  // Limit held interactions to resource nodes, including multi-hit trees and rocks.
+  canGather(target) {
+    return Object.hasOwn(resources, target.type)
+  }
+
+  // Describe the action available at this stage or for this resource variant.
   prompt(o) {
-    if (o.type === 'portal' && this.s.stage === 2) return 'Stabilize portal'
+    if (o.type === 'portal') {
+      if (this.s.stage === 2) return 'Stabilize portal'
+      if (this.s.stage === 3) return 'World travel'
+      if (this.s.items.crystal >= 3) return 'Insert 3 crystals'
+    }
+    if (o.skin === 'factory' && resources[o.type] === 'wood') return 'Salvage wood'
+    if (o.skin === 'pylon' || o.skin === 'barrels') return 'Salvage stone'
+    if (o.skin && resources[o.type] === 'wood') return 'Gather wood'
     return labels[o.type]
   }
 
@@ -152,24 +271,36 @@ export class Game {
     }
     const s = this.s, p = s.player, o = target, t = o.type
 
+    if (t === 'exit') return this.travel(0)
+    if (t === 'cave') return this.travel(-1)
+
+    // Picking up the cave torch also puts it in the active hand.
+    if (t === 'torch') {
+      s.objects.splice(s.objects.indexOf(o), 1)
+      s.items.torch = 1
+      this.select(slots.indexOf('torch'))
+      return this.message('Torch equipped')
+    }
+
     if (t === 'sign' || t === 'obelisk') {
       this.emit('panel', t)
       return
     }
 
     if (t === 'portal') {
-      if (s.stage === 1) return this.message('Defeat the Warden first')
+      if (s.stage === 1) return this.message('Defeat the guardian first')
+
+      // Reusing an earlier gate must preserve every world already unlocked.
       if (s.stage === 2) {
         s.stage = 3
         o.restored = true
+        s.unlocked = Math.max(s.unlocked, Math.min(worlds.length - 1, s.world + 1))
         this.emit('win')
         return
       }
-      return this.emit(
-        'panel',
-        s.stage === 3           ? 'complete' :
-          s.items.crystal === 3 ? 'puzzle' :
-                                  'locked')
+      if (s.stage === 3) return this.emit('panel', 'complete')
+      if (s.items.crystal < 3) return this.emit('panel', 'locked')
+      return this.awakenGuardian()
     }
 
     if (t === 'tent') {
@@ -189,13 +320,12 @@ export class Game {
 
     if (this.cool > 0) return
 
-    if (t === 'crystal' && !s.items.pick) return this.message('Craft a pickaxe first')
+    // Ore and crystals require a pickaxe even when the player is holding a torch.
+    const ore = t === 'iron' || t === 'copper'
+    if ((ore || t === 'crystal') && !s.items.pick) return this.message('Craft a pickaxe first')
 
-    const kind = trees.includes(t) ? 'wood' :
-      t === 'rock'                 ? 'stone' :
-      t === 'bush'                 ? 'berry' :
-                                     'crystal'
-    const tool = {wood: 'axe', stone: 'pick', crystal: 'pick'}[kind]
+    const kind = resources[t]
+    const tool = ore ? 'pick' : {wood: 'axe', stone: 'pick', crystal: 'pick'}[kind]
     if (tool && s.items[tool]) s.slot = slots.indexOf(tool)
     if (p.energy < 5) return this.message('Catch your breath')
     this.strike(o, 5)
@@ -203,12 +333,12 @@ export class Game {
     this.emit('burst', o, kind)
 
     // Without the matching tool, the first hit only weakens the tree or rock.
-    if ((kind === 'wood' || kind === 'stone') && !s.items[tool] && !o.damaged) {
+    if (t !== 'logs' && (kind === 'wood' || kind === 'stone') && !s.items[tool] && !o.damaged) {
       o.damaged = true
       return
     }
 
-    const n = kind === 'berry' ? 3 : kind === 'crystal' ? 1 : kind === 'wood' ? 4 : 3
+    const n = ore ? 2 : kind === 'berry' ? 3 : kind === 'crystal' ? 1 : kind === 'wood' ? 4 : 3
     s.items[kind] += n
     if (kind in s.gathered) s.gathered[kind] += n
 
@@ -223,7 +353,7 @@ export class Game {
 
   // Spend materials only after equipping gear or finding room to build.
   craft(key) {
-    const s = this.s, p = s.player, [wood, stone] = recipes[key]
+    const s = this.s, p = s.player, [wood, stone, , ore, cost] = recipes[key]
     const building = key === 'fire' || key === 'tent'
     if (!building && s.items[key]) return false
     if (s.items.wood < wood || s.items.stone < stone) {
@@ -231,15 +361,24 @@ export class Game {
       return false
     }
 
+    if (ore && s.items[ore] < cost) {
+      this.message('Mine more ' + names[ore].toLowerCase())
+      return false
+    }
+
     if (building) {
+      if (s.world === -1) {
+        this.message('Build outdoors')
+        return false
+      }
       const size = key === 'fire' ? 28 : 56
       const pos =
         [[0, -31], [32, 0], [-32, 0], [0, 32]]
           .map(([x, y]) => ({x: x + p.x, y: y + p.y}))
           .find(
-            a => this.canStand(a, size * 0.44) && !water(a.x - size * 0.45, a.y) &&
-              !water(a.x + size * 0.45, a.y) &&
-              !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gate, a) > 70)
+            a => distance(a, {x: 0, y: 8}) > size * 0.4 && this.canStand(a, size * 0.44) &&
+              clearGround(a.x, a.y, s.world, size * 0.45) &&
+              !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gateFor(s.world), a) > 90)
       if (!pos) {
         this.message('Find open ground to build')
         return false
@@ -248,9 +387,12 @@ export class Game {
       if (key === 'tent') s.checkpoint = {x: p.x, y: p.y}
     } else {
       s.items[key] = 1
-      if (key !== 'armor') s.slot = slots.indexOf(key)
+      // Armor occupies its own slot so crafting it leaves the held tool unchanged.
+      if (defense[key]) s.equipped = key
+      else s.slot = slots.indexOf(key)
     }
 
+    if (ore) s.items[ore] -= cost
     s.items.wood -= wood
     s.items.stone -= stone
     this.emit('sound', building ? 'build' : 'craft')
@@ -298,7 +440,7 @@ export class Game {
     this.emit('sound', slots[slot] === 'sword' ? 'sword' : 'swing')
 
     for (const e of hits) {
-      const dmg = [10, 19, 15, 34][slot] + (p.level - 1) * 3
+      const dmg = ([10, 19, 15, 34][slot] ?? 10) + (p.level - 1) * 3
       e.hp -= dmg
       e.flash = 0.16
       this.emit('hurt', e, '−' + dmg)
@@ -308,7 +450,7 @@ export class Game {
         if (e.type === 'boss') {
           this.s.stage = 2
           this.emit('sound', 'fallen')
-          this.message('The Warden has fallen')
+          this.message(realm(this.s.world).guardian + ' has fallen')
         } else {
           this.s.items.berry++
           this.message('+1 Wild berries')
@@ -317,25 +459,26 @@ export class Game {
     }
   }
 
-  // Reset on a wrong rune and summon the Warden when the sequence is complete.
-  activateRune(rune) {
-    if (this.s.stage || this.s.items.crystal !== 3) return false
-    const sequence = ['Sun', 'Moon', 'Star']
-    if (rune !== sequence[this.runes.length]) {
-      this.runes = []
-      return false
-    }
-    this.runes.push(rune)
-    if (this.runes.length < sequence.length) return true
+  // The first interaction with a full set starts combat in the current world.
+  awakenGuardian() {
+    const s = this.s, region = realm(s.world)
+    if (s.stage !== 0 || s.items.crystal < 3 || s.world === -1) return
 
-    this.s.stage = 1
-    if (this.s.items.sword) this.s.slot = slots.indexOf('sword')
-    const home = {x: gate.x, y: gate.y + 69}
-    this.s.enemies.push(
-      {type: 'boss', ...home, home, hp: 320, max: 320, cool: 1, wind: 0, flash: 0})
+    // Advance the stage before notifying the UI so repeated input cannot spawn another boss.
+    s.items.crystal -= 3
+    s.stage = 1
+    if (s.items.sword) s.slot = slots.indexOf('sword')
+
+    // Keep the guardian beside the traveler so its health bar leaves the player visible.
+    const home = guardianHome(s.world, s.player)
+    const hp = 320 + s.world * 110
+    s.enemies.push({
+      type: 'boss', skin: region.fauna?.[1] || 'boss', ...home, home, hp, max: hp,
+      cool: 1, wind: 0, flash: 0
+    })
     this.emit('sound', 'awaken')
-    this.message('The Warden awakens!')
-    return true
+    this.message(region.guardian + ' awakens!')
+    this.emit('save')
   }
 
   // Dash in the chosen direction with brief protection from damage.
@@ -353,6 +496,16 @@ export class Game {
     this.emit('sound', 'dash')
   }
 
+  // Armor and dodge protection apply to creatures and terrain hazards alike.
+  damage(amount) {
+    if (this.invincible) return
+    const p = this.s.player
+    const dmg = Math.ceil(amount * (100 - (defense[this.s.equipped] || 0)) / 100)
+    p.hp -= dmg
+    this.invincible = 0.6
+    this.emit('damage', p, '−' + dmg)
+  }
+
   // Advance survival, movement and enemy behavior by dt seconds.
   update(dt, x, y, run) {
     const s = this.s, p = s.player
@@ -362,10 +515,13 @@ export class Game {
 
     const length = Math.hypot(x, y)
     const fast = run && p.energy > 1 && length
-    p.food = Math.max(0, p.food - dt * (fast ? 0.24 : 0.12))
+    const region = realm(s.world)
+    // The cave pauses hunger. Heat doubles it and frost increases the cost of sprinting.
+    const hunger = s.world === -1 ? 0 : s.world === 1 ? 2 : 1
+    p.food = Math.max(0, p.food - dt * hunger * (fast ? 0.24 : 0.12))
     if (!p.food) p.hp -= dt * 1.6
     if (fast)
-      p.energy -= dt * 14
+      p.energy -= dt * (s.world === 2 ? 22 : 14)
     else if (!this.cool && !this.dash)
       p.energy = Math.min(100, p.energy + dt * 18)
 
@@ -380,7 +536,15 @@ export class Game {
     } else
       this.walk = 0
 
+    if (s.world === -1 && p.y < -94) return this.travel(0)
+
     for (const o of s.objects) {
+      // Test the center of the warning ring above the sprite's bottom anchor.
+      if (region.hazard && o.type === region.hazard && !this.invincible &&
+          distance({x: o.x, y: o.y - 15}, p) < 22 && activeHazard(o.type, s.time)) {
+        this.damage(12 + (s.world - 4) * 6)
+        if (o.type === 'acid') p.energy = Math.max(0, p.energy - 15)
+      }
       if (o.flash > 0) o.flash -= dt
       if (o.type === 'fire' && distance(o, p) < 51) p.hp = Math.min(maxHP(p), p.hp + 10 * dt)
     }
@@ -397,27 +561,25 @@ export class Game {
       if (e.wind > 0) {
         e.wind -= dt
         if (e.wind <= 0) {
-          if (d < reach + 5 && !this.invincible) {
-            const dmg = Math.ceil((boss ? 28 : wolf ? 15 : 9) * (s.items.armor ? 0.6 : 1))
-            p.hp -= dmg
-            this.invincible = 0.6
-            this.emit('damage', p, '−' + dmg)
-          }
+          if (d < reach + 5)
+            this.damage((boss ? 28 : wolf ? 15 : 9) + s.world * (boss ? 5 : 3))
           e.cool = boss ? 0.85 : 1.1
         }
       } else if (d < (boss ? 235 : wolf ? 124 : 91)) {
         if (d > reach - 5) {
-          const speed = (boss ? 34 : wolf ? 49 : 25) * dt / d
+          const speed = (boss ? 34 : wolf ? 49 : 25) * (1 + s.world * 0.06) * dt / d
           const a = (p.x - e.x) * speed, b = (p.y - e.y) * speed
-          e.flip = wolf ? a > 0 : a < 0
+          e.flip = wolf || s.world > 0 ? a > 0 : a < 0
           e.moving = true
-          if (!water(e.x + a, e.y + b)) {
+          // Flying creatures can pursue the player across water and open sky.
+          const flies = e.skin === 'starRay' || e.skin === 'shadowBat'
+          if (!onMountain(e.x + a, e.y + b, s.world) && (flies || !water(e.x + a, e.y + b, s.world))) {
             e.x += a
             e.y += b
           }
         } else if (!e.cool) {
           // Start the warning sound and the visible attack radius together.
-          e.wind = boss ? 0.68 : 0.4
+          e.wind = (boss ? 0.68 : 0.4) - s.world * 0.015
           this.emit('sound', e.type)
         }
       }

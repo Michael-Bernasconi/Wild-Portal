@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Wild Portal • Wildlands</title>
+  <title>Wild Portal</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <!-- The game draws the world on canvas and overlays interactive controls in HTML. -->
-  <canvas id="world" aria-label="Wildlands game world"></canvas>
+  <canvas id="world" aria-label="Wild Portal game world"></canvas>
   <div id="shade"></div>
+  <!-- New Game opens the illustrated prologue. Continue restores the last location. -->
   <section id="titleScreen" aria-labelledby="gameTitle" hidden>
     <img id="titleArt" src="assets/backgrounds/title.png" alt="">
     <div id="titleMenu">
       <h1 id="gameTitle"><span>Wild</span> <span>Portal</span></h1>
-      <div class="chapter">Wildlands</div>
+      <div class="chapter">Eight Worlds</div>
       <nav aria-label="Main menu">
         <button id="continueGame" data-action="continue" hidden>Continue</button>
         <button data-action="new">New Game</button>
@@ -27,6 +28,7 @@
       </div>
     </div>
   </section>
+  <!-- The HUD stays above the canvas as the camera moves between worlds. -->
   <main id="hud" hidden>
     <div id="left">
       <section id="vitals" class="frame">
@@ -36,7 +38,7 @@
       <section id="quest"></section>
     </div>
     <header>
-      <h1>Wildlands</h1>
+      <h1 id="region">Wildlands</h1>
       <div id="clock"><img data-icon="sun" alt=""><span id="day"></span><i></i><span id="time"></span></div>
     </header>
     <div id="right">
@@ -68,7 +70,7 @@
   </main>
   <!-- Menus and quest dialogs share a single panel. -->
   <div id="overlay" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
-  <div id="loading">Entering the Wildlands…</div>
+  <div id="loading">Loading Wild Portal…</div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

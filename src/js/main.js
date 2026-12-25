@@ -1,12 +1,16 @@
-import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots} from './game.js'
-import {shrines, distance, clamp} from './world.js'
+import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots, defense} from './game.js'
+import {worlds, realm} from './realms.js'
+import {shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, icons} from './art.js'
 import {Controller} from './gamepad.js'
 import {GameAudio} from './audio.js'
 
+// Look up the fixed interface elements defined in index.html.
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
 const key = 'wild-portal-v1'
+
+// Reuse the loaded sprites when building inventory and hotbar markup.
 const img = k => '<img alt="" src="' + icons[k] + '">'
 const keys = new Set()
 const controller = new Controller()
@@ -17,6 +21,15 @@ let usingPad = false
 let game, dialog = '', camera, now = 0, last = 0, fx = [], saveAt = 0, nextMap = 0, toastTime = 0
 let stickX = 0, stickY = 0
 let atTitle = true
+let storyFrame = 0
+
+// Captions follow the four panels in reading order, starting at the top left.
+const prologue = [
+  ['The Last Morning', 'Every morning, I rang the bell by the lake. That day, a violet star answered.'],
+  ['The Rift', 'The sky tore open above the village. I heard our bell ringing back from the other side.'],
+  ['Eight Gates', 'Eight stone rings spun around me. A voice whispered, “Mend the gates and you can go home.”'],
+  ['Echo Cave', 'Cold stone beneath my cheek. A torch at my side. Far above me, the faint sound of a bell.']
+]
 
 // Read the save without advancing the world or overwriting it on the title screen.
 function load() {
@@ -58,8 +71,16 @@ function toast(text) {
 
 // Turn game events into sounds, particles, messages and dialogs.
 function emit(type, data, extra) {
+  if (type === 'save') return save()
   if (type === 'sound') return audio.play(data)
   if (type === 'panel') return show(data, extra)
+
+  // A world change clears local effects and saves the new location without replaying the story.
+  if (type === 'travel') {
+    enterWorld(false)
+    toast(realm(game.s.world).name)
+    return
+  }
 
   if (type === 'win') {
     audio.play('win')
@@ -78,7 +99,7 @@ function emit(type, data, extra) {
   }
 
   if (type === 'burst') {
-    audio.play(extra)
+    audio.play(['copper', 'iron'].includes(extra) ? 'stone' : extra)
     for (let i = 0; i < 14; i++)
       fx.push({
         x: data.x,
@@ -86,7 +107,8 @@ function emit(type, data, extra) {
         vx: Math.random() * 65 - 32,
         vy: -Math.random() * 63,
         life: 0.32,
-        color: ({wood: '#ffe58d', stone: '#dadbec', crystal: '#8effff', berry: '#ff3554'})[extra]
+        color: ({wood: '#ffe58d', stone: '#dadbec', crystal: '#8effff', berry: '#ff3554',
+          copper: '#ff9d59', iron: '#bcccee'})[extra]
       })
   }
 
@@ -138,6 +160,7 @@ function setup() {
           img(k) + '<span>' + (i + 1) + '</span><b></b><i class="lock"></i></button>')
       .join('')
 
+  // Show item names and crafting hints only on devices with hover.
   $('hotbar').onpointerover = e => {
     const slot = e.target.closest('.slot')
     if (!slot || e.pointerType === 'touch') return
@@ -153,15 +176,17 @@ let previousQuest = ''
 // Refresh player stats and prompts each frame, with less frequent map updates.
 function hud() {
   const s = game.s, p = s.player
+  // Avoid replacing unchanged text on every frame.
   const label = (id, value) => {
     if ($(id).textContent !== value) $(id).textContent = value
   }
 
+  label('region', realm(s.world).name)
   label('level', 'Lv. ' + p.level)
   label('time', timeString(s))
   label('day', 'Day ' + day(s))
   $('clock').firstChild.style.filter =
-    s.time % 1440 > 1140 || s.time % 1440 < 360 ? 'hue-rotate(175deg)' : ''
+    s.world === 3 || s.time % 1440 > 1140 || s.time % 1440 < 360 ? 'hue-rotate(175deg)' : ''
 
   ;[p.hp, p.food, p.energy].forEach((value, i) => {
     const max = i === 0 ? maxHP(p) : 100
@@ -194,6 +219,11 @@ function hud() {
   const target = game.nearby()
   $('prompt').hidden = !target
   if (target) {
+    // Keep the prompt near the traveler as the camera shifts in the cave or at the peak.
+    const offset = (p.y - camera.y) / world.height
+    const horizontal = s.world === -1 ? (p.x - camera.x) / world.width : 0.5
+    $('prompt').style.left = clamp(horizontal * 100, 19, 81) + '%'
+    $('prompt').style.top = 'calc(' + offset * 100 + '% + 28px)'
     const text = game.prompt(target)
     if ($('prompt').dataset.label !== text) {
       $('prompt').dataset.label = text
@@ -208,9 +238,11 @@ function hud() {
   }
 }
 
+// Menu buttons share the same action IDs across touch, keyboard and controller.
 const btn = (id, label, primary = false) => '<button class="action ' + (primary ? 'primary' : '') +
   '" data-action="' + id + '">' + label + '</button>'
 
+// Pair a menu label with its current value.
 const row = (text, value) => '<div class="row">' + text + '<b>' + value + '</b></div>'
 
 // Returning here keeps the current game in memory even if storage is unavailable.
@@ -229,7 +261,7 @@ function showTitle() {
 
 // Start or resume the adventure and restart its ambient sounds and music.
 function enterWorld(fresh) {
-  if (fresh) game = new Game(newGame(), emit)
+  if (fresh) game = new Game(newGame(undefined, -1), emit)
   atTitle = false
   fx = []
   nextMap = now
@@ -240,6 +272,11 @@ function enterWorld(fresh) {
   close()
   audio.resetScene()
   audio.play('start')
+  // Keep the game paused in the cave until the last frame or Skip intro.
+  if (fresh) {
+    storyFrame = 0
+    show('story')
+  }
   if (usingPad && audio.enabled && audio.context?.state !== 'running') {
     toast('Click or press a key to enable audio')
   }
@@ -262,12 +299,14 @@ function show(id, focus) {
   dialog = id
   $('tip').hidden = true
   if (id === 'death') audio.play('death')
-  else if (['puzzle', 'locked', 'obelisk'].includes(id)) audio.play('portal')
+  else if (['locked', 'obelisk'].includes(id)) audio.play('portal')
   else if (id !== 'complete') audio.play('select')
   const s = game?.s, p = s?.player, bag = s?.items
   let title = '', body = ''
-  const inventory = ['wood', 'stone', 'berry', 'crystal']
-  const places = !s ? '' : shrines
+  const inventory = ['wood', 'stone', 'copper', 'iron', 'berry', 'crystal']
+  const region = s && realm(s.world)
+  // Replace each direction with a collection marker once its crystal is mined.
+  const places = !region?.gate ? '' : row('Portal', region.gate.hint) + shrinesFor(s.world)
     .map(
       (sh, i) => row(
         sh.name + ' Ruins',
@@ -275,9 +314,33 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'story': {
+      const [chapter, line] = prologue[storyFrame]
+      const lastFrame = storyFrame === prologue.length - 1
+      title = chapter
+      body = '<div class="story-image frame-' + storyFrame + '"></div>' +
+        '<p>' + line + '</p><div class="story-controls">' +
+        '<span>' + (storyFrame + 1) + ' / ' + prologue.length + '</span>' +
+        (lastFrame ? '' : btn('resume', 'Skip intro')) +
+        btn('advance', lastFrame ? 'Wake up' : 'Next', true) + '</div>'
+      break
+    }
+
+    // Only unlocked destinations become selectable travel buttons.
+    case 'worlds':
+      title = 'The eight gates'
+      body = worlds.map((entry, i) => {
+        const name = (i + 1) + ' • ' + entry.name
+        if (i === s.world) return row(name, 'Here')
+        if (i > s.unlocked) return row(name, 'Locked')
+        return btn('travel-' + i, name, i === s.unlocked)
+      }).join('') + btn('resume', 'Resume')
+      break
+
     case 'settings':
       title = 'Game paused'
       body = btn('resume', 'Resume', true) +
+        (s.world >= 0 ? btn('worlds', 'World travel') : '') +
         btn('audio', 'Audio settings') + btn('help', 'How to play') +
         btn('save', 'Save game') + btn('title', 'Save & return to title') + btn('confirm', 'New game')
       break
@@ -292,18 +355,18 @@ function show(id, focus) {
 
     case 'confirm':
       title = 'Start over?'
-      body = '<p>Your saved Wildlands adventure will be replaced with a new world.</p>' +
+      body = '<p>Your adventure and progress in all eight worlds will be replaced.</p>' +
         btn('reset', 'Start new game') + btn(atTitle ? 'resume' : 'settings', 'Cancel', true)
       break
 
     case 'help':
       title = 'How to play'
       body =
-        '<p>You wake up with no memory and no gear. Gather wood from trees and stone from rocks. Use a pickaxe to recover three crystals and restore the ancient portal.</p>' +
+        '<p>Take the torch in Echo Cave and head north. Mine copper and iron with a pickaxe. Change armor in the backpack. Insert three crystals at a gate to summon its guardian immediately. Defeat it and stabilize the gate to unlock the next world. Revisit open gates from the pause menu.</p>' +
         [
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
           ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
-          ['Quick slots', '1 – 7'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
+          ['Quick slots', '1 – 8'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
           ['Pause / Back', 'Esc']
         ].map(a => row(...a))
           .join('') +
@@ -316,70 +379,71 @@ function show(id, focus) {
           ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
         ].map(a => row(...a)).join('') +
         '<p>Hold E or A to gather. Eat berries to restore hunger and health. Step out of red circles before enemies strike. Level up to hit harder and gain health.</p>' +
-        btn('resume', atTitle ? 'Back to title' : 'Back to the Wildlands', true)
+        btn('resume', atTitle ? 'Back to title' : 'Back to the game', true)
       break
 
     case 'pack':
       title = img('pack') + 'Backpack'
       body = row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
         inventory.map(k => row(img(k) + names[k], bag[k])).join('') + '<p>Gear</p>' +
-        ['axe', 'pick', 'sword', 'armor']
+        ['axe', 'pick', 'sword', 'torch']
           .filter(k => bag[k])
-          .map(k => row(img(k) + names[k], k === 'armor' ? 'Equipped' : 'Ready'))
+          .map(k => row(img(k) + names[k], slots[s.slot] === k ? 'Held' : 'Ready'))
+          .join('') +
+        Object.keys(defense).filter(k => bag[k])
+          .map(k => btn('wear-' + k, img(k) + names[k] + ' • ' + defense[k] + '% • ' +
+            (s.equipped === k ? 'Equipped' : 'Equip')))
           .join('') +
         (bag.berry ? btn('eat', 'Eat berries • +25 HP, +32 hunger') : '') +
         btn('craft', 'Crafting', true)
       break
 
+    // Include ore in both the displayed cost and the affordability check.
     case 'craft':
       title = img('craft') + 'Crafting'
-      body = '<div class="materials">' + img('wood') + ' ' + bag.wood + ' Wood　 ' + img('stone') +
-        ' ' + bag.stone + ' Stone</div>' +
+      body = '<div class="materials">' +
+        inventory.slice(0, 4).map(k =>
+          '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
         Object.entries(recipes)
-          .map(([k, [w, r, info]]) => {
-            const ready = bag.wood >= w && bag.stone >= r
+          .map(([k, [w, r, info, ore, cost]]) => {
+            const ready = bag.wood >= w && bag.stone >= r && (!ore || bag[ore] >= cost)
+            const price = w + img('wood') + ' ' + r + img('stone') + (ore ? ' ' + cost + img(ore) : '')
             return '<button class="recipe ' + (k === focus ? 'chosen' : '') + '" data-recipe="' +
               k + '">' + img(k) + '<div>' + names[k] + '<small>' + info +
               '</small></div><b class="' + (ready ? 'ok' : '') + '">' +
-              (bag[k] ? 'Owned' : w + img('wood') + ' ' + r + img('stone')) + '</b></button>'
+              (bag[k] ? 'Owned' : price) + '</b></button>'
           })
           .join('') +
-        '<p id="feedback">Select a recipe to craft or build.</p>'
+        '<p id="feedback" role="status"></p>'
       break
 
     case 'map':
-      title = img('map') + 'Wildlands'
+      title = img('map') + region.name
       body = '<canvas id="atlas" width="434" height="434"></canvas>' + places +
-        '<p>You are the white arrow. Red dots mark hostile creatures.</p>'
+        '<p>' + region.guide + '</p>' +
+        (s.world === -1 ? '' : '<p>You are the white arrow. Red dots mark hostile creatures.</p>' +
+          btn('worlds', 'World travel'))
       break
 
     case 'sign':
       title = 'Trail marker'
       body =
-        '<p>To the east lies the ancient portal. Follow the trails to the three crystal ruins.</p>' +
+        '<p>' + region.guide + '</p>' +
         places + btn('map', 'View map', true)
       break
 
     case 'obelisk':
       title = 'Ancient inscription'
       body =
-        '<p>“We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.”</p><p>“First came the dawn, then the silver dusk. Only in darkness did the stars appear.”</p>'
+        '<p>“We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.”</p>' +
+        '<p>' + region.guardian + ' guards this gate. Inserting all three crystals awakens the guardian immediately.</p>'
       break
 
     case 'locked':
       title = img('portal') + 'Ancient portal'
       body =
-        '<p>The gate flickers. Its three crystal sockets hold no steady light. Craft a pickaxe, then mine a crystal at each ruin.</p>' +
+        '<p>Mine a crystal at each ruin with a pickaxe. Prepare for battle before inserting all three crystals here.</p>' +
         places + btn('map', 'Find ruins', true)
-      break
-
-    case 'puzzle':
-      game.runes = []
-      title = 'The three lights'
-      body =
-        '<p>“First came the dawn, then the silver dusk. Only in darkness did the stars appear.”</p><p>Touch the runes in order. A guardian awaits. Prepare a sword and armor before waking it.</p><div class="runes">' +
-        ['Star', 'Moon', 'Sun'].map(k => btn(k, k)).join('') +
-        '</div><p id="sequence">◇　◇　◇</p>' + btn('craft', 'Craft gear')
       break
 
     case 'death':
@@ -388,16 +452,21 @@ function show(id, focus) {
         btn('resume', 'Try again', true)
       break
 
-    case 'complete':
-      title = 'Wildlands restored'
-      body =
-        '<p>The Warden falls silent. Light returns to the ancient gate, and the rift above the forest heals.</p>' +
-        row('Day', day(s)) + row('Level', p.level) + row('Crystals', '3 / 3') +
-        '<p>You have completed the Wildlands. Your camp and the forest are yours to explore.</p>' +
-        btn('resume', 'Keep exploring', true)
+    // The final guardian replaces the next destination with the story ending.
+    case 'complete': {
+      const next = worlds[s.world + 1]
+      title = next ? region.name + ' restored' : 'The bell rings again'
+      body = next
+        ? '<p>The rift closes. Through the gate you see ' + next.name + '.</p><p>' + next.guide +
+          '</p>' + btn('travel-' + (s.world + 1), 'Enter ' + next.name, true)
+        : '<p>The last star falls into place. Across the lake, the village bell answers. The path home is open, and the eight worlds are safe.</p>' +
+          row('Gates restored', '8 / 8') + row('Days traveled', day(s))
+      body += btn('worlds', 'World travel') + btn('resume', 'Keep exploring')
       break
+    }
   }
 
+  $('panel').classList.toggle('story', id === 'story')
   $('panel').innerHTML =
     '<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">' +
     title + '</h2>' + body
@@ -406,6 +475,7 @@ function show(id, focus) {
   $('overlay').hidden = false
   if (id === 'map') drawMap($('atlas'), s, true)
   if (usingPad) highlightChoice()
+  if (focus) $('panel').querySelector('.chosen')?.scrollIntoView({block: 'nearest'})
 }
 
 // Combine keyboard, touch and controller input into a single movement vector.
@@ -441,20 +511,22 @@ function adjustAudio(id) {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
-  if (id === 'sound' || Object.hasOwn(audio.levels, id)) return adjustAudio(id)
-  if (['Star', 'Moon', 'Sun'].includes(id)) {
-    if (!game.activateRune(id)) {
-      $('sequence').textContent = 'The light fades. Try again.'
-      audio.play('error')
-      return
+  if (id.startsWith('travel-')) return game.travel(Number(id.slice(7)))
+  if (id.startsWith('wear-')) {
+    if (game.equipArmor(id.slice(5))) {
+      close()
+      toast(names[game.s.equipped] + ' equipped')
     }
-    $('sequence').textContent = game.runes.join(' • ')
-    audio.play(id)
-    if (game.s.stage === 1) close()
     return
   }
+  if (id === 'sound' || Object.hasOwn(audio.levels, id)) return adjustAudio(id)
 
   switch (id) {
+    case 'advance':
+      if (++storyFrame < prologue.length) show('story')
+      else close()
+      break
+
     case 'resume':
       audio.play('back')
       close()
@@ -561,6 +633,7 @@ const shortcuts = {
   Escape: 'settings'
 }
 
+// Leave browser shortcuts alone and route game keys to the active screen.
 addEventListener('keydown', e => {
   if (!$('loading').hidden || e.ctrlKey || e.altKey || e.metaKey) return
   setControllerHints(false)
@@ -569,6 +642,10 @@ addEventListener('keydown', e => {
 
   // The game loop handles held keys independently of keyboard repeat speed.
   if (e.repeat) return
+  if (dialog === 'story' && (c === 'Enter' || c === 'Space')) {
+    e.preventDefault()
+    return action('advance')
+  }
   if (dialog === 'title') {
     if (c === 'ArrowUp' || c === 'KeyW') titleChoice(-1)
     if (c === 'ArrowDown' || c === 'KeyS') titleChoice(1)
@@ -596,13 +673,14 @@ addEventListener('keydown', e => {
   if (shortcuts[c] && (!dialog || dialog === shortcuts[c])) return action(shortcuts[c])
   if (dialog) return
   keys.add(c)
-  if (/^Digit[1-7]$/.test(c)) game.select(Number(c.slice(-1)) - 1)
+  if (/^Digit[1-8]$/.test(c)) game.select(Number(c.slice(-1)) - 1)
   if (c === 'KeyE') game.interact()
   if (c === 'Space') game.attack()
 })
 
 addEventListener('keyup', e => keys.delete(e.code))
 
+// Clear touch movement when a menu opens or the pointer leaves the virtual stick.
 function resetStick() {
   stickX = stickY = 0
   $('stick').firstChild.style.transform = ''
@@ -618,6 +696,7 @@ function stick(e) {
   $('stick').firstChild.style.transform = 'translate(' + stickX * 38 + 'px,' + stickY * 38 + 'px)'
 }
 
+// Track the same finger until release, even if it leaves the on-screen joystick.
 $('stick').onpointerdown = e => {
   e.target.setPointerCapture(e.pointerId)
   stick(e)
@@ -632,6 +711,7 @@ $('stick').onlostpointercapture = resetStick
 addEventListener('resize', resize)
 addEventListener('pagehide', save)
 
+// Release held movement when focus changes before a keyup event arrives.
 addEventListener('blur', () => {
   keys.clear()
   resetStick()
@@ -756,8 +836,11 @@ function frame(timestamp) {
     game.update(
       dt, ...movement(),
       pad.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickX, stickY) > 0.9)
-    if ((keys.has('KeyE') || (pad.gather && !pad.interact)) && !game.cool && game.nearby())
-      game.interact()
+    // Only gathering repeats while held. Gates and menus require a fresh press.
+    if (!dialog && !game.cool && (keys.has('KeyE') || (pad.gather && !pad.interact))) {
+      const target = game.nearby()
+      if (target && game.canGather(target)) game.interact(target)
+    }
     if (!dialog && (keys.has('Space') || pad.attack)) game.attack()
 
     if (now > saveAt) {
@@ -782,7 +865,7 @@ function frame(timestamp) {
 }
 
 // Wait for both sprites and text metrics before drawing the first frame.
-await Promise.all([loadArt(), document.fonts.load('18px Pixel'), $('titleArt').decode()])
+await Promise.all([loadArt(), document.fonts.load('700 34px Pixel'), $('titleArt').decode()])
 const saved = load()
 if (saved) game = new Game(saved, emit)
 setup()

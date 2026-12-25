@@ -1,18 +1,76 @@
+import {worlds} from './realms.js'
+
 export const limit = 760
-export const gate = {
-  x: 116,
-  y: -26
-}
+
+// The original clearing keeps its winding paths and portal position.
+export const gate = worlds[0].gate
+
+// All portal interactions and map markers share these coordinates.
+export const gateFor = (index = 0) => worlds[index]?.gate
+
 export const shrines = [
   {x: -546, y: 39, name: 'Sun', hint: 'West, across the bridge'},
   {x: 30, y: -504, name: 'Star', hint: 'North, beyond the pines'},
   {x: 130, y: 491, name: 'Moon', hint: 'South, along the trail'}
 ]
-export const bridges = [39, -452, 503]
 
+// The cave and floating islands have no river crossings.
+export const bridgesFor = (index = 0) => worlds[index]?.river?.bridges ?? []
+export const bridges = bridgesFor()
+
+// Horizontal channels use x as the distance along the river.
+export const eastWest = index => !!worlds[index]?.river?.eastWest
+
+// Keep movement, lighting and interface scaling within their limits.
 export const clamp = (x, l, h) => Math.max(l, Math.min(h, x))
 
+// Measure straight-line distance between two world positions.
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+
+// Keep landmarks, map markers and trail directions in sync.
+export function shrinesFor(index) {
+  if (index === -1) return []
+  if (!index) return shrines
+  return worlds[index].sites.map(([x, y], i) => {
+    const vertical = y < -120 ? 'North' : y > 120 ? 'South' : ''
+    const horizontal = x < -120 ? 'west' : x > 120 ? 'east' : ''
+    const hint = vertical + horizontal
+    return {x, y, name: shrines[i].name, hint: hint[0].toUpperCase() + hint.slice(1)}
+  })
+}
+
+// Build each route once so placement, footsteps and both maps use the same path.
+const origin = {x: 0, y: 0}
+const routes = worlds.map((region, index) => {
+  const destinations = [region.gate, ...shrinesFor(index)]
+  return region.paths?.map((stops, i) => [
+    origin, ...stops.map(([x, y]) => ({x, y})), destinations[i]
+  ]) || []
+})
+
+// Return the paths in gate, Sun, Star and Moon order.
+export const routesFor = index => routes[index]
+
+// Cache the segment vectors used during terrain generation.
+const segments = routes.map(paths => paths.flatMap(path =>
+  path.slice(1).map((end, i) => {
+    const {x, y} = path[i], dx = end.x - x, dy = end.y - y
+    return {x, y, dx, dy, lengthSquared: dx * dx + dy * dy}
+  })
+))
+
+// The southern island holds the last portal. The western island connects two ruins.
+export const islands = [
+  {...origin, radius: 218}, {...routesFor(7)[1][1], radius: 96},
+  {...gateFor(7), radius: 154},
+  ...shrinesFor(7).map(site => ({...site, radius: 152}))
+]
+
+// A positive margin keeps scenery away from the edge of a floating island.
+export function skyGap(x, y, margin = 0) {
+  return !islands.some(i => Math.hypot(x - i.x, y - i.y) < i.radius - margin) &&
+    trail(x, y, 7) > 26 - margin
+}
 
 // Return a repeatable stream of random values for a given seed.
 export function random(seed) {
@@ -22,22 +80,83 @@ export function random(seed) {
   }
 }
 
-// The river center and half-width drive both rendering and collision checks.
-export function river(y) {
-  return -194 + Math.sin(y / 54) * 22 + Math.sin(y / 20) * 4 + Math.sin(y / 10) * 1.5
+// The river runs along t. Its cross-axis is x for vertical rivers and y for horizontal ones.
+export function river(t, index = 0) {
+  const profile = worlds[index].river
+  if (!profile.bend) return profile.center
+  return profile.center + Math.sin(t / profile.period) * profile.bend +
+    Math.sin(t / 20) * 4 + Math.sin(t / 10) * 1.5
 }
 
-export function width(y) {
-  return 36 + Math.sin(y / 43) * 4 + Math.cos(y / 16) * 2
+// The industrial conduit has straight walls. Natural banks widen and narrow.
+export function width(t, index = 0) {
+  const profile = worlds[index].river
+  if (!profile.bend) return profile.radius
+  return profile.radius + Math.sin(t / 43) * 4 + Math.cos(t / 16) * 2
 }
 
-// Treat the river as impassable except at bridge crossings.
-export function water(x, y) {
-  return Math.abs(x - river(y)) < width(y) + 2 && !bridges.some(b => Math.abs(y - b) < 15)
+// Negative values are inside the channel. The cave and sky islands have no river.
+export function bankDistance(x, y, index = 0) {
+  if (!worlds[index]?.river) return Infinity
+  const horizontal = eastWest(index)
+  const t = horizontal ? x : y
+  return Math.abs((horizontal ? y : x) - river(t, index)) - width(t, index)
+}
+
+// Match the walkable strip on each deck to the direction of the crossing.
+export function onBridge(x, y, index = 0, margin = 0) {
+  const horizontal = eastWest(index)
+  const along = horizontal ? x : y, across = horizontal ? y : x
+  return bridgesFor(index).some(t =>
+    Math.abs(along - t) < 15 + margin && Math.abs(across - river(t, index)) <= 55 + margin)
+}
+
+// Bridges span the entire channel. The sky islands use their own causeways.
+export function water(x, y, index = 0) {
+  if (index === 7) return skyGap(x, y)
+  return bankDistance(x, y, index) < 2 && !onBridge(x, y, index)
+}
+
+// The mountain is anchored at the foot of the south slope in the northeast corner.
+export const summit = {x: 578, y: -466, size: 405}
+
+// A branch off the northern path winds east to a clearing below the summit.
+export function peakTrail(x) {
+  const t = x / summit.x
+  return -390 + (summit.y + 16 + 390) * t + 26 * Math.sin(t * Math.PI * 3)
+}
+
+// Follow the rounded foothills and the diagonal western ridge up to the north edge.
+export function onMountain(x, y, index = 0, margin = 0) {
+  if (index !== 0) return false
+  const radius = summit.size * 0.49
+  const dy = y - (summit.y - 80)
+  if (dy < 0) {
+    const slope = Math.min(-dy * 1.38, summit.size * 0.63)
+    return x >= summit.x - radius + slope - margin * 1.7
+  }
+  return Math.hypot((x - summit.x) / (radius + margin), dy / (76 + margin)) <= 1
+}
+
+// Reserve the whole footprint for buildings, including both banks and bridge entrances.
+export function clearGround(x, y, index, margin = 0) {
+  if (index === 7) return !skyGap(x, y, margin)
+  return !onMountain(x, y, index, margin) && bankDistance(x, y, index) > margin &&
+    !onBridge(x, y, index, margin)
 }
 
 // Estimate distance to the nearest path for terrain shading and object placement.
-export function trail(x, y) {
+export function trail(x, y, index = 0) {
+  if (index) {
+    let nearest = Infinity
+    for (const part of segments[index]) {
+      const a = x - part.x, b = y - part.y
+      const t = clamp((a * part.dx + b * part.dy) / part.lengthSquared, 0, 1)
+      nearest = Math.min(nearest, (a - part.dx * t) ** 2 + (b - part.dy * t) ** 2)
+    }
+    return Math.sqrt(nearest)
+  }
+  const peak = x >= 0 && x <= summit.x ? Math.abs(y - peakTrail(x)) : Infinity
   const west = Math.abs(y - 39 + clamp((x + 120) / 125, 0, 1) * 37 + Math.sin((x + 180) / 45) * 5)
   const north = Math.abs(
     x - (-60 + Math.sin(y / 69) * 39 + Math.cos(y / 28) * 6 + clamp((-y - 320) / 170, 0, 1) * 119))
@@ -45,7 +164,7 @@ export function trail(x, y) {
     x - (Math.sin(y / 62) * 32 + Math.sin(y / 24) * 6 + clamp((y - 115) / 300, 0, 1) * 101))
   const portal = Math.abs(y + Math.sin(x / 70) * 21 + Math.cos(x / 30) * 4)
   return Math.min(
-    x < 8 ? west : 999, y < -6 ? north : 999, y > 0 ? south : 999,
+    peak, x < 8 ? west : 999, y < -6 ? north : 999, y > 0 ? south : 999,
     x > -10 && x < 119 ? portal : 999, Math.hypot(x, y) * 0.62,
     Math.hypot(x - gate.x, (y - gate.y) * 1.45) * 0.38)
 }
@@ -56,6 +175,9 @@ export const solidRadius = {
   pine: 10,
   elm: 12,
   rock: 11,
+  copper: 10,
+  iron: 10,
+  cave: 20,
   portal: 24,
   obelisk: 9,
   crystal: 10,
@@ -65,55 +187,213 @@ export const solidRadius = {
   mountain: 21
 }
 
+// New and returning players can always find basic metals near the clearing.
+export function starterNodes() {
+  return [
+    {type: 'cave', x: -55, y: 104, size: 65},
+    {type: 'copper', x: 47, y: 56, size: 28},
+    {type: 'iron', x: -118, y: 62, size: 30},
+    {type: 'iron', x: 254, y: 68, size: 30}
+  ]
+}
+
+// A quiet starting room contains the ingredients for a first pickaxe.
+function makeCave() {
+  return {
+    objects: [
+      {type: 'exit', x: 0, y: -91, size: 46},
+      {type: 'torch', x: 27, y: 20, size: 14},
+      {type: 'logs', x: -73, y: 34, size: 33},
+      {type: 'rock', x: 86, y: -14, size: 36},
+      {type: 'copper', x: -132, y: -17, size: 34},
+      {type: 'iron', x: 139, y: 54, size: 36}
+    ],
+    enemies: []
+  }
+}
+
+// Place each gate's obelisks relative to its center, leaving space for the guardian.
+function portalPillars(index) {
+  const {gate, pillars} = worlds[index]
+  return pillars.map(([dx, dy], i) => ({
+    type: 'obelisk', x: gate.x + dx, y: gate.y + dy, size: i % 2 ? 41 : 37
+  }))
+}
+
+// Keep each guardian on the open side of its gate, clear of the traveler.
+export function guardianHome(index, player) {
+  const gate = gateFor(index)
+  const side = !player || player.x <= gate.x ? 1 : -1
+  return {x: gate.x + side * 52, y: gate.y + 56}
+}
+
+// Leave extra space in the foreground so tall scenery cannot hide a guardian.
+function inArena(x, y, portal) {
+  return Math.hypot(x - portal.x, y - portal.y) < 125 ||
+    (Math.abs(x - portal.x) < 112 && y > portal.y && y < portal.y + 170)
+}
+
+// Search in widening rings so a saved camp or character stays near its original position.
+function moveToLand(point, local, index, center = point) {
+  const building = point.type === 'tent' || point.type === 'fire'
+  const angle = Math.atan2(point.y - center.y, point.x - center.x)
+  for (let radius = center === point ? 16 : 111; radius < limit; radius += 16) {
+    for (let step = 0; step < 32; step++) {
+      const a = angle + step * Math.PI / 16
+      const x = Math.round(center.x + radius * Math.cos(a))
+      const y = Math.round(center.y + radius * Math.sin(a))
+      if (Math.max(Math.abs(x), Math.abs(y)) > limit - 30) continue
+      if (!clearGround(x, y, index, building ? 26 : solidRadius[point.type] || 6)) continue
+      if (building && distance(gateFor(index), {x, y}) < 90) continue
+      if (solidRadius[point.type] && (distance(local.checkpoint, {x, y}) < 28 ||
+          (local.player && distance(local.player, {x, y}) < 28))) continue
+      if (local.objects.some(o => o !== point && distance(o, {x, y}) <
+          (building ? 42 : (solidRadius[o.type] || 12) + 6))) continue
+      Object.assign(point, {x, y})
+      return
+    }
+  }
+}
+
+// Clear newly occupied terrain once, keeping the player's buildings and shrine progress.
+export function updateGeography(local, index) {
+  if (!worlds[index]?.river) return
+  const fixed = ['portal', 'crystal', 'obelisk', 'sign', 'tent', 'fire']
+  local.objects = local.objects.filter(o => {
+    if (fixed.includes(o.type)) return true
+    if (index === 0) {
+      return !onMountain(o.x, o.y, index, 19) && distance(o, summit) >= 82 &&
+        !(o.x >= 0 && o.x <= summit.x && Math.abs(o.y - peakTrail(o.x)) < 24)
+    }
+    return clearGround(o.x, o.y, index, 19) && trail(o.x, o.y, index) >= 24
+  })
+
+  // Clear the old iron deposit from the bridge exit and relocate submerged camps.
+  for (const o of local.objects) {
+    const blockedOre = o.type === 'iron' && onBridge(o.x, o.y, index, solidRadius.iron)
+    const camp = o.type === 'tent' || o.type === 'fire'
+    if (blockedOre || (camp && !clearGround(o.x, o.y, index, o.size * 0.45)))
+      moveToLand(o, local, index)
+  }
+  for (const point of [local.player, local.checkpoint, ...local.enemies.flatMap(e => [e, e.home])]) {
+    if (point && (onMountain(point.x, point.y, index, 4) || water(point.x, point.y, index)))
+      moveToLand(point, local, index)
+  }
+}
+
+// Upgrade both active and archived worlds without resetting quests or respawning enemies.
+export function updatePortal(local, index) {
+  if (index <= 0) return
+  const destination = gateFor(index)
+  const portal = local.objects.find(o => o.type === 'portal')
+  if (!portal || distance(portal, destination) === 0) return
+
+  const pillars = portalPillars(index)
+  const oldGate = {x: portal.x, y: portal.y}
+  Object.assign(portal, {x: destination.x, y: destination.y})
+  local.objects = local.objects.filter(o => {
+    if (o.type === 'obelisk') return distance(o, oldGate) > 85
+    if (['portal', 'crystal', 'sign', 'tent', 'fire'].includes(o.type)) return true
+    return !inArena(o.x, o.y, portal) && trail(o.x, o.y, index) >= 24
+  })
+  local.objects.push(...pillars)
+  for (const o of local.objects) {
+    if ((o.type === 'tent' || o.type === 'fire') && distance(o, portal) < 90)
+      moveToLand(o, local, index, portal)
+  }
+
+  // Restore safe footing if a relocated structure covers a player or a checkpoint.
+  for (const point of [local.player, local.checkpoint]) {
+    if (!point) continue
+    const blocked = local.objects.some(o => solidRadius[o.type] &&
+      distance(point, o) < solidRadius[o.type] + 4)
+    const inBattle = point === local.player && local.stage === 1 && distance(point, oldGate) < 120
+    if (blocked || inBattle)
+      Object.assign(point, {x: portal.x, y: portal.y + 25})
+  }
+  const boss = local.enemies.find(e => e.type === 'boss')
+  if (boss) {
+    const home = guardianHome(index, local.player)
+    Object.assign(boss, home, {home, wind: 0, cool: 1})
+  }
+}
+
+// Keep the trees and resources near Echo Cave consistent across new adventures.
+function placeClearing(add) {
+  const scenery = {
+    oak: [
+      [-109, -25, 88], [-52, -96, 100], [234, 9, 101], [94, 152, 88], [-267, 7, 92],
+      [-92, 163, 95]
+    ],
+    pine: [
+      [-155, -90, 64], [0, -68, 60], [191, -91, 73], [284, 35, 68], [238, 120, 80],
+      [-282, 134, 86], [-126, 114, 58], [-311, -34, 86]
+    ],
+    elm: [
+      [-18, 215, 106], [-326, 112, 105], [305, 173, 110], [171, 188, 100], [276, -51, 103],
+      [37, -117, 95]
+    ],
+    rock: [
+      [-79, 69, 40], [118, 69, 34], [202, -12, 28], [-130, -34, 27], [14, -64, 21],
+      [-266, 95, 31], [51, 128, 26]
+    ],
+    bush: [
+      [-24, -41, 30], [154, 90, 35], [-104, 85, 27], [212, 34, 32], [-260, -18, 35],
+      [35, 172, 26]
+    ],
+    mushroom: [
+      [87, 90, 16], [-100, -10, 15], [-119, 127, 18], [236, 7, 18], [12, -42, 13],
+      [-254, 121, 15]
+    ]
+  }
+  for (const [type, spots] of Object.entries(scenery))
+    for (const [x, y, size] of spots) add(type, x, y, size)
+}
+
 // Place fixed landmarks first, then use the seed to populate the surrounding wilderness.
-export function makeWorld(seed) {
-  const rng = random(seed)
+export function makeWorld(seed, index = 0) {
+  if (index === -1) return makeCave()
+  const rng = random(seed + index * 37643)
+  const region = worlds[index], sites = shrinesFor(index), portal = gateFor(index)
   const objects = [], enemies = []
 
+  // Map shared resources to local scenery and keep them on solid ground.
   function add(type, x, y, size, extra = {}) {
+    if (index === 7 && skyGap(x, y, 10)) return
+    if (index) {
+      const [tree, feature] = region.scenery
+      if (['oak', 'elm', 'pine'].includes(type)) {
+        extra.skin = type === 'pine' ? feature : tree
+        if (extra.skin === 'palm' || extra.skin === 'cactus') size *= 0.69
+      }
+      if (type === 'pine' && ['ice', 'basalt', 'amethyst', 'barrels', 'pylon'].includes(feature)) {
+        type = 'rock'
+        size *= 0.8
+      }
+      if (type === 'mountain') extra.skin = feature
+      if (type === 'mushroom') extra.skin = feature
+      if (type === 'bush' && index !== 1) extra.skin = 'berry'
+    }
     objects.push({type, x, y, size, ...extra})
   }
 
+  // Choose a regional appearance for each combat role and record its respawn point.
   function enemy(type, x, y) {
-    const hp = {slime: 30, wolf: 58, boss: 320}[type]
-    enemies.push({type, x, y, home: {x, y}, hp, max: hp, cool: 0, wind: 0, flash: 0})
+    const hp = type === 'slime' ? 30 + index * 11 : 58 + index * 17
+    const skin = region.fauna?.[type === 'slime' ? 0 : 1] || type
+    enemies.push({type, skin, x, y, home: {x, y}, hp, max: hp, cool: 0, wind: 0, flash: 0})
   }
 
-  add('portal', gate.x, gate.y, 110)
-  add('obelisk', 53, -36, 37)
-  add('obelisk', 176, -23, 41)
+  if (!index) objects.push(...starterNodes())
+  add('portal', portal.x, portal.y, 110)
+  objects.push(...portalPillars(index))
   add('sign', -54, 10, 26)
 
-  // The starting clearing stays recognizable for every world seed.
-  for (const [type, spots] of Object.entries({
-         oak: [
-           [-109, -25, 88], [-52, -96, 100], [234, 9, 101], [94, 152, 88], [-267, 7, 92],
-           [-92, 163, 95]
-         ],
-         pine: [
-           [-155, -90, 64], [0, -68, 60], [191, -91, 73], [284, 35, 68], [238, 120, 80],
-           [-282, 134, 86], [-126, 114, 58], [-311, -34, 86]
-         ],
-         elm: [
-           [-18, 215, 106], [-326, 112, 105], [305, 173, 110], [171, 188, 100], [276, -51, 103],
-           [37, -117, 95]
-         ],
-         rock: [
-           [-79, 69, 40], [118, 69, 34], [202, -12, 28], [-130, -34, 27], [14, -64, 21],
-           [-266, 95, 31], [51, 128, 26]
-         ],
-         bush: [
-           [-24, -41, 30], [154, 90, 35], [-104, 85, 27], [212, 34, 32], [-260, -18, 35],
-           [35, 172, 26]
-         ],
-         mushroom: [
-           [87, 90, 16], [-100, -10, 15], [-119, 127, 18], [236, 7, 18], [12, -42, 13],
-           [-254, 121, 15]
-         ]
-       }))
-    for (const pos of spots) add(type, ...pos)
+  if (!index) placeClearing(add)
+  if (region.hazard) add(region.hazard, 86, 107, 46)
 
-  for (const [i, s] of shrines.entries()) {
+  // The shrine index connects the mineable crystal to its map entry.
+  for (const [i, s] of sites.entries()) {
     add('crystal', s.x, s.y, 44, {shrine: i})
     for (const dir of [-1, 1]) add('obelisk', s.x + dir * 44, s.y - 12, 36)
     enemy(i === 0 ? 'slime' : 'wolf', s.x + 54, s.y + 52)
@@ -121,7 +401,7 @@ export function makeWorld(seed) {
 
   const trees = ['oak', 'pine', 'elm', 'pine']
   const tree = (x, y) => add(trees[Math.floor(rng() * 4)], x, y, 64 + Math.floor(rng() * 37))
-  for (let x = -355; x < 365; x += 41) {
+  if (!index) for (let x = -355; x < 365; x += 41) {
     for (let y of [-182, -131, 235]) {
       const tx = x + Math.floor(rng() * 18), ty = y + Math.floor(rng() * 33)
       if (Math.abs(tx - river(ty)) > width(ty) + 16 && trail(tx, ty) > 26) tree(tx, ty)
@@ -132,30 +412,59 @@ export function makeWorld(seed) {
   for (let i = 0; i < 2700; i++) {
     const x = Math.floor(rng() * 1740 - 870), y = Math.floor(rng() * 1740 - 870)
     const edge = Math.max(Math.abs(x), Math.abs(y)) > limit
+    if (index && inArena(x, y, portal)) continue
     if (
       !edge &&
-      ((Math.abs(x) < 329 && y > -199 && y < 240) || trail(x, y) < 24 ||
-       shrines.some(s => distance(s, {x, y}) < 76)))
+      ((!index && Math.abs(x) < 329 && y > -199 && y < 240) ||
+       (index && Math.hypot(x, y) < 65) ||
+       trail(x, y, index) < 24 ||
+       sites.some(s => distance(s, {x, y}) < 76)))
       continue
-    if (Math.abs(x - river(y)) < width(y) + 13) continue
+    // Leave room to approach the mountain without a tree hiding the traveler.
+    if (!index && distance({x, y}, summit) < 82) continue
+    if (index !== 7 && !clearGround(x, y, index, 19)) continue
     if (objects.some(o => distance(o, {x, y}) < (edge ? 26 : 35))) continue
+    if (index === 7 && skyGap(x, y, 10)) continue
     const roll = rng()
     if (edge || (y < -260 && Math.sin(x / 120) + Math.cos(y / 130) > 1.05))
       add('mountain', x, y, 75 + rng() * 42)
+    else if (roll < 0.055)
+      add(roll < 0.03 ? 'copper' : 'iron', x, y, 29)
     else if (roll < 0.15)
       add('rock', x, y, 22 + rng() * 23)
     else if (roll < 0.27)
       add('bush', x, y, 26 + rng() * 11)
     else if (roll < 0.31)
       add('mushroom', x, y, 16)
-    else
+    else if (region.hazard && roll < 0.44)
+      add(region.hazard, x, y, 46)
+    else if (!index || roll > 0.54)
       tree(x, y)
   }
 
-  enemy('slime', 191, 64)
-  for (let i = 0; i < 42; i++) {
+  // Mark each sky crossing with a timed star impact.
+  if (index === 7) {
+    for (const path of routesFor(index)) {
+      const start = path.at(-2), site = path.at(-1)
+      add('meteor', (start.x + site.x) / 2, (start.y + site.y) / 2 + 12, 46)
+    }
+  }
+  if (!water(191, 64, index)) enemy('slime', 191, 64)
+  if (index && !water(-127, -77, index)) enemy('wolf', -127, -77)
+  for (let i = 0; i < 42 + 3 * index; i++) {
     const x = rng() * 1400 - 700, y = rng() * 1400 - 700
-    if (Math.hypot(x, y) > 310 && !water(x, y)) enemy(rng() < 0.45 ? 'wolf' : 'slime', x, y)
+    if (onMountain(x, y, index) || (index && distance(portal, {x, y}) < 180)) continue
+    if (Math.hypot(x, y) > 310 && !water(x, y, index)) enemy(rng() < 0.45 ? 'wolf' : 'slime', x, y)
+  }
+  // Don't cover a hazard's warning area with a tall, opaque foreground prop.
+  if (region.hazard) {
+    const hazards = objects.filter(o => o.type === region.hazard)
+    for (const o of objects) {
+      if (!o.skin || o.size < 42) continue
+      const covers = hazards.some(a => Math.abs(a.x - o.x) < o.size * 0.55 &&
+        o.y > a.y && o.y - a.y < o.size)
+      if (covers) o.size = 32
+    }
   }
   return {objects, enemies}
 }

@@ -1,4 +1,8 @@
-import {river, width, trail, bridges, gate, shrines, random, clamp} from './world.js'
+import {worlds} from './realms.js'
+import {
+  shrinesFor, routesFor, islands, river, width, trail, bridgesFor, eastWest,
+  bankDistance, gateFor, random, clamp
+} from './world.js'
 
 const tile = 224
 const grass =
@@ -13,6 +17,7 @@ function hash(x, y) {
   return ((a ^ (a >>> 16)) >>> 0) / 4294967296
 }
 
+// Interpolate between two samples along one axis of the noise grid.
 const lerp = (a, b, t) => a + (b - a) * t
 
 // Blend neighboring grid samples to create smooth patches at scale s.
@@ -23,8 +28,125 @@ function noise(x, y, s) {
   return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v)
 }
 
+// Clip both the map and terrain to the same islands and connecting paths.
+export function islandMask(g, px, py, scale) {
+  g.beginPath()
+  for (const i of islands) {
+    const radius = i.radius * scale
+    g.moveTo(px(i.x) + radius, py(i.y))
+    g.arc(px(i.x), py(i.y), radius, 0, 2 * Math.PI)
+  }
+  // Offset each side perpendicular to the route to match the walkable causeway.
+  for (const path of routesFor(7)) {
+    const start = path.at(-2), site = path.at(-1)
+    const angle = Math.atan2(site.y - start.y, site.x - start.x)
+    const dx = -26 * Math.sin(angle), dy = 26 * Math.cos(angle)
+    g.moveTo(px(start.x + dx), py(start.y + dy))
+    g.lineTo(px(start.x - dx), py(start.y - dy))
+    g.lineTo(px(site.x - dx), py(site.y - dy))
+    g.lineTo(px(site.x + dx), py(site.y + dy))
+    g.closePath()
+  }
+  g.lineWidth = 6 * scale
+  g.strokeStyle = '#d9acff'
+  g.stroke()
+  g.clip()
+}
+
+// Project the same trail network onto terrain tiles and both map scales.
+export function traceRoutes(g, index, px, py) {
+  g.beginPath()
+  for (const [start, ...points] of routesFor(index)) {
+    g.moveTo(px(start.x), py(start.y))
+    for (const point of points) g.lineTo(px(point.x), py(point.y))
+  }
+  g.lineJoin = 'round'
+}
+
+// Paint a region's terrain once per tile. The same routes are used on the map.
+function paintRegion(g, index, ox, oy, rng) {
+  const palette = worlds[index].colors
+  const box = (x, y, w, h, color) => {
+    g.fillStyle = color
+    g.fillRect(x, y, w, h)
+  }
+  if (index === 7) {
+    box(0, 0, tile, tile, palette[6])
+    for (let i = 0; i < 390; i++) {
+      const x = rng() * tile | 0, y = rng() * tile | 0
+      box(x, y, 1, 1, i % 4 ? '#7954a4' : '#f9dcff')
+      if (i % 33 === 0) {
+        box(x - 1, y, 3, 1, palette[7])
+        box(x, y - 1, 1, 3, palette[7])
+      }
+    }
+    // Paint the star field first, then restrict the ground to solid land.
+    g.save()
+    islandMask(g, x => x - ox, y => y - oy, 1)
+  }
+  for (let j = 0; j < tile; j += 2) {
+    const y = j + oy
+    for (let i = 0; i < tile; i += 2) {
+      const x = i + ox
+      let level = noise(x, y, 42) * 2.8 + noise(x, y, 9) * 1.6 + rng() * 0.6
+      if (index === 1) level += Math.sin(y / 5 + Math.sin(x / 32) + x / 22) * 0.47
+      if (index === 6) level = (i % 32 < 2 || j % 32 < 2) ? 0 : 1 + noise(x, y, 64) * 2
+      box(i, j, 2, 2, palette[clamp(Math.floor(level), 0, 4)])
+    }
+  }
+
+  traceRoutes(g, index, x => x - ox, y => y - oy)
+  g.lineCap = 'round'
+  for (const [width, color] of [[27, palette[0] + '66'], [22, palette[5]], [17, palette[4] + '44']]) {
+    g.strokeStyle = color
+    g.lineWidth = width
+    g.stroke()
+  }
+
+  // Swap the drawing axes to paint east-west channels one column at a time.
+  if (index !== 7) {
+    const horizontal = eastWest(index)
+    g.save()
+    if (horizontal) g.transform(0, 1, 1, 0, 0, 0)
+    for (let j = 0; j < tile; j++) {
+      const t = j + (horizontal ? ox : oy)
+      const center = Math.round(river(t, index)) - (horizontal ? oy : ox)
+      const radius = Math.round(width(t, index))
+      box(center - radius - 4, j, radius * 2 + 8, 1, palette[0])
+      box(center - radius, j, radius * 2, 1, palette[6])
+      for (const side of [-1, 1]) {
+        const edge = center + side * radius
+        box(edge - 1, j, 2, 1, palette[7])
+        box(edge - side * 4, j, 2, 1, palette[7] + '66')
+      }
+    }
+    g.restore()
+  }
+
+  // Wind ridges, ice flecks, glowing embers and riveted steel flooring.
+  for (let i = 0; i < 1450; i++) {
+    const x = rng() * tile | 0, y = rng() * tile | 0
+    const wet = bankDistance(x + ox, y + oy, index) < 0
+    const bright = rng() < 0.47
+    const color = bright ? palette[7] + '88' : palette[0] + '55'
+    box(x, y, index === 1 ? 6 : wet ? 4 : 2, 1, color)
+    if (i % 18 === 0 && bright) {
+      box(x, y - 1, 1, 3, palette[7])
+      box(x - 1, y, 3, 1, palette[7])
+    }
+  }
+  if (index === 7) g.restore()
+  if (index === 6) {
+    for (let x = 4; x < tile; x += 32)
+      for (let y = 4; y < tile; y += 32) {
+        box(x, y, 2, 2, palette[4])
+        if (rng() < 0.2) box(x + 5, y, 10, 1, palette[7])
+      }
+  }
+}
+
 // Cache each terrain tile so revisiting it preserves the same ground details.
-function chunk(cx, cy) {
+function chunk(cx, cy, index) {
   const key = cx + ',' + cy
   if (cache.has(key)) return cache.get(key)
   const c = document.createElement('canvas')
@@ -38,6 +160,11 @@ function chunk(cx, cy) {
 
   // Sample noise in world coordinates and draw pixels in local tile coordinates.
   const ox = cx * tile, oy = cy * tile
+  if (index) {
+    paintRegion(g, index, ox, oy, rng)
+    cache.set(key, c)
+    return c
+  }
   for (let j = 0; j < tile; j++) {
     const y = oy + j, bank = river(y), r = width(y)
     for (let i = 0; i < tile; i++) {
@@ -138,8 +265,8 @@ function chunk(cx, cy) {
 }
 
 // Align the deck and railings with the river at this crossing.
-function bridge(g, y) {
-  const x = Math.floor(river(y)) - 54
+function bridge(g, y, index) {
+  const x = Math.floor(river(y, index)) - 54
   const box = (c, a, b, w, h) => {
     g.fillStyle = c
     g.fillRect(x + a, y + b, w, h)
@@ -186,10 +313,26 @@ function bridge(g, y) {
   }
 }
 
+// The high-risk regions use reinforced crossings with luminous edge strips.
+function crosswalk(g, y, palette, index) {
+  const x = Math.round(river(y, index)) - 55
+  g.fillStyle = '#141428'
+  g.fillRect(x, y - 17, 110, 36)
+  for (let i = 0; i < 10; i++) {
+    g.fillStyle = palette[2]
+    g.fillRect(x + i * 11, y - 14, 10, 28)
+    g.fillStyle = palette[4]
+    g.fillRect(x + i * 11, y - 14, 2, 28)
+    for (const dy of [-16, 15]) {
+      g.fillStyle = palette[7]
+      g.fillRect(x + i * 11, y + dy, 9, 2)
+    }
+  }
+}
+
 // Scatter worn paving stones around a shrine or the portal.
-function ruins(g, s) {
+function ruins(g, s, w = 45) {
   const rng = random(9147)
-  const w = s === gate ? 63 : 45
   for (let j = -5; j <= 4; j++)
     for (let i = -6; i <= 6; i++) {
       const a = 12 * i + (j % 2) * 6, b = 7 * j
@@ -219,19 +362,38 @@ function ruins(g, s) {
     }
 }
 
+let lastRegion = 0
+
 // Draw cached ground tiles, animated ripples and landmarks in world coordinates.
-export function terrain(g, x, y, w, h, t) {
+export function terrain(g, x, y, w, h, t, index = 0) {
+  // Tile coordinates repeat in each world, but the cached artwork changes.
+  if (lastRegion !== index) {
+    cache.clear()
+    lastRegion = index
+  }
   for (let i = Math.floor(x / tile); i <= (x + w) / tile; i++)
     for (let j = Math.floor(y / tile); j <= (y + h) / tile; j++)
-      g.drawImage(chunk(i, j), i * tile, j * tile)
+      g.drawImage(chunk(i, j, index), i * tile, j * tile)
 
-  for (let i = Math.floor(y / 5); i < (y + h) / 5; i++) {
+  ruins(g, gateFor(index), 63)
+  for (const s of shrinesFor(index)) ruins(g, s)
+  if (index === 7) return
+
+  // Ripples and decks follow the same axes as the cached banks.
+  const horizontal = eastWest(index)
+  const start = horizontal ? x : y, end = start + (horizontal ? w : h)
+  g.save()
+  if (horizontal) g.transform(0, 1, 1, 0, 0, 0)
+  for (let i = Math.floor(start / 5); i < end / 5; i++) {
     const a = Math.floor(i * 5 + (t * 6 + i * 724) % 10)
-    const b = Math.floor(river(a) + (hash(i, 8) - 0.5) * 53 + Math.sin(t + i) * 4)
+    const b = Math.floor(river(a, index) + (hash(i, 8) - 0.5) * width(a, index) * 1.4 + Math.sin(t + i) * 4)
     g.fillStyle = 'rgba(200,255,255,' + (0.45 + 0.42 * Math.cos(t * 2 + i)) + ')'
     g.fillRect(b, a, 4, 1)
     g.fillRect(b + 5, a - 1, 2, 1)
   }
-  for (const b of bridges) bridge(g, b)
-  for (const s of [gate, ...shrines]) ruins(g, s)
+  for (const b of bridgesFor(index)) {
+    if (index < 4) bridge(g, b, index)
+    else crosswalk(g, b, worlds[index].colors, index)
+  }
+  g.restore()
 }

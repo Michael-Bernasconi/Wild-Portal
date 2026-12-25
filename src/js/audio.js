@@ -1,4 +1,4 @@
-import {bridges, clamp, distance, gate, river, trail, width} from './world.js'
+import {bankDistance, clamp, distance, gateFor, onBridge, trail} from './world.js'
 
 // Convert MIDI notes to hertz, using A4 (note 69) as the reference.
 const pitch = note => 440 * 2 ** ((note - 69) / 12)
@@ -262,16 +262,6 @@ export class GameAudio {
         this.tone(62, name === 'fallen' ? 28 : 124, 0.88, 0.085, 0.08, 'sawtooth')
         if (name !== 'boss') this.tone(147, 37, 1.7, 0.3, 0.45, 'triangle')
         break
-
-      // The three runes form an ascending A major chord in puzzle order.
-      case 'Sun':
-      case 'Moon':
-      case 'Star': {
-        const hz = {Sun: 440, Moon: 554.37, Star: 659.25}[name]
-        this.tone(hz, hz, 1.2, 0.18)
-        this.tone(hz * 2, hz * 2, 0.95, 0.065, 0.075)
-        break
-      }
     }
   }
 
@@ -286,7 +276,7 @@ export class GameAudio {
   }
 
   // Count actual ground covered so walking into an obstacle stays silent.
-  footsteps(player) {
+  footsteps(player, index = 0) {
     if (this.lastPosition) this.walked += distance(this.lastPosition, player)
     this.lastPosition = {x: player.x, y: player.y}
     if (this.walked < 19) return
@@ -294,8 +284,9 @@ export class GameAudio {
     if (!this.levels.effects) return
 
     const {x, y} = player
-    const bridge = bridges.some(b => Math.abs(y - b) <= 16) && Math.abs(x - river(y)) < 54
-    const grass = trail(x, y) > 13
+    // Use the walkable deck so steps change on both north-south and east-west crossings.
+    const bridge = onBridge(x, y, index)
+    const grass = index >= 0 && index !== 6 && trail(x, y, index) > 13
     this.puff(bridge ? 800 : grass ? 3400 : 1750, 340, 0.14, 0.17)
     this.tone((bridge ? 230 : 128) * vary(), 70, 0.115, bridge ? 0.17 : 0.085, 0, 'triangle')
   }
@@ -303,9 +294,10 @@ export class GameAudio {
   // Distance controls the river, portal and campfire. Wildlife changes at dusk.
   landscape(state, night, now) {
     const p = state.player
-    const bank = Math.abs(p.x - river(p.y)) - width(p.y)
-    const water = clamp(1 - bank / 105, 0, 1)
-    const portal = clamp(1 - distance(p, gate) / 115, 0, 1)
+    const bank = bankDistance(p.x, p.y, state.world)
+    // The cave, industrial conduit and floating islands have no flowing water.
+    const water = [-1, 6, 7].includes(state.world) ? 0 : clamp(1 - bank / 105, 0, 1)
+    const portal = state.world === -1 ? 0 : clamp(1 - distance(p, gateFor(state.world)) / 115, 0, 1)
     this.wind.setTargetAtTime(0.062 + Math.sin(now * 0.58) * 0.018, now, 0.35)
     this.stream.setTargetAtTime(water * 0.15, now, 0.18)
     this.hum.setTargetAtTime(portal * 0.062, now, 0.16)
@@ -319,8 +311,8 @@ export class GameAudio {
       this.puff(530, 210, 0.35, volume, 0.04, this.ambience)
     }
 
-    // Birds give way to crickets at night. Both fall silent during the Warden fight.
-    if (now < this.nextCall || state.stage === 1) return
+    // Birds give way to crickets at night. Both fall silent during guardian fights.
+    if (now < this.nextCall || state.stage === 1 || state.world === -1) return
     this.nextCall = now + 4 + Math.random() * 7
     const hz = (night ? 3660 : 1850) * vary()
     for (let i = 0; i < 3; i++) {
@@ -330,7 +322,7 @@ export class GameAudio {
     }
   }
 
-  // Alternate a soft plucked melody with a faster pulse during the Warden fight.
+  // Alternate a soft plucked melody with a faster pulse during guardian fights.
   score(now, night, battle) {
     if (now < this.nextBeat) return
     const step = this.beat % 8
@@ -367,8 +359,10 @@ export class GameAudio {
     if (!state || !this.enabled || this.context.state !== 'running') return
 
     const now = this.context.currentTime
-    const night = state.time % 1440 < 360 || state.time % 1440 >= 1140
-    this.footsteps(state.player)
+    // Echo Cave and Nightfall always use the nighttime mix.
+    const night = state.world === -1 || state.world === 3 ||
+      state.time % 1440 < 360 || state.time % 1440 >= 1140
+    this.footsteps(state.player, state.world)
 
     // Nearby sound sources change slowly enough to sample every 150 ms.
     if (this.levels.ambience && now >= this.nextAmbient) {

@@ -1,7 +1,19 @@
-@font-face{font-family:Pixel;src:url(../assets/fonts/pixel.woff2)}
+/* Keep the pixel lettering for the logo and world names. Use native fonts for reading. */
+@font-face{font-family:Pixel;src:url(../assets/fonts/pixel.woff2);font-weight:700;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{color:#fff3d4;font:18px Pixel,monospace;--gold:#ffda79;--ink:#131422;--bg:#202538;--edge:#d9ad64;--pad:24px;--scale:1}
-body{margin:0;background:#152233;overflow:hidden;user-select:none;touch-action:none;text-shadow:0 2px #11111f}
+:root{
+  --ui:system-ui,"Segoe UI",sans-serif;
+  --gold:#ffda79;
+  --ink:#131422;
+  --bg:#202538;
+  --edge:#d9ad64;
+  --pad:24px;
+  --scale:1;
+  color:#fff6e3;
+  font:500 17px/1.35 var(--ui);
+  font-variant-numeric:tabular-nums;
+}
+body{margin:0;background:#152233;overflow:hidden;user-select:none;touch-action:none;text-shadow:0 1px 2px #11111f}
 [hidden]{display:none!important}
 #world,#shade,#hud,#overlay,#loading{position:fixed;inset:0;width:100%;height:100%}
 #world,#radar,img,#atlas{image-rendering:pixelated}
@@ -10,7 +22,7 @@ body{margin:0;background:#152233;overflow:hidden;user-select:none;touch-action:n
 /* Let clicks pass through the HUD to the world unless a button handles them. */
 #hud{pointer-events:none;transform-origin:top left;transform:scale(var(--scale));width:calc(100% / var(--scale));height:calc(100% / var(--scale))}
 img{object-fit:contain;pointer-events:none;vertical-align:middle}
-button{color:inherit;font:inherit;cursor:pointer;pointer-events:auto;background:none;border:0;text-shadow:inherit;padding:0;touch-action:manipulation}
+button{color:inherit;font:inherit;font-weight:600;cursor:pointer;pointer-events:auto;background:none;border:0;text-shadow:inherit;padding:0;touch-action:manipulation}
 button:hover{filter:brightness(1.24)}
 button:active{translate:0 2px}
 button:focus-visible{outline:3px solid white;outline-offset:3px}
@@ -28,21 +40,22 @@ button:focus-visible{outline:3px solid white;outline-offset:3px}
 .meter img{height:25px;width:25px}
 .bar{width:166px;height:19px;position:relative;background:#111422;border:2px solid #10101e;box-shadow:0 1px #57556a;border-radius:3px}
 .bar div{height:100%;background:var(--color);box-shadow:inset 0 3px #ffffff42,inset 0 -3px #38143040}
-.bar span{font-size:15px;position:absolute;inset:-2px 0 0;text-align:center;text-shadow:1px 1px #131223,-1px 1px #131223,0 -1px #131223}
-#quest{background:linear-gradient(90deg,#131629ed,#171b2ed9 70%,#171b2e96);border-left:4px solid #f5bc50;margin-top:16px;padding:10px 15px 12px;width:251px;border-radius:3px;box-shadow:0 3px 4px #11203244}
+.bar span{font:700 14px/19px var(--ui);position:absolute;inset:-2px 0 0;text-align:center;text-shadow:1px 1px #131223,-1px 1px #131223,0 -1px #131223}
+/* Darken the entire quest panel so progress counts stay clear over snow and sand. */
+#quest{background:linear-gradient(90deg,#131629ed,#171b2ed9 70%,#171b2ed9);border-left:4px solid #f5bc50;margin-top:16px;padding:10px 15px 12px;width:270px;border-radius:3px;box-shadow:0 3px 4px #11203244}
 h2,h1,h3,p{margin:0}
-#quest h2{color:var(--gold);font-size:21px;margin-bottom:5px}
+#quest h2{color:var(--gold);font-size:20px;line-height:1.2;margin-bottom:5px}
 #quest h2:before{content:'';display:inline-block;width:10px;height:10px;transform:rotate(45deg);background:#ffd667;box-shadow:inset 0 0 0 2px #d28235,0 0 0 1px #f7c850;margin:0 11px 1px 2px}
-.task{font-size:17px;display:flex;gap:9px;align-items:center;margin-top:4px}
+.task{font-size:16px;display:flex;gap:9px;align-items:center;margin-top:4px}
 .task img{width:23px;height:23px}
 .task b{margin-left:auto;color:var(--gold)}
 .done,.done b,.ok{color:#98ea85!important}
 header,#message,#prompt,#hotbar,#tip{left:50%;transform:translateX(-50%)}
 header{display:grid;justify-items:center;top:17px}
-h1{font-size:34px;letter-spacing:1px;text-shadow:2px 2px #161622,-2px -2px #161622,-2px 2px #161622,2px -2px #161622,0 4px #191527}
+h1{font:700 34px/1 Pixel,monospace;letter-spacing:1px;text-shadow:2px 2px #161622,-2px -2px #161622,-2px 2px #161622,2px -2px #161622,0 4px #191527}
 h1:before,h1:after{content:'';display:inline-block;width:10px;height:10px;background:var(--gold);margin:0 17px 6px;transform:rotate(45deg);box-shadow:inset 0 0 0 2px #bc793c,0 0 0 2px #1c1822}
 #clock,#message,#prompt,#tip{background:#151727ed;padding:6px 14px;box-shadow:0 2px #0f1123a8;border-radius:5px;white-space:nowrap}
-#clock{display:flex;align-items:center;gap:9px;margin-top:6px;padding:5px 13px}
+#clock{font-weight:600;display:flex;align-items:center;gap:9px;margin-top:6px;padding:5px 13px}
 #clock img{width:23px;height:23px}
 #clock i{height:16px;width:2px;background:#a89778}
 #right{display:flex;gap:16px}
@@ -57,7 +70,7 @@ h1:before,h1:after{content:'';display:inline-block;width:10px;height:10px;backgr
 #tools{gap:14px;bottom:calc(var(--pad) + 6px)}
 #tools button{position:relative;width:65px;height:65px}
 #tools img{width:43px;height:43px}
-kbd{font:16px Pixel,monospace;display:inline-block;border:2px solid #957856;border-radius:4px;box-shadow:0 2px #171522;background:#222337;color:#fff4d2;padding:0 5px;min-width:24px;text-align:center}
+kbd{font:700 15px/1.3 var(--ui);display:inline-block;border:2px solid #957856;border-radius:4px;box-shadow:0 2px #171522;background:#222337;color:#fff4d2;padding:0 5px;min-width:24px;text-align:center}
 button kbd{position:absolute;right:-5px;bottom:-6px}
 #mini kbd{right:5px;bottom:4px}
 #hotbar{gap:5px;padding:9px;background:#201f2d}
@@ -76,9 +89,10 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 /* Loading screen and shared dialog styles */
 #loading,#overlay{display:grid;place-items:center;background:#12172899;pointer-events:auto}
 #panel{position:relative;padding:26px;width:min(470px,94vw);max-height:92dvh;overflow:auto;touch-action:pan-y;scrollbar-color:#d6aa59 #22243a}
+#panel h3{margin:18px 0 8px}
 #panel h2{text-align:center;color:var(--gold);font-size:28px;margin:0 22px 18px}
 #panel h2 img{height:33px;width:33px;margin-right:10px}
-#panel p{line-height:1.45;margin:12px 0;color:#e9dfcf}
+#panel p{line-height:1.55;margin:14px 0;color:#f5ecde;text-shadow:none}
 .close{position:absolute;right:13px;top:13px;width:32px;height:32px;background:#161929;border:2px solid #6f5f55;border-radius:4px;font-size:21px}
 .row,.action,.recipe{display:flex;align-items:center;gap:10px;padding:8px;border-radius:4px}
 .row img,.recipe img{width:36px;height:36px}
@@ -88,12 +102,12 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 .action{justify-content:center}
 .action.primary,.recipe.chosen{color:#ffe09b;border-color:#dea655;background:#463328}
 .recipe{text-align:left}
-.recipe small{display:block;font:14px/1.35 system-ui;color:#c9c9d6}
+.recipe small{display:block;font:400 15px/1.4 var(--ui);margin-top:3px;color:#dfdfeb;text-shadow:none}
 .recipe b{white-space:nowrap;font-size:16px}
 .recipe b img,.materials img{width:20px;height:20px}
-.materials{text-align:center}
+.materials{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 16px}
+.materials span{white-space:nowrap}
 #atlas{width:100%;border:3px solid #bc995e}
-.runes{display:flex;gap:6px}
 /* Controller shortcuts and the currently highlighted menu action. */
 .gamepad .pad-focus{outline:3px solid var(--gold);outline-offset:1px;scroll-margin:10px}
 .gamepad .slot span{display:none}
@@ -119,7 +133,13 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   #tools{bottom:274px}
 }
 @media(max-aspect-ratio:1/1){
-  #quest{width:230px}
+  /* Compensate for the scaled HUD on phones without enlarging the play controls. */
+  #quest{width:267px}
+  .task,#clock,#prompt,#message{font-size:20px}
+  #quest h2{font-size:22px}
+  #level,.slot span,.slot b,kbd{font-size:18px}
+  .bar span{font-size:16px}
+  #region{font-size:26px}
   header{top:calc(var(--pad) + 195px);left:auto;right:var(--pad);transform:none}
   #right{gap:10px}
   #tools{bottom:275px}
@@ -197,7 +217,8 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   border: .1em solid #c79352;
   border-radius: .18em;
   box-shadow: inset 0 0 0 .1em #14152d, 0 0 0 .13em #0d1020, 0 .23em #090c19;
-  font-size: 1.08em;
+  font-size: 1em;
+  font-weight: 700;
 }
 #titleMenu button:focus, #titleMenu button.pad-focus {
   outline: none;
@@ -218,7 +239,7 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 }
 .menuHints {
   margin-top: 2.4em;
-  font-size: .69em;
+  font-size: max(.69em,13px);
   color: #ecdfc9;
   white-space: nowrap;
 }
@@ -246,3 +267,35 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 @media (pointer:coarse) {
   .menuHints { display: none }
 }
+
+/* Each chapter reveals one quadrant of the illustrated prologue. */
+#overlay:has(.story){background:radial-gradient(ellipse at center,#28203e,#080b17)}
+#panel.story{width:min(94vw,850px,calc(135dvh - 230px));min-width:min(94vw,320px)}
+.story-image{aspect-ratio:16/9;background:url(../assets/backgrounds/prologue.png) 0 0/200% 200%;border:2px solid #131324}
+.frame-1{background-position:100% 0}
+.frame-2{background-position:0 100%}
+.frame-3{background-position:100% 100%}
+#panel.story p{min-height:3.1em;text-align:center}
+.story-controls{display:flex;align-items:center;gap:12px}
+.story-controls span{color:var(--gold);margin-right:auto;white-space:nowrap}
+.story-controls .action{width:auto;padding:6px 16px}
+/* Keep armor icons and recipe prices aligned with the larger labels. */
+.action img{width:32px;height:32px}
+#panel:has(.recipe){width:min(540px,94vw);scroll-padding-bottom:72px}
+@media(max-width:500px){
+  #panel{font-size:16px;padding:18px}
+  #panel h2{font-size:24px}
+  .story-controls{gap:7px}
+  .story-controls .action{padding:6px 10px}
+  .row{flex-wrap:wrap;gap:4px}
+  .materials{display:grid;grid-template-columns:repeat(2,max-content);gap:6px 20px}
+  .recipe{gap:5px;flex-wrap:wrap}
+  .recipe div{flex:1;min-width:120px}
+  .recipe b{font-size:15px}
+  .recipe b img{width:17px;height:17px}
+  #panel.story{padding:14px}
+}
+/* Keep crafting feedback visible when the recipe list scrolls. */
+#panel #feedback:empty{display:none}
+#panel #feedback{position:sticky;bottom:-12px;background:#1d2032;padding:8px 0;margin-bottom:0}
+#prompt kbd{position:static}
