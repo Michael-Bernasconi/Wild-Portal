@@ -13,6 +13,13 @@ Choose **New Game** for the four illustrated scenes. Advance with **Enter**, **S
 3. Craft a pickaxe from four wood and three stone. Orange veins yield copper and silver veins yield iron. Each deposit gives two units.
 4. Pick berries for health and hunger. A campfire heals you. A shelter sets a local checkpoint and lets you sleep until dawn.
 
+## Treasure chests
+
+Walk up to a chest and press **E**, Xbox **A** or tap **Open chest**. The supplies go straight into your backpack. Opened chests stay empty and disappear from the map.
+
+- **Echo Cave** has a chest northwest of the torch with three berries and two wood.
+- **Highcrest Peak** lies in the northeast corner of the Wildlands. Take the eastern branch of the north trail, line up with the rope ladder and walk up to the snow shelf. The chest contains four iron, two copper and three berries. Walk down the ladder to return.
+
 ## Gear
 
 Open **Crafting** with **C** or D-pad up. New armor equips automatically. Open the **Backpack** with **B** or Xbox **Y** to change it. One piece of armor applies at a time.
@@ -25,11 +32,23 @@ Open **Crafting** with **C** or D-pad up. New armor equips automatically. Open t
 
 Select the torch with **8** or cycle to it using **LB / RB**. While held, it lights a small area around you at night, in Echo Cave and throughout Nightfall. Gathering with a tool switches away from the torch. If you left it in the cave, you can craft one from two wood and one stone.
 
+### Magic wand
+
+Visit **Frost Reach** (world 3) to unlock the ninth quick slot and the wand recipe. Craft it with **5 wood, 2 stone and 3 copper**. It stays available when you travel back to earlier worlds.
+
+Press **9** or cycle with **LB / RB** to equip it. Click or tap to aim. **Space**, the touch attack button and Xbox **X / RT** automatically target the nearest enemy in range. Each bolt costs 7 stamina and hits the first enemy in its path. It can break guardian shields.
+
 ## Worlds
 
-Open the map with **M** or Xbox **View**. The purple ring marks the gate. The sign near the starting point also gives directions. Mine one crystal at each of the three ruins. Prepare a sword, armor and berries, then return to the portal.
+Open the map with **M** or Xbox **View**. The ring matches the color of the local portal. The sign near the starting point also gives directions. Mine one crystal at each of the three ruins. Prepare a weapon, armor and berries, then return to the portal.
 
-Stand beside the portal and open **Crafting** with **C** or **D-pad up**. The **Summon Boss** button shows the guardian's name and your crystal count. Select it with **Enter**, Xbox **A** or a tap to spend three crystals and start the fight immediately. You can close the menu to prepare without spending anything. Dodge out of red circles during the fight. After the guardian falls, interact with the gate again to stabilize it.
+![Portal colors in world order, from emerald green in the Wildlands to pink in Starfall Isles](screenshots/portals.png)
+
+Stand beside the portal and open **Crafting** with **C** or **D-pad up**. The **Summon Boss** button shows the guardian's name and your crystal count. Select it with **Enter**, Xbox **A** or a tap to spend three crystals and start the fight immediately. You can close the menu to prepare without spending anything.
+
+The blue bar shows the guardian's shield. Attacks drain it first, and any remaining damage carries over to the red health bar. The shield returns once at half health. At close range, leave the red circle before a slam or step behind the guardian when a red cone signals a sweep.
+
+At longer range, the Glacier Bear fires a single bolt, the Basalt Titan and the Alpha Unit fire three, and the Last Astral Stag fires five. Move sideways as soon as the red lines appear. The guardian has already aimed. After the fight, interact with the gate again to stabilize it.
 
 | Order | World | Portal from spawn | Creatures | Survival tip |
 | --- | --- | --- | --- | --- |
@@ -67,7 +86,7 @@ If you start with a controller and hear nothing, click the game or press a keybo
 | Move, sprint, dodge | WASD or arrow keys, Shift, Q |
 | Gather and interact | E or click a nearby object |
 | Attack | Space or click |
-| Select gear, eat berries, build | 1–8 or the quick slots |
+| Select gear, eat berries, build | 1–9 or the quick slots |
 | Backpack, crafting, map | B, C, M |
 | Help, pause | H, Esc |
 

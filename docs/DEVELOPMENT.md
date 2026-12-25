@@ -19,6 +19,9 @@ Wild-Portal/
 │   │   ├── audio.js        Sound effects, ambience and music
 │   │   ├── gamepad.js      Controller input and menu navigation
 │   │   ├── game.js         Player actions and progression
+│   │   ├── guardian.js     Boss attacks, timing and shield effects
+│   │   ├── magic.js        Wand targeting, projectile collisions and volley warnings
+│   │   ├── treasure.js     Chest sprites and the summit ladder
 │   │   ├── realms.js       Gates, river courses, trails, creatures and hazards
 │   │   ├── world.js        World generation and landmarks
 │   │   ├── terrain.js      Terrain rendering
