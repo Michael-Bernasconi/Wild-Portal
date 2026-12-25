@@ -16,7 +16,8 @@ import {GameAudio} from './audio.js'
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
 const saves = new SaveSlots()
-let activeSlot = null, pendingSlot = null
+const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'confirm']
+let activeSlot = null, pendingSlot = null, pendingAvatar = null
 let lastSaveOK = true
 
 // Reuse the loaded sprites when building inventory and hotbar markup.
@@ -67,11 +68,13 @@ function slotCard(record, i, fresh, preferred) {
     new Intl.DateTimeFormat(language, {dateStyle: 'medium', timeStyle: 'short'}).format(timestamp) :
     'Date unknown'
   const {percent, bosses, friends} = summary(s)
+  const avatar = s.player.avatar === 'girl' ? 'girl' : 'boy'
   const guardians = bosses.map(i => t(worlds[i].guardian)).join(', ')
   const allies = friends.map(i => companions[i].name).join(', ')
   return head + img(world === -1 ? 'cave' : 'portal' + world) +
     '<span class="save-details"><strong>' + realm(world).name + '</strong>' +
-    '<small>' + date + '</small><small>Level ' + Number(s.player.level) + ' • Day ' + day(s) +
+    '<small>' + date + '</small><small>' + img(avatar + '-portrait') +
+    (avatar === 'girl' ? 'Girl' : 'Boy') + ' • Level ' + Number(s.player.level) + ' • Day ' + day(s) +
     '</small><span class="save-counts"><span title="' + guardians + '">' + img('boss') + 'Bosses defeated <b>' +
     bosses.length + '/8</b></span><span title="' + allies + '">' + img('friend0') +
     'Companions unlocked <b>' + friends.length +
@@ -91,23 +94,25 @@ function slotMenu(fresh) {
     btn('resume', 'Back', preferred < 0 && fresh)
 }
 
-// Only commit to a new slot after the user picks a free one or confirms replacement.
-function openSlot(index, fresh) {
+// Continue loads the saved traveler. A new traveler needs confirmation before replacing a save.
+function openSlot(index, avatar = null) {
   if (!Number.isInteger(index) || index < 0 || index > 2) return
   const record = saves.read(index)
+  const fresh = avatar !== null
   if (fresh && record && dialog !== 'confirm') {
-    pendingSlot = index
+    pendingAvatar = avatar
     return show('confirm')
   }
   if (!fresh && !record?.state) return
   try {
-    game = new Game(fresh ? newGame(undefined, -1) : record.state, emit)
+    game = new Game(fresh ? newGame(undefined, -1, avatar) : record.state, emit)
   } catch {
     return show('invalid')
   }
   if (!fresh) audio.restore(record.sound, record.levels)
   activeSlot = index
   pendingSlot = null
+  pendingAvatar = null
   const intro = fresh ? 0 : record.intro
   enterWorld(Number.isInteger(intro) && prologue[intro] ? intro : null)
 }
@@ -390,6 +395,7 @@ function enterWorld(intro = null) {
   saveAt = now + 4
   $('message').hidden = true
   $('titleScreen').hidden = true
+  $('portrait').querySelector('img').src = icons[game.s.player.avatar + '-portrait']
   $('hud').hidden = false
   if (intro == null) close()
   else {
@@ -586,7 +592,7 @@ function previewGear(button) {
   const slot = hand ? slots.indexOf(key) : s.slot
   const suit = defense[key] ? key : s.equipped
   const item = hand || defense[key] ? key : null
-  drawPreview(panel.querySelector('canvas'), suit, slot)
+  drawPreview(panel.querySelector('canvas'), s.player.avatar, suit, slot)
   panel.querySelector('strong').textContent = t(item ? names[item] : 'Equipped')
   const stats = []
   if (suit) stats.push(protection(s, suit) + '% protection')
@@ -660,7 +666,7 @@ function show(id, focus) {
       const [chapter, line] = prologue[storyFrame]
       const lastFrame = storyFrame === prologue.length - 1
       title = chapter
-      body = '<div class="story-image frame-' + storyFrame + '"></div>' +
+      body = '<div class="story-image ' + p.avatar + ' frame-' + storyFrame + '"></div>' +
         '<p>' + line + '</p><div class="story-controls">' +
         '<span>' + (storyFrame + 1) + ' / ' + prologue.length + '</span>' +
         (lastFrame ? '' : btn('resume', 'Skip intro')) +
@@ -699,6 +705,14 @@ function show(id, focus) {
     case 'loadSlots':
       title = id === 'newSlots' ? 'New Game' : 'Continue'
       body = slotMenu(id === 'newSlots')
+      break
+
+    case 'hero':
+      title = 'Choose your traveler'
+      body = '<div class="travelers">' +
+        btn('boy', img('boy-front') + 'Boy') + btn('girl', img('girl-front') + 'Girl') +
+        '</div><p class="traveler-note">Both travelers have the same stats and abilities.</p>' +
+        btn('resume', 'Back')
       break
 
     case 'invalid':
@@ -853,7 +867,7 @@ function show(id, focus) {
   $('overlay').hidden = false
   if (preview) previewGear($('panel').querySelector('.chosen'))
   if (id === 'map') drawMap($('atlas'), s, true)
-  if (usingPad || ['newSlots', 'loadSlots', 'confirm'].includes(id)) {
+  if (usingPad || selectionMenus.includes(id)) {
     highlightChoice()
     if (!usingPad) $('panel').querySelector('.pad-focus')?.focus()
   }
@@ -896,7 +910,13 @@ function adjustAudio(id) {
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
   if (id.startsWith('slot-')) {
-    if (dialog === 'newSlots' || dialog === 'loadSlots') openSlot(Number(id.slice(5)), dialog === 'newSlots')
+    const index = Number(id.slice(5))
+    if (dialog === 'loadSlots') return openSlot(index)
+    // Keep the active adventure intact while browsing characters from the pause menu.
+    if (dialog === 'newSlots') {
+      pendingSlot = index
+      show('hero')
+    }
     return
   }
   if (id.startsWith('reply-')) {
@@ -967,8 +987,13 @@ function action(id) {
       } else close()
       break
 
+    case 'boy':
+    case 'girl':
+      if (dialog === 'hero') openSlot(pendingSlot, id)
+      break
+
     case 'resume':
-      if (dialog === 'confirm') return show('newSlots')
+      if (dialog === 'confirm' || dialog === 'hero') return show('newSlots')
       if (!atTitle && dialog === 'newSlots') return show('settings')
       audio.play('back')
       close()
@@ -984,7 +1009,7 @@ function action(id) {
       break
 
     case 'reset':
-      if (dialog === 'confirm') openSlot(pendingSlot, true)
+      if (dialog === 'confirm') openSlot(pendingSlot, pendingAvatar)
       break
 
     case 'title':
@@ -1038,7 +1063,7 @@ function action(id) {
 document.addEventListener('click', e => {
   const b = e.target.closest('button')
   if (!b) {
-    if (e.target === $('overlay')) close()
+    if (e.target === $('overlay')) action('resume')
     return
   }
   if (b.dataset.language) {
@@ -1117,15 +1142,15 @@ addEventListener('keydown', e => {
     return
   }
   if (c === 'Escape' && dialog) return action('resume')
-  if (['confirm', 'newSlots', 'loadSlots'].includes(dialog)) {
-    if (c === 'ArrowUp' || c === 'ArrowDown') {
-      highlightChoice(c === 'ArrowUp' ? -1 : 1)
+  if (selectionMenus.includes(dialog)) {
+    if (c.startsWith('Arrow')) {
+      highlightChoice(c === 'ArrowUp' || c === 'ArrowLeft' ? -1 : 1)
       $('panel').querySelector('.pad-focus').focus()
     }
     if (c === 'Enter' || c === 'Space') {
       e.preventDefault()
       const active = document.activeElement
-      const choice = $('panel').contains(active) ? active : $('panel').querySelector('.primary')
+      const choice = $('panel').contains(active) ? active : $('panel').querySelector('.pad-focus')
       choice?.click()
     }
     return

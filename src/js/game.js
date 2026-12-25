@@ -86,7 +86,7 @@ const labels = {
 }
 
 // Create the world and player state stored in a save.
-export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0) {
+export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0, avatar = 'boy') {
   const state = {
     seed,
     world,
@@ -97,7 +97,7 @@ export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0) {
     bonds: {},
     companion: null,
     ...makeWorld(seed, world),
-    player: {x: 0, y: 8, face: 'front', hp: 100, energy: 100, food: 100, xp: 0, level: 1},
+    player: {avatar, x: 0, y: 8, face: 'front', hp: 100, energy: 100, food: 100, xp: 0, level: 1},
     items: {wood: 0, stone: 0, copper: 0, iron: 0, berry: 0, crystal: 0, fist: 1},
     gathered: {wood: 0, stone: 0},
     slot: 0,
@@ -153,6 +153,9 @@ export function quest(s, usingPad = false) {
 export class Game {
   // Keep movement and combat timers separate from the saved state.
   constructor(state, emit = () => {}) {
+    // Saves made before character selection used the original boy sprites.
+    if (state.player.avatar !== 'girl') state.player.avatar = 'boy'
+
     // Upgrade original single-world saves in place, preserving camps and gear.
     if (state.world == null) {
       state.world = 0

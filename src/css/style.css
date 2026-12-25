@@ -295,6 +295,7 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 #overlay:has(.story){background:radial-gradient(ellipse at center,#28203e,#080b17)}
 #panel.story{width:min(94vw,850px,calc(135dvh - 230px));min-width:min(94vw,320px)}
 .story-image{aspect-ratio:16/9;background:url(../assets/backgrounds/prologue.png) 0 0/200% 200%;border:2px solid #131324}
+.story-image.girl{background-image:url(../assets/backgrounds/prologue-girl.png)}
 .frame-1{background-position:100% 0}
 .frame-2{background-position:0 100%}
 .frame-3{background-position:100% 100%}
@@ -365,6 +366,23 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 #titleMenu .menuHints{margin-top:1.35em}
 #titleMenu nav{width:14em}
 #titleMenu nav button{padding:0 1.15em}
+
+/* Keep the two travelers side by side, including on narrow touchscreens. */
+#panel:has(.travelers) h2{margin-inline:32px;text-wrap:balance;font-size:clamp(20px,5.6vw,28px)}
+.travelers{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.travelers .action{
+  flex-direction:column;margin:0;padding:16px 6px 12px;font-size:19px;
+  background:radial-gradient(ellipse at 50% 40%,#38556a,#15192b 70%);
+  border-color:#586077
+}
+.travelers .action img{height:clamp(78px,23dvh,154px);width:100%;filter:drop-shadow(0 5px 0 #090e1f80)}
+.travelers .action:is(:hover,:focus-visible),.gamepad .travelers .pad-focus{
+  color:var(--gold);border-color:var(--edge);
+  background:radial-gradient(ellipse at 50% 40%,#856044,#312335 70%)
+}
+.traveler-note{text-align:center;font-size:15px}
+
+/* Save summaries show the traveler alongside their level and current day. */
 #panel.save-picker{width:min(580px,95vw);padding:20px}
 .save-card{text-align:left;justify-content:flex-start;padding:12px;gap:14px}
 .save-card:disabled{opacity:.62;cursor:default}
@@ -373,6 +391,7 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 .save-details{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 8px;flex:1}
 .save-details strong{color:var(--gold)}
 .save-details small{color:#d8dced;font-weight:500;font-size:14px}
+.save-details small img{width:24px;height:24px;margin-right:5px}
 .save-details small:not(:first-of-type),.save-counts,.story-progress{grid-column:1/-1}
 .save-counts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
 .save-counts img{width:21px;height:21px;margin-right:5px}

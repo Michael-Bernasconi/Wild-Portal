@@ -136,17 +136,24 @@ export async function loadArt() {
       crystal: [432, 852, 372, 355],
       sign: [912, 879, 298, 331]
     }),
+    // Center both travelers on their boots to share equipment and movement anchors.
+    load('traveler-girl', {
+      'girl-front': [149, 32, 442, 609],
+      'girl-right': [826, 32, 476, 609],
+      'girl-back': [1585, 32, 428, 609],
+      'girl-portrait': [197, 34, 366, 366]
+    }),
     load('traveler', {
-      front: [74, 22, 266, 367],
-      right: [457, 27, 287, 362],
-      back: [912, 28, 246, 361],
+      'boy-front': [74, 22, 266, 367],
+      'boy-right': [457, 27, 287, 362],
+      'boy-back': [912, 28, 246, 361],
       slime: [90, 605, 230, 178],
       wolf: [400, 520, 396, 264],
       boss: [808, 420, 441, 383],
       tent: [19, 905, 385, 302],
       fire: [479, 896, 300, 324],
       mushroom: [898, 954, 265, 251],
-      portrait: [96, 18, 225, 230]
+      'boy-portrait': [96, 18, 225, 230]
     })
   ])
   sprites.wand = wandSprite()
@@ -273,9 +280,8 @@ function character(g, game) {
   const walk = Math.sin(game.walk)
   const dx = round(p.x), dy = round(p.y) - round(Math.abs(walk) * 3)
   if (game.invincible && game.invincible % 0.16 < 0.08) g.globalAlpha = 0.45
-  sprite(
-    g, p.face === 'left' ? 'right' : p.face, dx, dy, p.face === 'back' ? 23 : 25, p.face === 'left',
-    round(walk))
+  const pose = p.avatar + '-' + (p.face === 'left' ? 'right' : p.face)
+  sprite(g, pose, dx, dy, p.face === 'back' ? 23 : 25, p.face === 'left', round(walk))
   // Fit the chestplate to the front or side view before drawing the held tool.
   if (game.s.equipped) {
     const side = p.face === 'left' || p.face === 'right'
@@ -311,13 +317,13 @@ function character(g, game) {
 }
 
 // Preview the same character layers used in play without equipping or spending anything.
-export function drawPreview(canvas, equipped, slot) {
+export function drawPreview(canvas, avatar, equipped, slot) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
   g.clearRect(0, 0, canvas.width, canvas.height)
   glow(g, 29, 26, 29, '#ffdb8044')
   ellipse(g, 29, 44, 16, 3, '#101420')
-  const player = {x: 29, y: 44, face: 'front'}
+  const player = {avatar, x: 29, y: 44, face: 'front'}
   character(g, {s: {player, equipped, slot}, walk: 0})
 }
 

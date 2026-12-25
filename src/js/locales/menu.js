@@ -6,6 +6,10 @@ Main menu|Menu principale|Menu principal|Hauptmenü|Menú principal
 Language|Lingua|Langue|Sprache|Idioma
 Continue|Continua|Continuer|Fortsetzen|Continuar
 New Game|Nuova partita|Nouvelle partie|Neues Spiel|Nueva partida
+Choose your traveler|Scegli il personaggio|Choisis ton personnage|Wähle deine Figur|Elige tu personaje
+Boy|Ragazzo|Garçon|Junge|Chico
+Girl|Ragazza|Fille|Mädchen|Chica
+Both travelers have the same stats and abilities.|Entrambi hanno le stesse statistiche e abilità.|Les deux personnages ont les mêmes statistiques et capacités.|Beide Figuren haben dieselben Werte und Fähigkeiten.|Ambos personajes tienen las mismas estadísticas y habilidades.
 How to Play|Come si gioca|Comment jouer|Spielanleitung|Cómo jugar
 Navigate|Naviga|Naviguer|Navigieren|Navegar
 Select|Seleziona|Choisir|Auswählen|Seleccionar
