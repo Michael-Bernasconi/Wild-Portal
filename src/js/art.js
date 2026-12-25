@@ -1,7 +1,8 @@
 import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
-import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, limit, clamp} from './world.js'
+import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, workshops, limit, clamp} from './world.js'
 import {slots} from './game.js'
+import {abilities, fitted} from './rewards.js'
 import {drawAscent, drawChest} from './treasure.js'
 import {warnGuardian, guardianPose, strikeEffect, barrier} from './guardian.js'
 import {drawBolt, drawVolley, wandSprite, chargeTime} from './magic.js'
@@ -61,18 +62,36 @@ function portalSprite(color) {
   return c
 }
 
+// Convert a four-by-four sheet into source rectangles without rounding across cell boundaries.
+function iconGrid(names) {
+  const cells = {}
+  names.forEach((name, i) => {
+    cells[name] = [Math.floor(i % 4 * 313.5), Math.floor(Math.floor(i / 4) * 313.5), 313, 313]
+  })
+  return cells
+}
+
 // Load all sheets in parallel using source rectangles in pixels.
 export async function loadArt() {
-  const itemDefs = {}
-  const itemNames =
-    'fist axe pick sword berry wood stone armor pack craft map settings heart energy food sun'
-      .split(' ')
-  itemNames.forEach(
-    (name, i) => itemDefs[name] = [Math.floor(i % 4 * 313.5), Math.floor(i / 4) * 314, 313, 312])
+  const itemDefs = iconGrid([
+    'fist', 'axe', 'pick', 'sword', 'berry', 'wood', 'stone', 'armor',
+    'pack', 'craft', 'map', 'settings', 'heart', 'energy', 'food', 'sun'
+  ])
+  // The atlas follows campaign order, then the seven recipes and the cooking pot.
+  const rewardDefs = iconGrid([
+    'relic0', 'relic1', 'relic2', 'relic3', 'relic4', 'relic5', 'relic6', 'relic7',
+    'honey', 'meat', 'spice', 'herbs', 'mushroomDish', 'salt', 'fruit', 'pot'
+  ])
   caveArt.src = new URL('../assets/backgrounds/cave.png', import.meta.url)
   await Promise.all([
     caveArt.decode(),
     load('summit', {summit: [0, 0, 1536, 1024]}),
+    load('rewards', rewardDefs),
+    load('villages', iconGrid(worlds.flatMap((_, i) => ['weaponsmith' + i, 'armorer' + i]))),
+    load('workshops', {
+      astralMail: [8, 719, 370, 343], meal: [384, 702, 327, 360],
+      gold: [722, 732, 351, 299], relic: [1083, 710, 365, 356]
+    }),
     load('gear', {
       torch: [120, 17, 190, 389], copperMail: [450, 76, 354, 296],
       ironMail: [853, 77, 359, 304], copper: [37, 470, 348, 308],
@@ -284,11 +303,46 @@ function character(g, game) {
   }
 }
 
+// Preview the same character layers used in play without equipping or spending anything.
+export function drawPreview(canvas, equipped, slot) {
+  const g = canvas.getContext('2d')
+  g.imageSmoothingEnabled = false
+  g.clearRect(0, 0, canvas.width, canvas.height)
+  glow(g, 29, 26, 29, '#ffdb8044')
+  ellipse(g, 29, 44, 16, 3, '#101420')
+  const player = {x: 29, y: 44, face: 'front'}
+  character(g, {s: {player, equipped, slot}, walk: 0})
+}
+
+// A ring expands to the actual reach of the cast. Lasting powers orbit the traveler.
+function drawAbility(g, game, t) {
+  const {cast, player} = game.s
+  const pulse = game.pulse
+  g.save()
+  if (pulse) {
+    const color = gateFor(pulse.index).color
+    const radius = (abilities[pulse.index].radius || 55) * (1 - pulse.left * 2)
+    g.globalAlpha = pulse.left * 2
+    ellipse(g, pulse.x, pulse.y, radius, radius, color + '34')
+    g.strokeStyle = color
+    g.lineWidth = 2
+    g.stroke()
+  }
+  if (cast && abilities[cast.index].duration) {
+    const color = gateFor(cast.index).color
+    for (let i = 0; i < 6; i++) {
+      const angle = t * 4 + i * Math.PI / 3
+      mote(g, player.x + 19 * Math.cos(angle), player.y - 10 + 12 * Math.sin(angle), color, 1)
+    }
+  }
+  g.restore()
+}
+
 // Show the attack radius during wind-up and the health bar after damage.
 function creature(g, e, t, index) {
   const boss = e.type === 'boss', wolf = e.type === 'wolf'
   const w = boss ? 70 : wolf ? 42 : e.skin && e.skin !== 'slime' ? 31 : 22
-  const jump = e.moving ? round(Math.abs(Math.sin(t * 10)) * 4) : 0
+  const jump = e.moving && !(e.frozen > 0) ? round(Math.abs(Math.sin(t * 10)) * 4) : 0
   if (e.wind > 0 && !boss) {
     ellipse(g, e.x, e.y, wolf ? 28 : 23, wolf ? 28 : 23, '#dd2a3666')
     mote(g, e.x, e.y - w, '#ffb595', 1)
@@ -308,11 +362,15 @@ function creature(g, e, t, index) {
       ellipse(g, 0, -32, r, r, '#fffada')
     }
   }
-  if (e.hp < e.max || boss) {
+  if (e.frozen > 0) {
+    glow(g, 0, -w / 2, w, '#5bedffbb')
+    sprite(g, 'ice', 0, 2, w * 0.6)
+  }
+  if (e.hp < e.max || boss || e.guard) {
     const top = boss ? -83 : round(-w * 0.92 - 6), x = round(-w * 0.5)
     g.fillStyle = '#261e2d'
     g.fillRect(x, top, w, e.shield ? 9 : 5)
-    g.fillStyle = '#ff5054'
+    g.fillStyle = e.guard ? '#ffae42' : '#ff5054'
     g.fillRect(x + 1, top + 1, round((w - 2) * e.hp / e.max), 3)
     if (e.shield) {
       g.fillStyle = '#58eaff'
@@ -346,13 +404,15 @@ function lighting(g, s, scene, x, y, w, h, t) {
     }
     if (o.type === 'chest' && !o.opened) glow(mask, o.x, o.y - 12, 45, '#fff')
     if (o.type === 'fire') glow(mask, o.x, o.y - 10, 88, '#fff')
+    if (o.type === 'weaponsmith' || o.type === 'armorer') glow(mask, o.x, o.y - 29, 98, '#fff')
     if (o.type === 'portal') glow(mask, o.x, o.y - 48, 100, '#fff')
     if (o.type === 'exit') glow(mask, o.x, o.y, 90, '#fff')
   }
   // A torch in the backpack stays dark until its quick slot is selected.
   const p = s.player, lit = s.items.torch && slots[s.slot] === 'torch'
-  if (lit) {
-    const radius = 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
+  const lantern = s.world === 3 && fitted(s, 'ward')
+  if (lit || lantern) {
+    const radius = lantern ? 155 : 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
     glow(mask, p.x, p.y - 12, radius, '#fff')
     glow(mask, p.x, p.y - 12, radius * 0.7, '#fff')
   }
@@ -428,6 +488,7 @@ export function paint(g, game, t, fx) {
 
   if (boss?.impact > 0) strikeEffect(g, boss, index)
   lighting(g, game.s, scene, x, y, w, h, t)
+  if (game.pulse || game.s.cast) drawAbility(g, game, t)
   // Magic stays visible in the dark without lighting the entire surrounding area.
   for (const shot of game.bolts) {
     const color = shot.hostile ? gateFor(index).color : '#c575ff'
@@ -446,7 +507,9 @@ export function paint(g, game, t, fx) {
 
   for (const a of fx) {
     g.globalAlpha = clamp(a.life * 3, 0, 1)
-    if (a.text) {
+    if (a.icon) {
+      sprite(g, a.icon, a.x, a.y, 26)
+    } else if (a.text) {
       g.font = '700 11px system-ui, sans-serif'
       g.textAlign = 'center'
       g.lineWidth = 2
@@ -521,6 +584,8 @@ export function drawMap(canvas, s, full = false) {
     g.moveTo(px(0), py(0))
     g.lineTo(px(5), py(130))
     g.lineTo(px(130), py(491))
+    g.moveTo(px(80), py(laneY))
+    g.lineTo(px(workshops[1].x), py(laneY))
     g.moveTo(px(0), py(peakTrail(0)))
     for (let x = 20; x <= summit.x; x += 20) g.lineTo(px(x), py(peakTrail(x)))
   }
@@ -546,6 +611,8 @@ export function drawMap(canvas, s, full = false) {
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 
   for (const o of s.objects) {
+    if (o.type === 'weaponsmith' || o.type === 'armorer')
+      sprite(g, o.skin, px(o.x), py(o.y) + 3, full ? 27 : 21)
     if (o.type === 'chest' && !o.opened) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
     if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
   }

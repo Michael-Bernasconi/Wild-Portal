@@ -1,7 +1,11 @@
 import {Game, newGame, maxHP, day, timeString, quest, recipes, names, slots, defense, wandUnlocked} from './game.js'
+import {
+  abilities, abilityCooldown, fitted, fittings, weapons, dishes, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage
+} from './rewards.js'
 import {worlds, realm} from './realms.js'
-import {shrinesFor, clamp} from './world.js'
-import {loadArt, paint, drawMap, icons} from './art.js'
+import {guardCount} from './guardian.js'
+import {villageFor, shrinesFor, clamp} from './world.js'
+import {loadArt, paint, drawMap, drawPreview, icons} from './art.js'
 import {Controller} from './gamepad.js'
 import {GameAudio} from './audio.js'
 
@@ -99,6 +103,14 @@ function emit(type, data, extra) {
       (data === 2 ? ' • Longer dodge protection' : ' • Health and damage increased'))
   }
 
+  // Show the two rewards at the guardian's position as they enter the backpack.
+  if (type === 'reward') {
+    for (const dir of [-1, 1]) {
+      fx.push({icon: dir < 0 ? 'relic' + extra : 'gold', x: data.x + dir * 12,
+        y: data.y - 22, vx: dir * 8, vy: -32, life: 1.6})
+    }
+  }
+
   if (type === 'burst') {
     audio.play(['copper', 'iron'].includes(extra) ? 'stone' : extra)
     for (let i = 0; i < 14; i++)
@@ -186,6 +198,30 @@ function hud() {
   // Avoid replacing unchanged text on every frame.
   const label = (id, value) => {
     if ($(id).textContent !== value) $(id).textContent = value
+  }
+
+  // Only game time counts toward the remaining meal duration.
+  $('wallet').hidden = !s.relics.length
+  $('buff').hidden = !p.meal
+  $('bonuses').hidden = !p.meal && !s.relics.length
+  label('coins', String(s.coins))
+  if (p.meal) {
+    const seconds = Math.ceil(p.meal.left)
+    const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+    label('mealTime', mealBonus(p).name + ' ' + time)
+  }
+
+  // Keep the selected relic visible and count down only while the game runs.
+  const power = $('ability')
+  power.hidden = s.ability == null
+  if (!power.hidden) {
+    if (power.dataset.index !== String(s.ability)) {
+      power.dataset.index = s.ability
+      power.querySelector('img').src = icons['relic' + s.ability]
+      power.title = abilities[s.ability].name + ' • ' + abilities[s.ability].effect
+      power.setAttribute('aria-label', power.title)
+    }
+    label('cooldown', s.recovery ? Math.ceil(s.recovery) + 's' : '')
   }
 
   label('region', realm(s.world).name)
@@ -309,9 +345,123 @@ function summonOption() {
   const ready = items.crystal >= 3
   return '<button class="action summon' + (ready ? ' primary' : '') + '" data-action="summon"' +
     (ready ? '' : ' disabled') + '>' + img('portal' + world) +
-    '<span>Summon Boss<small>' + realm(world).guardian + '</small></span>' +
+    '<span>Summon Boss<small>' + realm(world).guardian + ' + ' + guardCount(world) + ' guards</small></span>' +
     '<b>' + img('crystal') + ' ' + items.crystal + '/3</b></button>' +
     (ready ? '' : btn('map', 'Find crystals on the map'))
+}
+
+// Keep resource requirements visible when an action is unavailable.
+function offer(id, icon, name, detail, cost, available) {
+  return '<button class="action offer" data-action="' + id + '"' + (available ? '' : ' disabled') +
+    '>' + img(icon) + '<span>' + name + '<small>' + detail + '</small></span><b>' + cost + '</b></button>'
+}
+
+// The soup icon is separate from the mushrooms growing on the forest floor.
+const mealIcon = key => key === 'mushroom' ? 'mushroomDish' : key
+
+// Meals can be eaten from either the campfire or the backpack.
+function mealList(s) {
+  const keys = Object.keys(dishes).filter(k => s.meals[k])
+  if (!keys.length) return ''
+  return '<h3>Prepared meals</h3>' + keys.map(k =>
+    offer('eat-' + k, mealIcon(k), dishes[k].name + ' ×' + s.meals[k], dishes[k].effect, 'Eat', true)
+  ).join('')
+}
+
+// Show ingredient stocks and keep a separate action for resting without cooking.
+function campMenu(s) {
+  return btn('rest', 'Rest by the fire • Restore HP') + mealList(s) +
+    '<h3>Cook for the road</h3><p>Each dish uses one ingredient and one berry. You have ' +
+    s.items.berry + (s.items.berry === 1 ? ' berry.' : ' berries.') +
+    ' Eat a serving for 40 HP, 50 hunger and a three-minute bonus. ' +
+    'A new meal replaces the active bonus.</p>' +
+    Object.entries(dishes).map(([k, dish]) => {
+      const count = s.ingredients[k] || 0
+      return offer('cook-' + k, mealIcon(k), dish.name, dish.effect + ' • ' + dish.ingredient +
+        ' ×' + count, 'Cook', count > 0 && s.items.berry > 0)
+    }).join('')
+}
+
+// Preview the real damage or protection change before spending gold.
+function workshopMenu(s, id) {
+  const arms = id === 'weaponsmith'
+  const gear = Object.keys(arms ? weapons : defense).filter(k => s.items[k])
+  const local = fittings[s.world], kind = arms ? 'edge' : 'ward'
+  const owned = fitted(s, kind)
+  const detail = arms ? '+' + local.power + ' damage with all weapons' : local.effect
+  let body = row(img('gold') + ' Gold', s.coins) +
+    '<h3>' + realm(s.world).name + ' exclusive</h3>' +
+    offer('fit-' + kind, 'relic' + s.world, local[kind], detail + ' in this world.',
+      owned ? 'Active' : local.cost + ' gold', !owned && s.coins >= local.cost) +
+    '<h3>Gear upgrades</h3><p>Defeat guardians to earn gold. Gear upgrades work in every world.</p>'
+  if (!gear.length) body += '<p>Craft ' + (arms ? 'a weapon' : 'armor') + ' to unlock upgrades here.</p>'
+  for (const k of gear) {
+    const level = s.upgrades[k] || 0, cost = upgradePrices[level]
+    const value = arms ? weaponDamage(s, k) : protection(s, k)
+    const unit = arms ? ' damage' : '% protection'
+    const next = cost ? ' → ' + (value + (arms ? 5 : 3)) : ''
+    body += offer('upgrade-' + k, k, names[k] + ' +' + level, value + next + unit,
+      cost ? cost + ' gold' : 'Max', cost != null && cost <= s.coins)
+  }
+  if (!arms && s.items.astralMail && !s.crowned) {
+    body += offer('crown', 'relic7', 'Crown Astral Mail', 'Requires the Astral Crown from the last guardian',
+      '+5% defense', s.relics.includes(forgeCount))
+  }
+  return body + btn('resume', 'Leave shop')
+}
+
+// Show the seven forging materials separately from the eighth guardian's crown.
+function relicMenu(s) {
+  return '<p>Forge Astral Mail in Crafting with the first seven relics. Bring the Astral Crown to any armorer to strengthen it.</p>' +
+    relics.map((name, i) => row(img('relic' + i) + ' ' + name, s.relics.includes(i) ?
+      ((i === forgeCount ? s.crowned : s.items.astralMail) ? 'Forged' : 'Collected') :
+      worlds[i].name)).join('') + btn('craft', 'Crafting', true) + btn('pack', 'Backpack')
+}
+
+// List powers in campaign order and keep the unlock condition visible for each one.
+function abilityMenu(s) {
+  return '<p>Equip one ability. Press F, hold LT and click RS, or tap its icon to cast. All powers share a ' +
+    abilityCooldown + '-second cooldown.</p>' + abilities.map((skill, i) => {
+      const owned = s.relics.includes(i), selected = s.ability === i
+      return offer('power-' + i, 'relic' + i, skill.name,
+        skill.effect + (owned ? '' : ' • Defeat ' + worlds[i].guardian),
+        selected ? 'Equipped' : owned ? 'Equip' : 'Locked', owned && !selected)
+    }).join('') + btn('pack', 'Backpack')
+}
+
+// The preview stays beside the scrolling list so long inventories never hide the traveler.
+function gearPanel(body) {
+  return '<div class="equipment"><aside id="preview">' +
+    '<canvas width="64" height="52" aria-label="Traveler preview"></canvas>' +
+    '<strong></strong><small></small></aside><div class="gear-list">' + body + '</div></div>'
+}
+
+// Use the same stats and sprite as the game, including local upgrades and the selected tool.
+function previewGear(button) {
+  const panel = $('preview')
+  if (!panel) return
+  const s = game.s, action = button?.dataset.action || ''
+  const key = button?.dataset.recipe || (['crown', 'forge'].includes(action) ? 'astralMail' :
+    action.replace(/^(wear|hold|upgrade)-/, ''))
+  const hand = weapons[key] || key === 'torch'
+  const slot = hand ? slots.indexOf(key) : s.slot
+  const suit = defense[key] ? key : s.equipped
+  const item = hand || defense[key] ? key : null
+  drawPreview(panel.querySelector('canvas'), suit, slot)
+  panel.querySelector('strong').textContent = item ? names[item] : 'Equipped'
+  const stats = []
+  if (suit) stats.push(protection(s, suit) + '% protection')
+  if (weapons[slots[slot]]) stats.push(weaponDamage(s, slots[slot]) + ' damage')
+  if (!item && !stats.length) stats.push(names[slots[slot]])
+  panel.querySelector('small').textContent = stats.join('\n')
+}
+
+// Pointer, keyboard and touch previews only inspect the highlighted item.
+for (const event of ['pointerover', 'pointerdown', 'focusin']) {
+  $('panel').addEventListener(event, e => {
+    const button = e.target.closest('button')
+    if (button) previewGear(button)
+  })
 }
 
 // Pause play and build the requested panel, optionally highlighting a recipe.
@@ -336,6 +486,27 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'fire':
+      title = img('pot') + 'Campfire'
+      body = campMenu(s)
+      break
+
+    case 'weaponsmith':
+    case 'armorer':
+      title = img(id + s.world) + (id === 'armorer' ? 'Armorer' : 'Weaponsmith')
+      body = workshopMenu(s, id)
+      break
+
+    case 'abilities':
+      title = img('relic') + 'Guardian abilities'
+      body = abilityMenu(s)
+      break
+
+    case 'relics':
+      title = img('relic') + 'Guardian relics'
+      body = relicMenu(s)
+      break
+
     case 'story': {
       const [chapter, line] = prologue[storyFrame]
       const lastFrame = storyFrame === prologue.length - 1
@@ -386,10 +557,11 @@ function show(id, focus) {
       body =
         '<p>Take the torch in Echo Cave and look for the chest before heading north. Mine copper and iron with a pickaxe. Change armor in the backpack.</p>' +
         '<p>Bring three crystals to a portal, open Crafting and choose Summon Boss. Break the blue shield and dodge the red attack zones. The shield returns once at half health. Defeat the guardian and stabilize the gate to unlock the next world.</p>' +
+        '<p>Cook creature drops at a campfire. Each guardian brings four or five guards and unlocks a power. Choose it under Backpack → Abilities. Find both shops on the map. Spend gold on local protection and weapon bonuses. Collect seven relics to forge Astral Mail for the final battle.</p>' +
         [
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
           ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
-          ['Quick slots', '1 – 9'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
+          ['Guardian ability', 'F'], ['Quick slots', '1 – 9'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
           ['Pause / Back', 'Esc']
         ].map(a => row(...a))
           .join('') +
@@ -397,7 +569,7 @@ function show(id, focus) {
         [
           ['Move', 'Left stick'], ['Sprint', 'LT / Hold LS'], ['Dodge', 'B'],
           ['Interact / Gather', 'A'], ['Attack', 'X / RT'], ['Switch gear', 'LB / RB'],
-          ['Backpack', 'Y'], ['Craft', 'D-pad ↑'], ['Eat berries', 'D-pad ↓'],
+          ['Guardian ability', 'LT + Press RS'], ['Backpack', 'Y'], ['Craft', 'D-pad ↑'], ['Eat berries', 'D-pad ↓'],
           ['Map / Pause', 'View / Menu'], ['Help', 'Press RS'], ['Navigate', 'D-pad / Left stick'],
           ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
         ].map(a => row(...a)).join('') +
@@ -408,13 +580,21 @@ function show(id, focus) {
     case 'pack':
       title = img('pack') + 'Backpack'
       body = row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
-        inventory.map(k => row(img(k) + names[k], bag[k])).join('') + '<p>Gear</p>' +
+        row(img('gold') + ' Gold', s.coins) + btn('relics', img('relic') + 'Guardian relics • ' +
+          s.relics.length + ' / ' + relics.length) +
+        btn('abilities', img('relic' + (s.ability ?? 0)) + 'Abilities • ' +
+          (abilities[s.ability]?.name || 'Locked')) +
+        (p.meal ? row(mealBonus(p).name, mealBonus(p).effect) : '') + mealList(s) +
+        '<h3>Materials</h3>' + inventory.map(k => row(img(k) + names[k], bag[k])).join('') +
+        Object.keys(dishes).filter(k => s.ingredients[k])
+          .map(k => row(dishes[k].ingredient, s.ingredients[k])).join('') + '<h3>Gear</h3>' +
         ['axe', 'pick', 'sword', 'torch', 'wand']
           .filter(k => bag[k])
-          .map(k => row(img(k) + names[k], slots[s.slot] === k ? 'Held' : 'Ready'))
+          .map(k => btn('hold-' + k, img(k) + names[k] + (s.upgrades[k] ? ' +' + s.upgrades[k] : '') +
+            (slots[s.slot] === k ? ' • Held' : ' • Equip')))
           .join('') +
         Object.keys(defense).filter(k => bag[k])
-          .map(k => btn('wear-' + k, img(k) + names[k] + ' • ' + defense[k] + '% • ' +
+          .map(k => btn('wear-' + k, img(k) + names[k] + ' • ' + protection(s, k) + '% • ' +
             (s.equipped === k ? 'Equipped' : 'Equip')))
           .join('') +
         (bag.berry ? btn('eat', 'Eat berries • +25 HP, +32 hunger') : '') +
@@ -427,6 +607,9 @@ function show(id, focus) {
       body = summonOption() + '<div class="materials">' +
         inventory.slice(0, 4).map(k =>
           '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
+        (s.relics.length && !bag.astralMail ?
+          offer('forge', 'astralMail', 'Astral Mail', '70% protection • Seven guardian relics',
+            forgeProgress(s) + ' / ' + forgeCount, forgeProgress(s) === forgeCount) : '') +
         Object.entries(recipes)
           .filter(([k]) => k !== 'wand' || wandUnlocked(s))
           .map(([k, [w, r, info, ore, cost]]) => {
@@ -445,6 +628,8 @@ function show(id, focus) {
       title = img('map') + region.name
       body = '<canvas id="atlas" width="434" height="434"></canvas>' + places +
         '<p>' + region.guide + '</p>' +
+        (s.world >= 0 ? row('Workshops', villageFor(s.world).hint + ' of spawn') +
+          '<p>Crossed swords mark the weaponsmith. Look for a shield above the armorer’s door.</p>' : '') +
         (s.world === -1 ? '' : '<p>You are the white arrow. Red dots mark hostile creatures.</p>' +
           btn('worlds', 'World travel'))
       break
@@ -478,11 +663,18 @@ function show(id, focus) {
           '</p>' + btn('travel-' + (s.world + 1), 'Enter ' + next.name, true)
         : '<p>The last star falls into place. Across the lake, the village bell answers. The path home is open, and the eight worlds are safe.</p>' +
           row('Gates restored', '8 / 8') + row('Days traveled', day(s))
-      body += btn('worlds', 'World travel') + btn('resume', 'Keep exploring')
+      body += row(img('relic' + s.world) + ' ' + relics[s.world], 'Collected') +
+        btn('abilities', 'Ability • ' + abilities[s.world].name) +
+        row(img('gold') + ' Gold balance', s.coins) +
+        (s.world === 6 && !bag.astralMail ? btn('craft', 'Forge Astral Mail') : '') +
+        (s.world === 7 && !s.crowned ? '<p>Bring the Astral Crown to any armorer.</p>' : '') +
+        btn('worlds', 'World travel') + btn('resume', 'Keep exploring')
       break
     }
   }
 
+  const preview = ['pack', 'craft', 'weaponsmith', 'armorer'].includes(id)
+  if (preview) body = gearPanel(body)
   $('panel').classList.toggle('story', id === 'story')
   $('panel').innerHTML =
     '<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">' +
@@ -490,6 +682,7 @@ function show(id, focus) {
   $('panel').scrollTop = 0
   $('titleMenu').inert = true
   $('overlay').hidden = false
+  if (preview) previewGear($('panel').querySelector('.chosen'))
   if (id === 'map') drawMap($('atlas'), s, true)
   if (usingPad) highlightChoice()
   // Enter activates the summon button when Crafting was opened at a ready gate.
@@ -531,6 +724,42 @@ function adjustAudio(id) {
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
   if (id.startsWith('travel-')) return game.travel(Number(id.slice(7)))
+  // Keep the shop or kitchen open after buying an upgrade or packing a meal.
+  if (id.startsWith('fit-') || id.startsWith('upgrade-') || id.startsWith('cook-') || id === 'crown') {
+    const done = id.startsWith('fit-') ? game.buyFitting(id.slice(4)) : id === 'crown' ? game.crownArmor() :
+      id.startsWith('cook-') ? game.cook(id.slice(5)) : game.upgrade(id.slice(8))
+    if (done) {
+      const top = $('panel').scrollTop
+      show(dialog)
+      const next = $('panel').querySelector('[data-action="' + id + '"]:enabled')
+      if (usingPad && next) {
+        $('panel').querySelector('.pad-focus')?.classList.remove('pad-focus')
+        next.classList.add('pad-focus')
+      }
+      previewGear(next || $('panel').querySelector('[data-action="' + id + '"]'))
+      $('panel').scrollTop = top
+      if (usingPad) $('panel').querySelector('.pad-focus')?.scrollIntoView({block: 'nearest'})
+    }
+    return
+  }
+  if (id.startsWith('eat-')) {
+    if (game.eatMeal(id.slice(4))) close()
+    return
+  }
+  if (id.startsWith('power-')) {
+    if (game.equipAbility(Number(id.slice(6)))) {
+      close()
+      toast(abilities[game.s.ability].name + ' equipped')
+    }
+    return
+  }
+  if (id.startsWith('hold-')) {
+    const item = id.slice(5)
+    game.select(slots.indexOf(item))
+    close()
+    toast(names[item] + ' equipped')
+    return
+  }
   if (id.startsWith('wear-')) {
     if (game.equipArmor(id.slice(5))) {
       close()
@@ -541,6 +770,14 @@ function action(id) {
   if (id === 'sound' || Object.hasOwn(audio.levels, id)) return adjustAudio(id)
 
   switch (id) {
+    case 'forge':
+      if (game.craft('astralMail')) close()
+      break
+
+    case 'rest':
+      if (game.rest()) close()
+      break
+
     case 'advance':
       if (++storyFrame < prologue.length) show('story')
       else close()
@@ -572,6 +809,11 @@ function action(id) {
       audio.play('save')
       toast('Game saved')
       break
+
+    case 'ability':
+      if (!game.useAbility()) toast(game.s.ability == null ? 'Defeat a guardian to unlock an ability' :
+        'Ready in ' + Math.ceil(game.s.recovery) + 's')
+      return
 
     case 'attack':
       game.attack()
@@ -653,6 +895,7 @@ const shortcuts = {
   KeyM: 'map',
   KeyH: 'help',
   KeyQ: 'dash',
+  KeyF: 'ability',
   Escape: 'settings'
 }
 
@@ -787,7 +1030,8 @@ function highlightChoice(step = 0) {
   const next = buttons[(index + step + buttons.length) % buttons.length]
   current?.classList.remove('pad-focus')
   next.classList.add('pad-focus')
-  if (step) next.scrollIntoView({block: 'nearest'})
+  previewGear(next)
+  next.scrollIntoView({block: 'nearest'})
 }
 
 // Cycling gear must never consume food or place buildings.
@@ -875,7 +1119,7 @@ function frame(timestamp) {
       a.life -= dt
       a.x += dt * a.vx
       a.y += dt * a.vy
-      if (!a.text) a.vy += dt * 180
+      if (!a.text && !a.icon) a.vy += dt * 180
     }
     fx = fx.filter(a => a.life > 0)
 

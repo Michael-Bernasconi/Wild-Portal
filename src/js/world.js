@@ -51,8 +51,28 @@ const routes = worlds.map((region, index) => {
 // Return the paths in gate, Sun, Star and Moon order.
 export const routesFor = index => routes[index]
 
+// Each village sits on the spawn side of its river. The sky shops share the central island.
+const villages = [
+  [184, 314, 'Southeast'], [-71, -157, 'North'], [148, -138, 'Northeast'],
+  [-71, -134, 'North'], [-326, -154, 'Northwest'], [-267, -169, 'Northwest'],
+  [91, -124, 'Northeast'], [-71, -109, 'North']
+].map(([x, y, hint], index) => {
+  const shops = ['weaponsmith', 'armorer'].map((type, i) =>
+    ({type, skin: type + index, x: x + i * 142, y, size: 126}))
+  const lane = y + 39
+  const path = [origin, {x: 0, y: lane}, {x, y: lane}, {x: x + 142, y: lane}]
+  return {shops, path, hint}
+})
+
+// Terrain, map markers, interaction and migration use the same door coordinates.
+export const villageFor = index => villages[index]
+export const workshops = villages[0].shops
+export const laneY = workshops[0].y + 39
+const allPaths = routes.map((paths, i) => i ? [...paths, villages[i].path] : paths)
+export const pathsFor = index => allPaths[index]
+
 // Cache the segment vectors used during terrain generation.
-const segments = routes.map(paths => paths.flatMap(path =>
+const segments = worlds.map((_, index) => pathsFor(index).flatMap(path =>
   path.slice(1).map((end, i) => {
     const {x, y} = path[i], dx = end.x - x, dy = end.y - y
     return {x, y, dx, dy, lengthSquared: dx * dx + dy * dy}
@@ -175,6 +195,7 @@ export function trail(x, y, index = 0) {
     return Math.sqrt(nearest)
   }
   const peak = x >= 0 && x <= summit.x ? Math.abs(y - peakTrail(x)) : Infinity
+  const lane = x >= 60 && x <= workshops[1].x + 12 ? Math.abs(y - laneY) : Infinity
   const west = Math.abs(y - 39 + clamp((x + 120) / 125, 0, 1) * 37 + Math.sin((x + 180) / 45) * 5)
   const north = Math.abs(
     x - (-60 + Math.sin(y / 69) * 39 + Math.cos(y / 28) * 6 + clamp((-y - 320) / 170, 0, 1) * 119))
@@ -182,7 +203,7 @@ export function trail(x, y, index = 0) {
     x - (Math.sin(y / 62) * 32 + Math.sin(y / 24) * 6 + clamp((y - 115) / 300, 0, 1) * 101))
   const portal = Math.abs(y + Math.sin(x / 70) * 21 + Math.cos(x / 30) * 4)
   return Math.min(
-    peak, x < 8 ? west : 999, y < -6 ? north : 999, y > 0 ? south : 999,
+    lane, peak, x < 8 ? west : 999, y < -6 ? north : 999, y > 0 ? south : 999,
     x > -10 && x < 119 ? portal : 999, Math.hypot(x, y) * 0.62,
     Math.hypot(x - gate.x, (y - gate.y) * 1.45) * 0.38)
 }
@@ -202,6 +223,8 @@ export const solidRadius = {
   sign: 5,
   tent: 14,
   chest: 12,
+  weaponsmith: 45,
+  armorer: 45,
   fire: 6,
   mountain: 21
 }
@@ -266,10 +289,30 @@ function moveToLand(point, local, index, center = point) {
       if (solidRadius[point.type] && (distance(local.checkpoint, {x, y}) < 28 ||
           (local.player && distance(local.player, {x, y}) < 28))) continue
       if (local.objects.some(o => o !== point && distance(o, {x, y}) <
-          (building ? 42 : (solidRadius[o.type] || 12) + 6))) continue
+          (building ? Math.max(42, (solidRadius[o.type] || 0) + 27) : (solidRadius[o.type] || 12) + 6))) continue
       Object.assign(point, {x, y})
       return
     }
+  }
+}
+
+// Clear the shop fronts on new and old maps without deleting camps or trapping a saved player.
+export function addWorkshops(local, index = 0) {
+  const {shops} = villageFor(index)
+  const existing = local.objects.filter(o => shops.some(h => h.type === o.type))
+  for (const shop of existing) shop.skin = shop.type + index
+  if (existing.length === shops.length) return
+
+  const inVillage = o => o.x > shops[0].x - 72 && o.x < shops[1].x + 74 &&
+    o.y > shops[0].y - 97 && o.y < shops[0].y + 107
+  const camps = local.objects.filter(o => inVillage(o) && (o.type === 'tent' || o.type === 'fire'))
+  local.objects = local.objects.filter(o => !inVillage(o))
+  local.objects.push(...shops.map(shop => ({...shop})), ...camps)
+  for (const camp of camps) {
+    if (shops.some(shop => distance(shop, camp) < 80)) moveToLand(camp, local, index)
+  }
+  for (const point of [local.player, local.checkpoint, ...local.enemies.flatMap(e => [e, e.home])]) {
+    if (point && shops.some(shop => distance(shop, point) < 50)) moveToLand(point, local, index)
   }
 }
 
@@ -485,5 +528,7 @@ export function makeWorld(seed, index = 0) {
     }
   }
   addChest(objects, index)
-  return {objects, enemies}
+  const local = {objects, enemies}
+  addWorkshops(local, index)
+  return local
 }

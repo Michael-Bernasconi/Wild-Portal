@@ -131,3 +131,30 @@ export function barrier(g, e, t) {
   }
   g.restore()
 }
+
+// The second half of the campaign adds a fifth guard to each formation.
+export const guardCount = index => index < 4 ? 4 : 5
+
+// Spread the escort around the gate. Try nearby angles if water, a camp or the
+// player blocks a spawn. Each guard keeps its own home, health and attack delay.
+export function summonGuards(game, region) {
+  const {world, player, enemies} = game.s
+  const count = guardCount(world)
+  for (let i = 0; i < count; i++) {
+    for (let step = 0; step < 96; step++) {
+      const angle = (i / count + 0.06 + step / 32) * Math.PI * 2
+      const radius = [105, 85, 125][Math.floor(step / 32)]
+      const home = {
+        x: Math.round(region.gate.x + Math.cos(angle) * radius),
+        y: Math.round(region.gate.y + Math.sin(angle) * radius)
+      }
+      if (!game.canStand(home, 9) || distance(player, home) < 60 ||
+          enemies.some(e => (e.guard || e.type === 'boss') && distance(e, home) < 40)) continue
+      const heavy = i % 2, type = heavy ? 'wolf' : 'slime'
+      const hp = 21 + world * 12 + heavy * (16 + world * 4) + i * 3
+      enemies.push({type, skin: region.fauna?.[heavy] || type, ...home, home,
+        guard: true, hp, max: hp, cool: 2.2 + i * 0.3, wind: 0, flash: 0})
+      break
+    }
+  }
+}

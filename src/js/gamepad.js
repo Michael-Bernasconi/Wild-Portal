@@ -85,7 +85,8 @@ export class Controller {
       input.interact = pressed('a')
       this.gathering = input.interact || (this.gathering && held.has('a'))
       input.gather = this.gathering
-      input.command = shortcuts[shortcutButtons.find(pressed)]
+      // LT modifies the right stick click, leaving both shoulder buttons for gear.
+      input.command = held.has('lt') && pressed('rs') ? 'ability' : shortcuts[shortcutButtons.find(pressed)]
     }
 
     this.held = held

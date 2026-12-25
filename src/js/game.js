@@ -1,13 +1,18 @@
 import {
   makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
-  clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent
+  clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
+  addWorkshops, villageFor
 } from './world.js'
 import {advanceBolt, bolt, chargeTime, volleyRange, wandAim} from './magic.js'
-import {insideStrike, prepareGuardian, impactDuration, windDuration} from './guardian.js'
+import {insideStrike, prepareGuardian, impactDuration, windDuration, summonGuards} from './guardian.js'
 import {worlds, realm, activeHazard} from './realms.js'
+import {
+  armor as defense, weapons, relics, forgeCount, forgeProgress, upgradePrices, grantReward,
+  abilities, activeAbility, abilityCooldown, fitted, fittings,
+  initRewards, drops, dishes, mealDuration, mealBonus, weaponDamage, protection
+} from './rewards.js'
 
-// Armor reduces incoming damage by the listed percentage.
-export const defense = {armor: 40, copperMail: 50, ironMail: 60}
+export {defense}
 
 // Keyboard shortcuts and controller cycling follow this order.
 export const slots = ['fist', 'axe', 'pick', 'sword', 'berry', 'fire', 'tent', 'torch', 'wand']
@@ -29,6 +34,7 @@ export const names = {
   armor: 'Ranger vest',
   copperMail: 'Copper mail',
   ironMail: 'Iron mail',
+  astralMail: 'Astral Mail',
   copper: 'Copper',
   iron: 'Iron',
   torch: 'Torch',
@@ -47,7 +53,7 @@ export const recipes = {
   copperMail: [3, 2, 'Reduce incoming damage by 50%.', 'copper', 4],
   ironMail: [4, 3, 'Reduce incoming damage by 60%.', 'iron', 6],
   torch: [2, 1, 'Hold to light your surroundings at night.'],
-  fire: [3, 3, 'Build here. Stay close to heal.'],
+  fire: [3, 3, 'Cook meals and rest to restore health.'],
   tent: [8, 4, 'Build here. Set a checkpoint and sleep until dawn.']
 }
 
@@ -72,13 +78,15 @@ const labels = {
   obelisk: 'Read inscription',
   crystal: 'Mine crystal',
   portal: 'Crafting → Summon Boss',
-  fire: 'Rest by fire',
+  fire: 'Cook or rest',
+  weaponsmith: 'Visit weaponsmith',
+  armorer: 'Visit armorer',
   tent: 'Sleep until dawn'
 }
 
 // Create the world and player state stored in a save.
 export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0) {
-  return {
+  const state = {
     seed,
     world,
     terrainVersion: 1,
@@ -95,10 +103,12 @@ export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0) {
     stage: 0,
     checkpoint: {x: 0, y: 8}
   }
+  initRewards(state)
+  return state
 }
 
 // Each level adds five points to the starting health bar.
-export const maxHP = p => 95 + p.level * 5
+export const maxHP = p => 95 + p.level * 5 + (mealBonus(p)?.health || 0)
 
 // The campaign clock stores elapsed minutes starting on day one.
 export const day = s => Math.floor(s.time / 1440) + 1
@@ -130,7 +140,8 @@ export function quest(s, usingPad = false) {
   return [
     ['Return to the gate', [region.gate.hint], ['Crafting → Summon Boss', usingPad ? '↑' : 'C']],
     ['The Guardian', [s.enemies.some(e => e.type === 'boss' && e.shield > 0) ?
-      'Break the blue shield' : 'Defeat ' + region.guardian.replace(/^The /, 'the ')]],
+      'Break the blue shield' : 'Defeat ' + region.guardian.replace(/^The /, 'the ')],
+      ['Guards remaining', String(s.enemies.filter(e => e.guard).length)]],
     ['One Last Step', ['Stabilize the portal']],
     [region.name + ' Restored', ['Travel or explore freely']]
   ][s.stage]
@@ -153,6 +164,7 @@ export class Game {
         state.objects.push(node)
       }
     }
+    initRewards(state)
     // Older saves still counted crystals in the backpack after opening a gate.
     if (state.stage > 0) state.items.crystal = 0
     // Migrate saved regions together, including camps left behind in earlier worlds.
@@ -161,6 +173,7 @@ export class Game {
       updatePortal(local, Number(index))
       if (!state.terrainVersion) updateGeography(local, Number(index))
       addChest(local.objects, Number(index))
+      if (Number(index) >= 0) addWorkshops(local, Number(index))
       for (const e of local.enemies) if (e.type === 'boss') prepareGuardian(e, Number(index))
     }
     state.terrainVersion ??= 1
@@ -169,6 +182,7 @@ export class Game {
     this.emit = emit
     this.hitTime = this.cool = this.invincible = this.dash = this.dashCool = 0
     this.walk = 0
+    this.pulse = null
     this.bolts = []
   }
 
@@ -197,6 +211,7 @@ export class Game {
     this.walk = this.cool = this.dash = this.hitTime = this.dashCool = 0
     this.invincible = 1
     this.bolts.length = 0
+    this.pulse = null
     this.emit('travel')
     return true
   }
@@ -235,7 +250,7 @@ export class Game {
       (!onMountain(pos.x, pos.y, this.s.world, radius) || onAscent(pos.x, pos.y)) &&
       !water(pos.x, pos.y, this.s.world) &&
       !this.s.objects.some(
-        o => solidRadius[o.type] && Math.abs(o.x - pos.x) < 48 &&
+        o => solidRadius[o.type] && Math.abs(o.x - pos.x) < solidRadius[o.type] + radius &&
           Math.hypot(o.x - pos.x, (o.y - pos.y) * 1.45) < solidRadius[o.type] + radius)
   }
 
@@ -353,10 +368,9 @@ export class Game {
       return this.message('A new dawn • Checkpoint saved')
     }
 
-    if (t === 'fire') {
-      p.hp = maxHP(p)
-      this.emit('sound', 'rest')
-      return this.message('Warmed up • Health restored')
+    if (t === 'fire' || t === 'weaponsmith' || t === 'armorer') {
+      if (this.nearby() === o) this.emit('panel', t)
+      return
     }
 
     if (this.cool > 0) return
@@ -392,9 +406,96 @@ export class Game {
     this.gain(kind === 'crystal' ? 30 : 8)
   }
 
+  // The campfire keeps its original healing action alongside the new recipes.
+  rest() {
+    if (this.nearby()?.type !== 'fire') return false
+    this.s.player.hp = maxHP(this.s.player)
+    this.emit('sound', 'rest')
+    this.message('Health restored')
+    return true
+  }
+
+  // Put cooked food in the backpack so it can be saved for a later fight.
+  cook(key) {
+    const s = this.s
+    if (this.nearby()?.type !== 'fire' || !dishes[key] || !s.ingredients[key] || !s.items.berry)
+      return false
+    s.ingredients[key]--
+    s.items.berry--
+    s.meals[key] = (s.meals[key] || 0) + 1
+    this.emit('sound', 'cook')
+    this.emit('save')
+    return true
+  }
+
+  // A new dish replaces the previous bonus, including any temporary extra health.
+  eatMeal(key) {
+    const s = this.s, p = s.player
+    if (!dishes[key] || !s.meals[key]) return false
+    const previousMax = maxHP(p)
+    s.meals[key]--
+    p.meal = {key, left: mealDuration}
+    const nextMax = maxHP(p)
+    p.hp = Math.min(nextMax, p.hp + 40 + Math.max(0, nextMax - previousMax))
+    p.food = Math.min(100, p.food + 50)
+    this.emit('sound', 'eat')
+    this.message(dishes[key].name + ' • ' + dishes[key].effect)
+    this.emit('save')
+    return true
+  }
+
+  // Check the door and price at purchase time, even if a stale menu sends the action.
+  buyFitting(kind) {
+    const s = this.s, offer = fittings[s.world]
+    const shop = kind === 'ward' ? 'armorer' : kind === 'edge' ? 'weaponsmith' : null
+    if (!offer || !shop || this.nearby()?.type !== shop || fitted(s, kind) || s.coins < offer.cost)
+      return false
+    s.coins -= offer.cost
+    s.fittings[kind].push(s.world)
+    this.emit('sound', 'upgrade')
+    this.emit('save')
+    return true
+  }
+
+  // Each smith can improve only owned equipment of the matching kind.
+  upgrade(key) {
+    const s = this.s, level = s.upgrades[key] || 0
+    const shop = weapons[key] ? 'weaponsmith' : defense[key] ? 'armorer' : null
+    const price = upgradePrices[level]
+    if (!shop || this.nearby()?.type !== shop || !s.items[key] ||
+        price == null || price > s.coins) return false
+    s.coins -= price
+    s.upgrades[key] = level + 1
+    this.emit('sound', 'upgrade')
+    this.emit('save')
+    return true
+  }
+
+  // The final guardian's crown is a separate upgrade, independent of gold levels.
+  crownArmor() {
+    const s = this.s
+    if (this.nearby()?.type !== 'armorer' || s.crowned ||
+        !s.items.astralMail || !s.relics.includes(forgeCount)) return false
+    s.crowned = true
+    this.emit('sound', 'crystal')
+    this.emit('save')
+    return true
+  }
+
   // Spend materials only after equipping gear or finding room to build.
   craft(key) {
-    const s = this.s, p = s.player, [wood, stone, , ore, cost] = recipes[key]
+    const s = this.s, p = s.player
+    // Keep the relic record as a trophy list. The suit can be forged only once.
+    if (key === 'astralMail') {
+      if (s.items.astralMail || forgeProgress(s) !== forgeCount) return false
+      s.items.astralMail = 1
+      s.equipped = key
+      this.emit('sound', 'crystal')
+      this.message('Astral Mail equipped')
+      this.emit('save')
+      return true
+    }
+    const [wood, stone, , ore, cost] = recipes[key]
     if (key === 'wand' && !wandUnlocked(s)) {
       this.message('Unlock the wand in Frost Reach')
       return false
@@ -423,6 +524,7 @@ export class Game {
           .find(
             a => distance(a, {x: 0, y: 8}) > size * 0.4 && this.canStand(a, size * 0.44) &&
               clearGround(a.x, a.y, s.world, size * 0.45) &&
+              !villageFor(s.world).shops.some(h => distance(a, {x: h.x, y: h.y + 39}) < 28 + size / 2) &&
               !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gateFor(s.world), a) > 90)
       if (!pos) {
         this.message('Find open ground to build')
@@ -486,7 +588,7 @@ export class Game {
       this.cool = 0.46
       this.castAngle = angle
       p.face = Math.cos(angle) < 0 ? 'left' : 'right'
-      this.bolts.push(bolt(p, angle, 26 + (p.level - 1) * 3))
+      this.bolts.push(bolt(p, angle, weaponDamage(this.s, 'wand')))
       this.emit('sound', 'cast')
       return
     }
@@ -497,13 +599,14 @@ export class Game {
     // Play one swing per attack, even if it misses or hits several enemies.
     this.emit('sound', slots[slot] === 'sword' ? 'sword' : 'swing')
 
-    const damage = ([10, 19, 15, 34][slot] ?? 10) + (p.level - 1) * 3
+    const damage = weaponDamage(this.s, slots[slot])
     for (const e of hits) this.hitEnemy(e, damage)
   }
 
   // Resolve shields, loot and guardian progress identically for melee and magic.
   hitEnemy(e, dmg) {
     const {enemies} = this.s
+    if (e.hp <= 0 || !enemies.includes(e)) return
     // Excess damage carries through the shield on the hit that breaks it.
     if (e.shield > 0) {
       const absorbed = Math.min(e.shield, dmg)
@@ -527,11 +630,19 @@ export class Game {
       this.gain(e.type === 'boss' ? 100 : 20)
       if (e.type === 'boss') {
         this.s.stage = 2
+        // The surviving escort disperses. Only guards actually defeated drop ingredients.
+        this.s.enemies = enemies.filter(enemy => !enemy.guard)
         this.emit('sound', 'fallen')
-        this.message(realm(this.s.world).guardian + ' has fallen')
+        const coins = grantReward(this.s, this.s.world)
+        this.emit('reward', e, this.s.world)
+        this.message(relics[this.s.world] + ' • +' + coins + ' gold • Unlocked ' + abilities[this.s.world].name)
+        this.emit('save')
       } else {
+        // Both common and elite creatures yield everything needed for one serving.
+        const key = drops[e.skin || e.type]
+        this.s.ingredients[key] = (this.s.ingredients[key] || 0) + 1
         this.s.items.berry++
-        this.message('+1 Wild berries')
+        this.emit('loot', e, '+1 ' + dishes[key].ingredient + ' • +1 berry')
       }
     }
   }
@@ -562,15 +673,48 @@ export class Game {
 
     // Keep the guardian beside the traveler so its health bar leaves the player visible.
     const home = guardianHome(s.world, s.player)
-    const hp = 320 + s.world * 110
+    const hp = 320 + s.world * 110 + 9 * s.world ** 2
     const guardian = {
       type: 'boss', skin: region.fauna?.[1] || 'boss', ...home, home, hp, max: hp,
       cool: 1, wind: 0, flash: 0
     }
     prepareGuardian(guardian, s.world)
     s.enemies.push(guardian)
+    summonGuards(this, region)
     this.emit('sound', 'awaken')
     this.message(region.guardian + ' awakens!')
+    this.emit('save')
+    return true
+  }
+
+  // Changing the selected relic never resets an active effect or its cooldown.
+  equipAbility(index) {
+    if (!abilities[index] || !this.s.relics.includes(index)) return false
+    this.s.ability = index
+    this.emit('sound', 'equip')
+    this.emit('save')
+    return true
+  }
+
+  // Resolve a single pulse against a snapshot, since one hit can remove several enemies.
+  useAbility() {
+    const s = this.s, p = s.player, skill = abilities[s.ability]
+    if (!skill || !s.relics.includes(s.ability) || s.recovery > 0) return false
+    s.recovery = abilityCooldown
+    s.cast = {index: s.ability, left: skill.duration || 0.6}
+    this.pulse = {x: p.x, y: p.y, index: s.ability, left: 0.5}
+    if (skill.energy) p.energy = 100
+    let healing = skill.heal || 0
+    if (skill.radius) {
+      for (const e of [...s.enemies]) {
+        if (distance(p, e) > skill.radius || !s.enemies.includes(e)) continue
+        if (skill.freeze) e.frozen = skill.freeze
+        if (skill.damage) this.hitEnemy(e, skill.damage)
+        healing += skill.drain || 0
+      }
+    }
+    p.hp = Math.min(maxHP(p), p.hp + healing)
+    this.emit('sound', 'crystal')
     this.emit('save')
     return true
   }
@@ -592,9 +736,10 @@ export class Game {
 
   // Armor and dodge protection apply to creatures and terrain hazards alike.
   damage(amount) {
-    if (this.invincible) return
+    if (this.invincible || activeAbility(this.s)?.immune) return
     const p = this.s.player
-    const dmg = Math.ceil(amount * (100 - (defense[this.s.equipped] || 0)) / 100)
+    const reduction = protection(this.s, this.s.equipped) + (mealBonus(p)?.guard || 0)
+    const dmg = Math.ceil(amount * (100 - reduction) / 100)
     p.hp -= dmg
     this.invincible = 0.6
     this.emit('damage', p, '−' + dmg)
@@ -607,23 +752,40 @@ export class Game {
     for (const k of ['cool', 'hitTime', 'invincible', 'dash', 'dashCool'])
       this[k] = Math.max(0, this[k] - dt)
 
+    // Pause effects with the game. A visual pulse is local to the current scene.
+    s.recovery = Math.max(0, s.recovery - dt)
+    if (s.cast && (s.cast.left -= dt) <= 0) delete s.cast
+    if (this.pulse && (this.pulse.left -= dt) <= 0) this.pulse = null
+    const ward = fitted(s, 'ward')
+
+    // Meal timers advance only during play and survive saving and world travel.
+    if (p.meal) {
+      p.meal.left -= dt
+      if (p.meal.left <= 0) {
+        delete p.meal
+        p.hp = Math.min(maxHP(p), p.hp)
+      }
+    }
+    const meal = mealBonus(p)
+    if (meal?.heal && p.hp > 0) p.hp = Math.min(maxHP(p), p.hp + meal.heal * dt)
     const length = Math.hypot(x, y)
     const fast = run && p.energy > 1 && length
     const region = realm(s.world)
     // The cave pauses hunger. Heat doubles it and frost increases the cost of sprinting.
-    const hunger = s.world === -1 ? 0 : s.world === 1 ? 2 : 1
+    const hunger = s.world === -1 ? 0 : s.world === 1 && !ward ? 2 : 1
     p.food = Math.max(0, p.food - dt * hunger * (fast ? 0.24 : 0.12))
     if (!p.food) p.hp -= dt * 1.6
     if (fast)
-      p.energy -= dt * (s.world === 2 ? 22 : 14)
+      p.energy -= dt * (s.world === 2 && !ward ? 22 : 14)
     else if (!this.cool && !this.dash)
-      p.energy = Math.min(100, p.energy + dt * 18)
+      p.energy = Math.min(100, p.energy + dt * 18 * (meal?.recovery || 1))
 
     if (this.dash)
       this.move(p, this.dx * dt * 240, this.dy * dt * 240)
     else if (length) {
       // Preserve partial stick travel and cap diagonal movement at full speed.
-      const speed = (fast ? 110 : 68) * dt / Math.max(1, length)
+      const boost = (meal?.speed || 1) * (activeAbility(s)?.speed || 1)
+      const speed = (fast ? 110 : 68) * boost * dt / Math.max(1, length)
       this.move(p, x * speed, y * speed)
       p.face = x ? (x > 0 ? 'right' : 'left') : y > 0 ? 'front' : 'back'
       this.walk += dt * (fast ? 17 : 12)
@@ -636,8 +798,8 @@ export class Game {
       // Test the center of the warning ring above the sprite's bottom anchor.
       if (region.hazard && o.type === region.hazard && !this.invincible &&
           distance({x: o.x, y: o.y - 15}, p) < 22 && activeHazard(o.type, s.time)) {
-        this.damage(12 + (s.world - 4) * 6)
-        if (o.type === 'acid') p.energy = Math.max(0, p.energy - 15)
+        this.damage((12 + (s.world - 4) * 6) * (ward ? 0.25 : 1))
+        if (!ward && o.type === 'acid') p.energy = Math.max(0, p.energy - 15)
       }
       if (o.flash > 0) o.flash -= dt
       if (o.type === 'fire' && distance(o, p) < 51) p.hp = Math.min(maxHP(p), p.hp + 10 * dt)
@@ -646,6 +808,10 @@ export class Game {
     this.updateBolts(dt)
     for (const e of s.enemies) {
       const d = distance(e, p), boss = e.type === 'boss', wolf = e.type === 'wolf'
+      if (e.frozen > 0) {
+        e.frozen -= dt
+        continue
+      }
       if (d > 350 && !e.cast) continue
       e.cool = Math.max(0, e.cool - dt)
       e.flash = Math.max(0, e.flash - dt)
@@ -676,9 +842,11 @@ export class Game {
             e.impact = impactDuration
             this.emit('sound', e.sweeping ? 'sword' : 'slam')
           }
-          if (boss ? insideStrike(e, p) : d < reach + 5)
-            this.damage((boss ? 28 : wolf ? 15 : 9) + s.world * (boss ? 5 : 3))
-          e.cool = boss ? 0.85 : 1.1
+          if (boss ? insideStrike(e, p) : d < reach + 5) {
+            const amount = (boss ? 28 : wolf ? 15 : 9) + s.world * (boss ? 5 : 3)
+            this.damage(ward && !boss && s.world === 0 ? amount / 2 : amount)
+          }
+          e.cool = (boss ? 0.85 : 1.1) - s.world * 0.035
         }
       } else if (boss && e.impact > 0) {
         // Keep the strike centered at the point where its warning appeared.
@@ -688,7 +856,7 @@ export class Game {
         e.aim = Math.atan2(p.y - e.y, p.x - e.x)
         e.flip = p.x > e.x
         this.emit('sound', 'charge')
-      } else if (d < (boss ? 260 : wolf ? 124 : 91)) {
+      } else if (d < (boss || e.guard ? 260 : wolf ? 124 : 91)) {
         if (d > reach - 5) {
           const speed = (boss ? 34 : wolf ? 49 : 25) * (1 + s.world * 0.06) * dt / d
           const a = (p.x - e.x) * speed, b = (p.y - e.y) * speed
@@ -696,6 +864,8 @@ export class Game {
           e.moving = true
           // Flying creatures can pursue the player across water and open sky.
           const flies = e.skin === 'starRay' || e.skin === 'shadowBat'
+          if (s.world >= 0 && villageFor(s.world).shops.some(h => Math.hypot(e.x + a - h.x, (e.y + b - h.y) * 1.45) < 49))
+            continue
           if (!onMountain(e.x + a, e.y + b, s.world) && (flies || !water(e.x + a, e.y + b, s.world))) {
             e.x += a
             e.y += b

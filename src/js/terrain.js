@@ -1,6 +1,6 @@
 import {worlds} from './realms.js'
 import {
-  shrinesFor, routesFor, islands, river, width, trail, bridgesFor, eastWest,
+  shrinesFor, routesFor, pathsFor, islands, river, width, trail, bridgesFor, eastWest,
   bankDistance, gateFor, random, clamp
 } from './world.js'
 
@@ -56,7 +56,7 @@ export function islandMask(g, px, py, scale) {
 // Project the same trail network onto terrain tiles and both map scales.
 export function traceRoutes(g, index, px, py) {
   g.beginPath()
-  for (const [start, ...points] of routesFor(index)) {
+  for (const [start, ...points] of pathsFor(index)) {
     g.moveTo(px(start.x), py(start.y))
     for (const point of points) g.lineTo(px(point.x), py(point.y))
   }

@@ -240,6 +240,7 @@ export class GameAudio {
 
       case 'stone':
       case 'craft':
+      case 'upgrade':
       case 'build':
         for (const delay of name === 'stone' ? [0] : [0, 0.13, 0.29]) {
           this.puff(4200, 780, 0.13, 0.34, delay)
@@ -252,6 +253,12 @@ export class GameAudio {
       case 'crystal':
         for (const [i, hz] of [587, 880, 1175, 1760, 2349].entries())
           this.tone(hz, hz, 1.15, 0.105, i * 0.055)
+        break
+
+      case 'cook':
+        this.puff(1700, 4100, 0.48, 0.2)
+        this.tone(195, 260, 0.12, 0.09)
+        this.tone(260, 390, 0.12, 0.12, 0.18)
         break
 
       case 'berry':
