@@ -61,11 +61,12 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 
 ### 2. Give each world its own story
 
-- [ ] Reveal one clue about the Keepers and the village bell after each restored gate. Let players reread clues in a story journal.
+- [x] Reveal one clue about the Keepers and the village bell after each restored gate. Let players reread clues in a story journal.
+- [x] Meet eight Keepers before and after restoring their gates and hear all ten companions describe the falling star.
 - [ ] Give each guardian a signature attack tied to its world. Start with moving sand traps for the Sand King and cracking ice for the Glacier Bear.
 - [ ] Add a hidden route and a one-time treasure chest to each of worlds 2–8. Give Sahara a chance to help players find them.
 - [ ] Add villagers with short, local quests that change after the guardian falls.
-- [ ] Illustrate the return to the lakeside village for both travelers. Include the companions the player recruited and offer **Keep exploring** after the scene.
+- [x] Illustrate the return to the lakeside village for both travelers. Include the companions the player recruited and offer **Keep exploring** after the scene.
 
 ### 3. Deepen companion relationships
 

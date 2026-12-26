@@ -16,6 +16,7 @@ Wild-Portal/
 │   │   └── style.css       Interface and responsive layouts
 │   ├── js/
 │   │   ├── main.js         Game loop, controls and menus
+│   │   ├── story.js        Prologue, Keepers, companion memories and ending
 │   │   ├── saves.js        Slot storage and story progress
 │   │   ├── i18n.js         Language selection and text formatting
 │   │   ├── locales/        Menu, story, equipment and companion translations
@@ -34,7 +35,7 @@ Wild-Portal/
 │   │   ├── terrain.js      Terrain rendering
 │   │   └── art.js          Sprites, effects and maps
 │   └── assets/
-│       ├── backgrounds/    Title, prologue and cave artwork
+│       ├── backgrounds/    Title, prologue, cave and homecoming artwork
 │       ├── fonts/          Local font and license
 │       └── sprites/        Character, environment and item sheets
 ├── server/index.js         Local HTTP server
@@ -49,3 +50,5 @@ Wild-Portal/
 Use English for the source text. Each row in `src/js/locales/` contains the English text followed by Italian, French, German and Spanish, separated by vertical bars. Use numbered placeholders for values that change during play. Pass dynamic feedback through `t()` and apply `localize()` to newly rendered menus.
 
 Slot 1 uses the existing `wild-portal-v1` local storage key. Slots 2 and 3 append `-2` and `-3`. Language selection uses `wild-portal-language` and stays independent of campaign state.
+
+The story journal stores conversation IDs in `state.tales`. It reads restored gates from the current world and archived regions, so earlier saves can show past chapters. The slot stores the current cinematic frame in `intro` or `ending`. Replaying the ending leaves the current world, inventory and rewards unchanged.

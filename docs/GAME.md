@@ -1,10 +1,12 @@
 # Wild Portal
 
-[Back to the README](../README.md) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Worlds](#worlds) · [Controls](#controls)
+[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Worlds](#worlds) · [Controls](#controls)
 
 ## Echo Cave
 
-When the village bell rings, a violet star answers. Eight stone rings pull you through the sky. You wake on the floor of a cave with a torch at your side. Somewhere above you, the bell is still ringing.
+Whenever fog rolled across the lake, Grandma rang the tower bell twice. *Where are you?* One shake of the little bell on your belt was enough to answer. *I’m here.*
+
+The morning the violet star falls, your bell goes silent. You wake in a cave beside a burning torch. Two faint rings drift in from outside.
 
 Choose **New Game**, pick a save slot and select **Boy** or **Girl**. Then choose a [class](#classes). Both travelers can play any class. Your traveler appears in the prologue, in the world and in equipment previews.
 
@@ -16,6 +18,16 @@ Advance through the four illustrated scenes with **Enter**, **Space** or Xbox **
 2. Collect the logs and break the rock in the cave, or harvest trees and rocks outdoors. Hold the interact button for repeated strikes.
 3. Craft a pickaxe from four wood and three stone. Orange veins yield copper and silver veins yield iron. Each deposit gives two units.
 4. Pick berries for health and hunger. A campfire heals you. A shelter sets a local checkpoint and lets you sleep until dawn.
+
+## The bell by the lake
+
+Follow the trail southeast of the Wildlands clearing. Look for the blue speech bubble near the workshops and press **E** or Xbox **A** to ask Mira who left the torch. Each world has a Keeper who remembers a different part of the morning the road broke. Visit again after restoring the gate to hear what has changed.
+
+Ask any of the ten companions **What did you hear when the star fell?** You can also ask your traveling companion at a campfire. These conversations are optional and leave your current quest in place.
+
+Open **Backpack → Story journal** to reread the opening, conversations and memories from restored gates. Earlier saves unlock the pages for gates you already restored.
+
+After stabilizing the eighth gate, follow the sound of the tower and choose **Ring once**. The reunion reflects your chosen traveler. Each friend you helped gets a moment in the closing story. Choose **Keep exploring** to continue playing or **Return to the lake** in the journal to replay the ending.
 
 ## Classes
 
