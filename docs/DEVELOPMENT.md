@@ -27,6 +27,7 @@ Wild-Portal/
 │   │   ├── training.js     Passive skills, rank costs and companion health
 │   │   ├── companions.js   Dialogues, side quests, followers and companion attacks
 │   │   ├── rewards.js      Relics, abilities, cooking bonuses and regional gear
+│   │   ├── gear.js         Equipment finishes, gemstone sockets and the Astral Crown
 │   │   ├── guardian.js     Boss attacks, guard formations and shield effects
 │   │   ├── magic.js        Wand targeting, projectile collisions and volley warnings
 │   │   ├── treasure.js     Chest sprites and the summit ladder

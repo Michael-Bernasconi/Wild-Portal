@@ -35,6 +35,7 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [x] Award gold, a unique relic and a usable ability for each guardian defeated.
 - [x] Forge Astral Mail from the first seven relics and upgrade it with the final guardian's crown.
 - [x] Add a weaponsmith and an armorer to every world, with equipment upgrades and regional bonuses.
+- [x] Change equipment textures with each upgrade and show the next finish in both workshops.
 - [x] Turn enemy drops into seven campfire meals with temporary bonuses.
 
 ### Companions and controls

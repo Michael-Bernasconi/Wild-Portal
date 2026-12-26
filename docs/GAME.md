@@ -176,6 +176,12 @@ Every world has a weaponsmith and an armorer. Check the map for the local pair o
 
 Each item has three upgrades costing 40, 70 and 100 gold. The upgrades stay with that item when you change equipment or worlds. A fully upgraded, crowned suit of Astral Mail reduces incoming damage by 84%.
 
+Each purchase changes the item you carry. Look for copper detailing at **+1**, blue metalwork at **+2** and gold trim with violet gems at **+3**. An active regional bonus changes the gem color to match the local portal. Wearing crowned Astral Mail also puts the crown on your traveler.
+
+![The four visual ranks of all seven weapons and tools and four suits of armor](screenshots/gear-ranks.png)
+
+In a workshop, highlight an upgrade to compare the current and next designs side by side. The traveler wears the current version until you buy the upgrade.
+
 Highlight a weapon, tool or armor in **Backpack**, **Crafting** or a workshop to preview it on the traveler. The preview shows its current stats. Select owned gear in the backpack to equip it.
 
 ![Previewing iron mail at the Frost Reach armorer](screenshots/gear-preview.png)
