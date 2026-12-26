@@ -18,6 +18,8 @@ Wild-Portal/
 │   │   ├── main.js         Game loop, controls and menus
 │   │   ├── story.js        Prologue, Keepers, companion memories and ending
 │   │   ├── towns.js        Outpost residents, walking routes and horses
+│   │   ├── cottage.js      Home ownership, construction stages, upgrades and garden
+│   │   ├── weather.js      Weather schedule, regional effects and particles
 │   │   ├── harvest.js      Regional crops, dawn regrowth, fruit dishes and potion recipes
 │   │   ├── saves.js        Slot storage and story progress
 │   │   ├── i18n.js         Language selection and text formatting

@@ -21,6 +21,9 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [x] Open with four illustrated scenes and wake the traveler in Echo Cave.
 - [x] Build eight worlds with distinct creatures, hazards, rivers, bridges, portal locations and portal colors.
 - [x] Add a climbable mountain in the Wildlands and treasure chests in Echo Cave and on Highcrest Peak.
+- [x] Give each world its own weather cycle, forecast and gameplay effects.
+- [x] Show the Wildlands cottage under construction and award the keys for defeating the Warden.
+- [x] Add a bed, a trophy shelf, a garden and companion switching through home upgrades.
 - [x] Add a day and night cycle, hunger, stamina, health, camps and checkpoints.
 - [x] Light the area around the traveler while they carry a torch.
 - [x] Add a minimap, regional maps and travel between unlocked worlds. Preserve each world's local progress.
@@ -79,7 +82,7 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [ ] Add campfire conversations that react to the current world, recent victories and the active companion.
 - [ ] Give each companion a unique reward for finishing their second personal quest.
 - [ ] Add **Follow**, **Stay** and **Regroup** commands for keyboard, touch and controller.
-- [ ] Give recruited friends a shared camp where players can meet them between journeys. Keep home-world switching available.
+- [ ] Let recruited friends walk around the lodge and talk to each other between journeys.
 
 ### 4. Prepare for a public release
 

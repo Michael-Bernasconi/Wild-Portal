@@ -1,6 +1,6 @@
 # Wild Portal
 
-[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Outposts](#outposts) · [Worlds](#worlds) · [Controls](#controls)
+[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Home](#your-home) · [Weather](#weather) · [Outposts](#outposts) · [Worlds](#worlds) · [Controls](#controls)
 
 ## Echo Cave
 
@@ -68,7 +68,7 @@ Each friend offers an optional side quest. Choose how to help or select **Maybe 
 
 ![Two ways to help Fenrir reunite his pack](screenshots/companion-dialogue.png)
 
-Choose **Travel with me** to invite your new friend, or **Wait for me here** to keep your current companion. One friend travels with you through portals and returns with you at checkpoints. To switch, visit the other companion's home world and speak to them between the workshops. Your previous companion returns home. Completed quests stay complete.
+Choose **Travel with me** to invite your new friend, or **Wait for me here** to keep your current companion. One friend travels with you through portals and returns with you at checkpoints. To switch, visit the other companion's home world and speak to them between the workshops. You can also invite any recruited friend from the level 3 lodge in the Wildlands. Your previous companion returns home. Completed quests stay complete.
 
 Open **Backpack → Companions** for the journal. **Map → World travel** takes you back to unlocked worlds. Companion abilities work automatically.
 
@@ -236,6 +236,39 @@ Each defeated guardian unlocks a power. The first equips automatically. Change i
 | The Rad Tusk | Leech Pulse | Deal 65 damage and recover 15 HP per target |
 | The Alpha Unit | Overdrive | Gain 40 attack for 8 seconds |
 | The Last Astral Stag | Supernova | Deal 220 damage in a wide area and recover all HP |
+
+## Your home
+
+Follow the southern path in the Wildlands, turn east at the workshops and walk past the armorer. A gold ring marks the construction site on both maps. The carpenter raises the frame after your first crystal and adds a roof after your second. The scaffolding stays up through the fight. Defeat **the Warden** to get the keys immediately, even before you stabilize the gate. If you already won that fight in an older save, the cottage is yours.
+
+Stand at the front step and press **E** or Xbox **A**. Your home displays the relics you have earned. Sleeping restores your health, food and stamina, heals your active companion and sets your checkpoint on the doorstep.
+
+| Home | Cost | New benefit |
+| --- | --- | --- |
+| Woodland cottage | First guardian victory | Bed and trophy shelf |
+| Garden cottage | 12 wood, 8 stone, 25 gold | Plant a fruit, flower or herb to grow three |
+| Travelers’ lodge | 20 wood, 12 stone, 4 iron, 60 gold | Harvest five per plant and switch between recruited companions |
+
+![Garden cottage with the materials for the next upgrade](screenshots/garden-cottage.png)
+
+Choose **Plant a cutting** to spend one fruit, flower or herb from any world. The garden holds one crop at a time. Return after the next 07:00 to harvest it, or sleep at home to advance to dawn. The crop waits for you while you travel. Its icon floats above the planter when it is ready.
+
+## Weather
+
+The label under the clock shows the current weather. Open the map with **M** or Xbox **View** for the active effect and the time of the next change. Each outdoor world alternates between clear skies and a local weather event. Weather follows the in-game clock, including overnight stays. Echo Cave is sheltered.
+
+| World | Event | Effect |
+| --- | --- | --- |
+| Wildlands | Rain | Hunger drains 25% slower |
+| Amber Dunes | Sandstorm | Movement speed drops by 12% |
+| Frost Reach | Blizzard | Sprinting costs 25% more stamina |
+| Nightfall | Night fog | Wild creatures detect you at 60% of their usual range. Guardians and guards keep their full range. |
+| Ember Caldera | Ashfall | Stamina regenerates 20% slower |
+| Fallout Marsh | Acid rain | Hunger drains 30% faster |
+| Neon Foundry | Ion storm | Guardian abilities recharge 50% faster |
+| Starfall Isles | Meteor shower | Recover 2 HP per second |
+
+The local armorer’s protection or an active Fen elixir cancels weather penalties. You still receive beneficial weather effects.
 
 ## Outposts
 

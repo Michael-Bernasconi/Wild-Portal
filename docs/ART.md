@@ -142,3 +142,17 @@ Row 2 left to right: pale icy blue pear with frost crystals, crystalline sky-blu
 Row 3 left to right: orange fiery ember peach with glowing gold crack, red flame-shaped fire lily with charcoal black leaves, lime green swamp melon with dark green stripes, bright chartreuse bioluminescent marsh fern with fiddlehead curls.
 Row 4 left to right: turquoise angular cyber fruit with a copper stem, electric blue neon iris with steel leaves, pale pink star-shaped starfruit, celestial pink and white lotus flower with golden center and leaves.
 Everything contained in its own grid cell with 10% margin on all sides. Genuine alpha transparency.
+
+### cottage.png
+
+Built-in ImageGen generated [cottage.png](../src/assets/sprites/cottage.png) using this prompt.
+
+Create one transparent landscape 3:2 PNG sprite atlas for a cozy detailed 16-bit pixel art fantasy RPG. Exactly SIX isolated sprites, in an absolutely regular THREE COLUMN by TWO ROW grid, each square cell contains the same front-facing woodland cottage at a successive stage of construction. Transparent gutters, fully isolated, centered in each cell with 9% clear padding on all sides. Consistent slightly elevated frontal view showing the roof and the front door, orthographic, horizontal front wall. Chunky square pixel clusters, bold dark espresso outlines, warm lit windows, silver stone foundation, rich dark timber beams, distinctive blue teal shingle roofs with a chimney and a small gold star above the doorway. Legible when downscaled to 110px. NO TEXT, symbols outside buildings, numbers, UI, characters, ground tiles, shadows outside footprint or background. Only the six individual buildings with their props on true transparent alpha.
+Top row left to right:
+1 a low rectangular gray stone foundation with four short wooden upright posts, stack of wooden planks, hammer and a sawhorse. NO ROOF.
+2 same construction much further along, upright tall timber framing with open triangular rafters but NO shingles and no walls, ladder and planks.
+3 nearly completed small timber cottage with partial teal shingles, exposed rafters, scaffolding, ladder and boards blocking the door. Clearly still under construction.
+Bottom row left to right:
+4 completed cozy tiny single gabled teal roof cottage, honey oak arched central door, warm glowing windows and lantern. No scaffolding.
+5 same cottage expanded with a small attached side wing, flowerboxes, flourishing herbs and fruit garden in planters, pretty gables.
+6 luxurious final big two-storey timber woodland lodge with multiple teal gables, dormers, ornate trim, planters and a little turret with a gold flag, shining gold star over the central door.
