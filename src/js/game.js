@@ -5,6 +5,7 @@ import {
 } from './world.js'
 import {classes, profile, signatures, canCraftWeapon} from './classes.js'
 import {Party, companions} from './companions.js'
+import {keepers} from './story.js'
 import {activeFriend, classBonus, friendBonus, friendMaxHP, rank, trainingPrices} from './training.js'
 import {advanceBolt, bolt, chargeTime, volleyRange, wandAim, wandRange} from './magic.js'
 import {insideStrike, prepareGuardian, impactDuration, windDuration, summonGuards} from './guardian.js'
@@ -318,6 +319,7 @@ export class Game {
 
   // Describe the action available at this stage or for this resource variant.
   prompt(o) {
+    if (o.type === 'keeper') return 'Talk to ' + keepers[this.s.world].name
     if (o.type === 'friend') return 'Talk to ' + companions[o.friendId].name
     if (o.type === 'objective') return companions[o.friendId].task
     if (o.type === 'portal') {
@@ -339,8 +341,8 @@ export class Game {
     }
     const s = this.s, p = s.player, o = target, t = o.type
 
-    if (t === 'friend') {
-      if (this.nearby() === o) this.emit('panel', 'friend')
+    if (t === 'friend' || t === 'keeper') {
+      if (this.nearby() === o) this.emit('panel', t)
       return
     }
     if (t === 'objective') return this.party.inspect(o)

@@ -1,12 +1,7 @@
 // English | Italian | French | German | Spanish
 export default `
-The Last Morning|L’ultimo mattino|Le dernier matin|Der letzte Morgen|La última mañana
-Every morning, I rang the bell by the lake. That day, a violet star answered.|Ogni mattina suonavo la campana sul lago. Quel giorno rispose una stella viola.|Chaque matin, je sonnais la cloche du lac. Ce jour-là, une étoile violette répondit.|Jeden Morgen läutete ich die Glocke am See. An jenem Tag antwortete ein violetter Stern.|Cada mañana tocaba la campana del lago. Aquel día respondió una estrella violeta.
 The Rift|La frattura|La faille|Der Riss|La grieta
-The sky tore open above the village. I heard our bell ringing back from the other side.|Il cielo si squarciò sopra il villaggio. Dall’altra parte sentii il rintocco della nostra campana.|Le ciel se déchira au-dessus du village. De l’autre côté, j’entendis résonner notre cloche.|Der Himmel über dem Dorf riss auf. Von der anderen Seite hörte ich unsere Glocke läuten.|El cielo se abrió sobre la aldea. Oí nuestra campana repicar desde el otro lado.
 Eight Gates|Otto portali|Huit portails|Acht Tore|Ocho portales
-Eight stone rings spun around me. A voice whispered, “Mend the gates and you can go home.”|Otto anelli di pietra mi giravano intorno. Una voce sussurrò «Ripara i portali e potrai tornare a casa».|Huit anneaux de pierre tournaient autour de moi. Une voix murmura « Répare les portails et tu pourras rentrer chez toi. »|Acht Steinringe kreisten um mich. Eine Stimme flüsterte „Repariere die Tore und du kannst nach Hause.“|Ocho anillos de piedra giraban a mi alrededor. Una voz susurró «Repara los portales y podrás volver a casa».
-Cold stone beneath my cheek. A torch at my side. Far above me, the faint sound of a bell.|Pietra fredda sotto la guancia. Una torcia al mio fianco. In alto, il debole suono di una campana.|La pierre froide sous ma joue. Une torche à mes côtés. Tout là-haut, le faible son d’une cloche.|Kalter Stein an meiner Wange. Eine Fackel neben mir. Hoch über mir klingt leise eine Glocke.|Piedra fría bajo mi mejilla. Una antorcha a mi lado. Allá arriba, el tenue sonido de una campana.
 Skip intro|Salta introduzione|Passer l’intro|Intro überspringen|Saltar intro
 Wake up|Svegliati|Se réveiller|Aufwachen|Despertar
 Next|Avanti|Suivant|Weiter|Siguiente
@@ -101,15 +96,12 @@ Enter {0}|Entra • {0}|Entrer • {0}|Betreten • {0}|Entrar • {0}
 You fell in battle|Sei caduto in battaglia|Vous êtes tombé au combat|Im Kampf gefallen|Has caído en combate
 You wake at your checkpoint. Your supplies and crystals are safe.|Ti risvegli al checkpoint. Rifornimenti e cristalli sono al sicuro.|Vous vous réveillez au point de contrôle. Vos réserves et cristaux sont intacts.|Du erwachst am Kontrollpunkt. Deine Vorräte und Kristalle sind sicher.|Despiertas en el punto de control. Tus suministros y cristales están a salvo.
 Try again|Riprova|Réessayer|Erneut versuchen|Reintentar
-The bell rings again|La campana suona ancora|La cloche résonne à nouveau|Die Glocke läutet wieder|La campana vuelve a sonar
 The rift closes. Through the gate you see {0}.|La frattura si chiude. Oltre il portale intravedi la prossima meta • {0}.|La faille se referme. Le portail révèle votre destination • {0}.|Der Riss schließt sich. Hinter dem Tor siehst du dein Ziel • {0}.|La grieta se cierra. El portal revela tu destino • {0}.
-The last star falls into place. Across the lake, the village bell answers. The path home is open, and the eight worlds are safe.|L’ultima stella torna al suo posto. Dall’altra sponda del lago risponde la campana del villaggio. La via di casa è aperta e gli otto mondi sono salvi.|La dernière étoile reprend sa place. De l’autre côté du lac, la cloche du village répond. Le chemin du retour est ouvert et les huit mondes sont sauvés.|Der letzte Stern findet seinen Platz. Vom anderen Seeufer antwortet die Dorfglocke. Der Heimweg ist frei und die acht Welten sind gerettet.|La última estrella vuelve a su lugar. Al otro lado del lago responde la campana de la aldea. El camino a casa está abierto y los ocho mundos están a salvo.
 Gates restored|Portali ripristinati|Portails restaurés|Reparierte Tore|Portales restaurados
 Days traveled|Giorni di viaggio|Jours de voyage|Reisetage|Días de viaje
 Keep exploring|Continua a esplorare|Continuer à explorer|Weiter erkunden|Seguir explorando
 Trail marker|Indicazioni|Panneau|Wegweiser|Señal
 Ancient inscription|Antica iscrizione|Inscription ancienne|Alte Inschrift|Inscripción antigua
-We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.|Eravamo i Custodi. Quando il velo tra i mondi iniziò a lacerarsi, sigillammo questo portale con tre luci.|Nous étions les Gardiens. Quand le voile entre les mondes se déchira, trois lumières nous servirent à sceller ce portail.|Wir waren die Hüter. Als der Schleier zwischen den Welten riss, versiegelten wir dieses Tor mit drei Lichtern.|Éramos los Custodios. Cuando el velo entre mundos se rasgó, sellamos este portal con tres luces.
 {0} guards this gate. Bring three crystals to the portal and choose Summon Boss in Crafting.|{0} protegge questo portale. Porta tre cristalli e scegli Creazione → Evoca boss.|{0} protège ce portail. Apportez trois cristaux et choisissez Fabrication → Invoquer le boss.|{0} bewacht das Tor. Bringe drei Kristalle und wähle Herstellung → Boss rufen.|{0} protege el portal. Trae tres cristales y elige Creación → Invocar jefe.
 View map|Vedi mappa|Voir la carte|Karte öffnen|Ver mapa
 Workshops|Botteghe|Ateliers|Werkstätten|Talleres

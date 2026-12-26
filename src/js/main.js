@@ -5,6 +5,7 @@ import {
 import {worlds, realm} from './realms.js'
 import {classes, profile, canCraftWeapon} from './classes.js'
 import {classSkills, friendSkills, friendMaxHP, rank, trainingPrices} from './training.js'
+import {prologue, keepers, voices, homecoming, restored} from './story.js'
 import {companions, progress, homeWorld, localFriends} from './companions.js'
 import {guardCount} from './guardian.js'
 import {villageFor, shrinesFor, clamp} from './world.js'
@@ -18,7 +19,8 @@ import {GameAudio} from './audio.js'
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
 const saves = new SaveSlots()
-const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'confirm', 'training']
+const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'confirm', 'training',
+  'keeper', 'journal', 'memory', 'voice', 'opening']
 let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = null
 let lastSaveOK = true
 
@@ -35,20 +37,17 @@ let stickX = 0, stickY = 0
 let atTitle = true
 let storyFrame = 0
 
-// Captions follow the four panels in reading order, starting at the top left.
-const prologue = [
-  ['The Last Morning', 'Every morning, I rang the bell by the lake. That day, a violet star answered.'],
-  ['The Rift', 'The sky tore open above the village. I heard our bell ringing back from the other side.'],
-  ['Eight Gates', 'Eight stone rings spun around me. A voice whispered, “Mend the gates and you can go home.”'],
-  ['Echo Cave', 'Cold stone beneath my cheek. A torch at my side. Far above me, the faint sound of a bell.']
-]
+const returnQuestion = 'The road is open again. What do you hear now?'
+const bellQuestion = 'What did you hear when the star fell?'
+const lastGate = worlds.length - 1
 
 // Previewing another adventure never redirects the current game's autosave.
 function save() {
   if (atTitle || activeSlot == null) return false
   lastSaveOK = saves.write(activeSlot, {
     state: game.s, sound: audio.enabled, levels: audio.levels,
-    intro: dialog === 'story' ? storyFrame : null
+    intro: dialog === 'story' ? storyFrame : null,
+    ending: dialog === 'ending' ? storyFrame : null
   })
   if (!lastSaveOK) toast('Storage unavailable • Progress is temporary')
   return lastSaveOK
@@ -117,7 +116,10 @@ function openSlot(index, classId = null) {
   pendingAvatar = null
   pendingClass = null
   const intro = fresh ? 0 : record.intro
-  enterWorld(Number.isInteger(intro) && prologue[intro] ? intro : null)
+  const ending = fresh ? null : record.ending
+  if (Number.isInteger(ending) && homecoming[ending] && restored(game.s, lastGate))
+    enterWorld(ending, 'ending')
+  else enterWorld(Number.isInteger(intro) && prologue[intro] ? intro : null)
 }
 
 // Relabel static controls from their English originals whenever the language changes.
@@ -160,13 +162,21 @@ function emit(type, data, extra) {
   if (type === 'travel') {
     enterWorld()
     const region = realm(game.s.world)
+    // Give the first conversation a signpost without adding a required quest.
+    if (game.s.world === 0 && !game.s.stage && !game.s.tales?.includes('keeper0'))
+      return toast(region.name + ' • Talk to ' + keepers[0].name + ' near the workshops')
     toast(game.s.world === 2 && !game.s.items.wand ? region.name + ' • Magic wand available in Crafting' : region.name)
     return
   }
 
   if (type === 'win') {
-    audio.play('win')
-    show('complete')
+    if (game.s.world === lastGate) {
+      storyFrame = 0
+      show('ending')
+    } else {
+      audio.play('win')
+      show('complete')
+    }
     save()
     return
   }
@@ -405,7 +415,7 @@ function showTitle() {
 }
 
 // Start or resume the adventure and restart its ambient sounds and music.
-function enterWorld(intro = null) {
+function enterWorld(intro = null, scene = 'story') {
   atTitle = false
   fx = []
   nextMap = now
@@ -421,11 +431,11 @@ function enterWorld(intro = null) {
   if (intro == null) close()
   else {
     storyFrame = intro
-    show('story')
+    show(scene)
     save()
   }
   audio.resetScene()
-  audio.play('start')
+  if (intro == null) audio.play('start')
   if (usingPad && audio.enabled && audio.context?.state !== 'running') {
     toast('Click or press a key to enable audio')
   }
@@ -474,7 +484,8 @@ function mealList(s) {
 
 // Show ingredient stocks and keep a separate action for resting without cooking.
 function campMenu(s) {
-  return btn('rest', 'Rest by the fire • Restore HP') + mealList(s) +
+  return btn('rest', 'Rest by the fire • Restore HP') +
+    (s.companion == null ? '' : btn('listen', img('friend' + s.companion) + bellQuestion)) + mealList(s) +
     '<h3>Cook for the road</h3>' + row(img('berry') + names.berry, s.items.berry) +
     '<p>Each dish uses one ingredient and one berry. Eat a serving for 40 HP, 50 hunger and a three-minute bonus. ' +
     'A new meal replaces the active bonus.</p>' +
@@ -568,7 +579,7 @@ function conversation(s, i, finished) {
       'How is it going? We can try a different plan if you like.'
   let body = '<div class="speaker">' + img('friend' + i) + '<div><strong>' +
     friend.name + '</strong><p>“' + line + '”</p></div></div>' +
-    '<p class="perk">' + perkText(s, i) + '</p>'
+    '<p class="perk">' + perkText(s, i) + '</p>' + btn('listen', bellQuestion)
   if (bond?.done) {
     if (active) body += '<p>' + active.name + ' will return to ' + worlds[homeWorld(s.companion)].name +
       '. You can always go back and ask them to join you again.</p>'
@@ -590,6 +601,63 @@ function conversation(s, i, finished) {
   if (bond?.route !== 'delivery')
     body += offer('reply-delivery', friend.item, friend.delivery, supplies, 'Deliver', true)
   return body + btn('resume', bond ? 'I’ll be back' : 'Maybe later', !!status && !status.ready)
+}
+
+// Only IDs are saved. Switching languages also translates previously heard conversations.
+function remember(key) {
+  const s = game.s
+  s.tales ??= []
+  if (!s.tales.includes(key)) {
+    s.tales.push(key)
+    save()
+  }
+}
+
+// Put the traveler's question and the speaker's answer in separate speech bubbles.
+function exchange(s, question, icon, name, answer) {
+  return '<div class="exchange"><div>' + img(s.player.avatar + '-portrait') +
+    '<p>' + question + '</p></div><div>' + img(icon) + '<div><strong>' + name +
+    '</strong><p>' + answer + '</p></div></div></div>'
+}
+
+// Restored gates unlock their entries even in saves from before the journal existed.
+function storyJournal(s) {
+  let body = '<p>Each restored gate adds a page. Look for the Keepers near the workshops.</p>' +
+    btn('opening', img(s.player.avatar + '-portrait') + 'Read the opening')
+  if (restored(s, lastGate)) body += btn('replay', img('portal7') + 'Return to the lake')
+  for (const [i, keeper] of keepers.entries()) {
+    if (i > s.unlocked) break
+    const name = worlds[i].name
+    body += '<div class="journal-chapter">' + btn('memory-' + i, img('keeper' + i) +
+      '<span>' + name + ' • ' + keeper.name + '</span>' + (restored(s, i) ? img('portal' + i) : '')) + '</div>'
+  }
+  return body + btn('pack', 'Backpack')
+}
+
+// Keep each region's witnesses together and avoid revealing a gate memory too early.
+function memoryPage(s, i) {
+  const keeper = keepers[i], open = restored(s, i)
+  let body = open ? '<p class="gate-memory">' + keeper.memory + '</p>' : ''
+  if (open || s.tales?.includes('keeper' + i))
+    body += exchange(s, keeper.question, 'keeper' + i, keeper.name, keeper.answer)
+  else body += '<p>Talk to ' + keeper.name + ' near the workshops</p>'
+  if (open && s.tales?.includes('return' + i))
+    body += exchange(s, returnQuestion, 'keeper' + i, keeper.name, keeper.after)
+  for (const id of localFriends(i)) {
+    if (s.tales?.includes('friend' + id) || s.bonds[id]?.done)
+      body += '<div class="journal-entry">' + img('friend' + id) + '<div><strong>' +
+        companions[id].name + '</strong><small>' + voices[id].heard + '</small></div></div>'
+  }
+  return body + btn('journal', 'Story journal')
+}
+
+// Only friends helped in this adventure visit the lakeside village.
+function homePage(s) {
+  const visits = voices.map((voice, i) => s.bonds[i]?.done ?
+    '<div class="journal-entry">' + img('friend' + i) + '<span>' + voice.visit + '</span></div>' : '').join('')
+  return '<p>“Who showed you the way?” Grandma asked. I started with the torch in the cave.</p>' +
+    visits + '<p class="gate-memory">The next morning, I hung a lantern by the pier. Someone else might need to find the way home.</p>' +
+    row('Gates restored', '8 / 8') + row('Days traveled', day(s))
 }
 
 // Compare the current bonus and the next rank. At the cap only the current value remains.
@@ -677,6 +745,8 @@ function show(id, focus) {
   $('tip').hidden = true
   if (id === 'death') audio.play('death')
   else if (id === 'obelisk') audio.play('portal')
+  else if (id === 'ending') audio.play(['portal', 'bellCall', 'bellAnswer'][storyFrame])
+  else if (id === 'story' && (storyFrame === 0 || storyFrame === 3)) audio.play('bellCall')
   else if (id !== 'complete') audio.play('select')
   const s = game?.s, p = s?.player, bag = s?.items
   let title = '', body = ''
@@ -691,6 +761,39 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'keeper': {
+      const keeper = keepers[s.world], key = 'keeper' + s.world
+      const after = s.stage === 3
+      title = keeper.name + ' • ' + region.name
+      body = exchange(s, after ? returnQuestion : keeper.question,
+        key, keeper.name, after ? keeper.after : keeper.answer) +
+        btn('journal', 'Story journal') + btn('resume', 'Back', true)
+      remember(after ? 'return' + s.world : key)
+      break
+    }
+
+    case 'voice':
+      title = companions[focus].name
+      body = exchange(s, bellQuestion, 'friend' + focus, title, voices[focus].heard) +
+        btn('resume', 'Back', true) + btn('journal', 'Story journal')
+      remember('friend' + focus)
+      break
+
+    case 'journal':
+      title = 'Story journal'
+      body = storyJournal(s)
+      break
+
+    case 'memory':
+      title = worlds[focus].name
+      body = memoryPage(s, focus)
+      break
+
+    case 'opening':
+      title = 'Two rings'
+      body = prologue.map(([, line]) => '<p>' + line + '</p>').join('') + btn('journal', 'Story journal')
+      break
+
     case 'friend': {
       const i = game.nearby().friendId
       title = companions[i].quest
@@ -738,6 +841,17 @@ function show(id, focus) {
         '<span>' + (storyFrame + 1) + ' / ' + prologue.length + '</span>' +
         (lastFrame ? '' : btn('resume', 'Skip intro')) +
         btn('advance', lastFrame ? 'Wake up' : 'Next', true) + '</div>'
+      break
+    }
+
+    // The player answers the tower personally. Both travelers share the first two views.
+    case 'ending': {
+      const [chapter, line] = homecoming[storyFrame]
+      const picture = storyFrame === 2 && p.avatar === 'girl' ? 3 : storyFrame
+      title = chapter
+      body = '<div class="story-image homecoming frame-' + picture + '"></div>' +
+        '<p>' + line + '</p><div class="story-controls"><span>' + (storyFrame + 1) + ' / ' +
+        homecoming.length + '</span>' + btn('advance', ['Next', 'Ring once', 'Continue'][storyFrame], true) + '</div>'
       break
     }
 
@@ -834,6 +948,7 @@ function show(id, focus) {
       body = row('Class', profile(p).name) + row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
         row(img('gold') + ' Gold', s.coins) + btn('relics', img('relic') + 'Guardian relics • ' +
           s.relics.length + ' / ' + relics.length) +
+        btn('journal', img('map') + 'Story journal') +
         btn('training', img(profile(p).weapon) + 'Training • ' + classSkills[p.classId].name) +
         btn('abilities', img('relic' + (s.ability ?? 0)) + 'Abilities • ' +
           (abilities[s.ability]?.name || 'Locked')) +
@@ -884,6 +999,8 @@ function show(id, focus) {
       body = '<canvas id="atlas" width="434" height="434"></canvas>' + places +
         '<p>' + region.guide + '</p>' +
         (s.world >= 0 ? row('Workshops', villageFor(s.world).hint + ' of spawn') +
+          '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
+          btn('journal', img('keeper' + s.world) + 'Story journal') +
           localFriends(s.world).map(i => btn('companions', img('friend' + i) + requestText(s, i))).join('') +
           '<p>Crossed swords mark the weaponsmith. Look for a shield above the armorer’s door.</p>' : '') +
         (s.world === -1 ? '' : '<p>You are the white arrow. Red dots mark hostile creatures.</p>' +
@@ -894,6 +1011,7 @@ function show(id, focus) {
       title = 'Trail marker'
       body =
         '<p>' + region.guide + '</p>' +
+        '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
         localFriends(s.world).map(i => '<p>' + requestText(s, i) + ' • ' +
           villageFor(s.world).hint + ' of spawn.</p>').join('') +
         places + btn('map', 'View map', true)
@@ -902,7 +1020,7 @@ function show(id, focus) {
     case 'obelisk':
       title = 'Ancient inscription'
       body =
-        '<p>“We were the Keepers. When the seams between worlds began to tear, we bound this gate with three lights.”</p>' +
+        '<p>“We are the Keepers. Three lights mend a broken gate. Two rings call a traveler. One answers.”</p>' +
         '<p>' + region.guardian + ' guards this gate. Bring three crystals to the portal and choose Summon Boss in Crafting.</p>'
       break
 
@@ -912,20 +1030,23 @@ function show(id, focus) {
         btn('resume', 'Try again', true)
       break
 
-    // The final guardian replaces the next destination with the story ending.
+    // Replaying the homecoming from an earlier world never moves the player or grants loot.
+    case 'home':
     case 'complete': {
-      const next = worlds[s.world + 1]
-      title = next ? region.name + ' restored' : 'The bell rings again'
+      const index = id === 'home' ? lastGate : s.world
+      const next = worlds[index + 1]
+      title = next ? region.name + ' restored' : 'That evening at the lake'
       body = next
-        ? '<p>The rift closes. Through the gate you see ' + next.name + '.</p><p>' + next.guide +
-          '</p>' + btn('travel-' + (s.world + 1), 'Enter ' + next.name, true)
-        : '<p>The last star falls into place. Across the lake, the village bell answers. The path home is open, and the eight worlds are safe.</p>' +
-          row('Gates restored', '8 / 8') + row('Days traveled', day(s))
-      body += row(img('relic' + s.world) + ' ' + relics[s.world], 'Collected') +
-        btn('abilities', 'Ability • ' + abilities[s.world].name) +
+        ? '<p class="gate-memory">' + keepers[index].memory + '</p><p>The rift closes. Through the gate you see ' +
+          next.name + '.</p><p>' + next.guide + '</p>' +
+          btn('travel-' + (index + 1), 'Enter ' + next.name, true)
+        : homePage(s)
+      body += row(img('relic' + index) + ' ' + relics[index], 'Collected') +
+        btn('abilities', 'Ability • ' + abilities[index].name) +
         row(img('gold') + ' Gold balance', s.coins) +
-        (s.world === 6 && !bag.astralMail ? btn('craft', 'Forge Astral Mail') : '') +
-        (s.world === 7 && !s.crowned ? '<p>Bring the Astral Crown to any armorer.</p>' : '') +
+        (index === 6 && !bag.astralMail ? btn('craft', 'Forge Astral Mail') : '') +
+        (index === lastGate && !s.crowned ? '<p>Bring the Astral Crown to any armorer.</p>' : '') +
+        (next ? '' : btn('replay', 'Return to the lake')) + btn('journal', 'Story journal') +
         btn('worlds', 'World travel') + btn('resume', 'Keep exploring')
       break
     }
@@ -934,7 +1055,7 @@ function show(id, focus) {
   const preview = ['pack', 'craft', 'weaponsmith', 'armorer'].includes(id)
   if (preview) body = gearPanel(body)
   $('panel').classList.toggle('save-picker', id === 'newSlots' || id === 'loadSlots')
-  $('panel').classList.toggle('story', id === 'story')
+  $('panel').classList.toggle('story', id === 'story' || id === 'ending')
   $('panel').innerHTML =
     '<button data-action="resume" class="close" aria-label="Close">×</button><h2 id="heading">' +
     title + '</h2>' + body
@@ -960,6 +1081,8 @@ function show(id, focus) {
   // Enter activates the summon button when Crafting was opened at a ready gate.
   else if (id === 'craft' && !focus) $('panel').querySelector('.summon:enabled')?.focus()
   if (focus) $('panel').querySelector('.chosen')?.scrollIntoView({block: 'nearest'})
+  // A long list of friends can put the first gamepad button below the story.
+  if (id === 'memory' || id === 'home' || id === 'complete') $('panel').scrollTop = 0
 }
 
 // Combine keyboard, touch and controller input into a single movement vector.
@@ -1008,6 +1131,11 @@ function action(id) {
   if (id.startsWith('class-')) {
     const classId = id.slice(6)
     if (dialog === 'class' && Object.hasOwn(classes, classId)) openSlot(pendingSlot, classId)
+    return
+  }
+  if (id.startsWith('memory-')) {
+    const index = Number(id.slice(7))
+    if (dialog === 'journal' && keepers[index] && index <= game.s.unlocked) show('memory', index)
     return
   }
   if (id.startsWith('reply-')) {
@@ -1073,12 +1201,30 @@ function action(id) {
       if (game.rest()) close()
       break
 
-    case 'advance':
-      if (++storyFrame < prologue.length) {
-        show('story')
+    case 'listen': {
+      const i = dialog === 'fire' ? game.s.companion : game.nearby()?.friendId
+      if (voices[i]) show('voice', i)
+      break
+    }
+
+    case 'replay':
+      if (!restored(game.s, lastGate)) return
+      storyFrame = 0
+      show('ending')
+      save()
+      break
+
+    case 'advance': {
+      const ending = dialog === 'ending'
+      if (++storyFrame < (ending ? homecoming : prologue).length) {
+        show(dialog)
+        save()
+      } else if (ending) {
+        show('home')
         save()
       } else close()
       break
+    }
 
     case 'boy':
     case 'girl':
@@ -1089,6 +1235,13 @@ function action(id) {
       break
 
     case 'resume':
+      if (dialog === 'voice') return show(game.nearby()?.type === 'fire' ? 'fire' : 'friend')
+      if (dialog === 'opening' || dialog === 'memory') return show('journal')
+      if (dialog === 'ending') {
+        show('home')
+        save()
+        return
+      }
       if (dialog === 'class') return show('hero')
       if (dialog === 'confirm' || dialog === 'hero') return show('newSlots')
       if (!atTitle && dialog === 'newSlots') return show('settings')
@@ -1224,7 +1377,7 @@ addEventListener('keydown', e => {
 
   // The game loop handles held keys independently of keyboard repeat speed.
   if (e.repeat) return
-  if (dialog === 'story' && (c === 'Enter' || c === 'Space')) {
+  if ((dialog === 'story' || dialog === 'ending') && (c === 'Enter' || c === 'Space')) {
     e.preventDefault()
     return action('advance')
   }

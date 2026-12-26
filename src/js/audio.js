@@ -196,6 +196,18 @@ export class GameAudio {
 
     const v = vary()
     switch (name) {
+      // The tower calls twice. The smaller brass bell answers with a single, higher strike.
+      case 'bellCall':
+      case 'bellAnswer': {
+        const tower = name === 'bellCall', hz = tower ? 326 : 816
+        for (const delay of tower ? [0, 0.78] : [0]) {
+          this.tone(hz, hz, 1.65, 0.13, delay)
+          this.tone(hz * 2.03, hz * 2.03, 0.9, 0.055, delay)
+          this.tone(hz * 3.74, hz * 3.74, 0.32, 0.026, delay)
+        }
+        break
+      }
+
       // The latch clicks just before the lid swings open.
       case 'chest':
         this.puff(3700, 900, 0.09, 0.4)

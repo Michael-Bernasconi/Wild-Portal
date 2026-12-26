@@ -457,3 +457,23 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   .classes canvas{width:62px}
   .classes strong{font-size:15px}
 }
+
+/* The return to the lake uses two shared scenes and one reunion per traveler. */
+.story-image.homecoming{background-image:url(../assets/backgrounds/homecoming.png)}
+#panel.story p{max-width:66ch;margin-inline:auto;text-wrap:pretty}
+#panel .gate-memory{border-left:3px solid var(--gold);background:#191d32;color:#ffdfa1;padding:12px 15px}
+.journal-chapter .action{justify-content:flex-start;text-align:left}
+.journal-chapter span{flex:1}
+.journal-chapter img:first-child{width:37px;height:48px}
+.exchange>div{display:flex;align-items:center;gap:14px;border:2px solid #495573;border-radius:6px;padding:12px;background:#151c30;margin-bottom:12px}
+.exchange>div:first-child{flex-direction:row-reverse;margin-left:20px;background:#264043;border-color:#528687}
+.exchange img{width:72px;height:94px}
+.exchange>div:first-child img{width:46px;height:46px}
+.exchange strong{color:var(--gold)}
+#panel .exchange p{margin:0;line-height:1.45}
+@media(max-width:500px){
+  .exchange img{width:50px;height:76px}
+  .exchange>div{padding:10px;gap:10px}
+  #panel:has(.exchange) h2{margin-inline:32px;text-wrap:balance}
+  .story-controls .action{padding:6px 8px}
+}

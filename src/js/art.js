@@ -93,6 +93,12 @@ export async function loadArt() {
       friend8: [289, 16, 352, 494], friend9: [893, 46, 332, 464],
       hammer: [169, 600, 256, 383], staff: [675, 534, 186, 469], dagger: [1158, 591, 162, 387]
     }),
+    load('keepers', {
+      keeper0: [98, 25, 282, 416], keeper1: [497, 20, 302, 421],
+      keeper2: [958, 20, 292, 421], keeper3: [1392, 17, 308, 424],
+      keeper4: [71, 455, 330, 426], keeper5: [510, 452, 304, 429],
+      keeper6: [959, 457, 285, 424], keeper7: [1387, 458, 304, 423]
+    }),
     load('companions', {
       friend0: [27, 9, 410, 418], friend1: [476, 17, 369, 400],
       friend2: [896, 52, 402, 375], friend3: [1317, 45, 457, 308],
@@ -439,7 +445,7 @@ function lighting(g, s, scene, x, y, w, h, t) {
     for (const o of scene) if (o.max && Math.hypot(o.x - p.x, o.y - p.y) < 210 + bonus)
       glow(mask, o.x, o.y - 15, 50, '#fff')
   }
-  for (const o of scene) if (o.type === 'friend' || o.type === 'objective')
+  for (const o of scene) if (o.type === 'friend' || o.type === 'objective' || o.type === 'keeper')
     glow(mask, o.x, o.y - 23, 72, '#fff')
   if (lit || lantern) {
     const radius = lantern ? 155 + bonus : 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
@@ -449,6 +455,21 @@ function lighting(g, s, scene, x, y, w, h, t) {
   mask.restore()
   g.drawImage(shadow, x, y)
   if (lit) glow(g, p.x, p.y - 12, 88, '#ffae3936')
+}
+
+// The blue speech bubble distinguishes story conversations from gold quest markers.
+function drawKeeper(g, s, o, t) {
+  const key = 'keeper' + s.world
+  sprite(g, key, o.x, o.y, o.size)
+  const y = round(o.y - o.size * sprites[key].height / sprites[key].width - 11 + Math.sin(t * 3))
+  g.fillStyle = '#14162b'
+  g.fillRect(o.x - 11, y - 7, 22, 14)
+  g.fillRect(o.x - 4, y + 6, 6, 4)
+  g.fillStyle = '#8ff4ff'
+  g.fillRect(o.x - 9, y - 5, 18, 10)
+  g.fillRect(o.x - 2, y + 5, 3, 3)
+  g.fillStyle = '#14162b'
+  for (const dx of [-6, -1, 4]) g.fillRect(o.x + dx, y - 1, 3, 3)
 }
 
 // Floating gold markers distinguish a new request, a task and a waiting ally.
@@ -549,6 +570,8 @@ export function paint(g, game, t, fx) {
     g.save()
     if (o === p)
       character(g, game)
+    else if (o.type === 'keeper')
+      drawKeeper(g, game.s, o, t)
     else if (o.type === 'friend' || o.type === 'objective' || o.type === 'follower')
       drawFriend(g, game.s, o, t)
     else if (o.max)
@@ -697,7 +720,10 @@ export function drawMap(canvas, s, full = false) {
   // Keep the quest markers visible after the nearby crystals are mined.
   for (const o of questActors(s)) {
     const x = px(o.x), y = py(o.y)
-    if (o.type === 'friend') {
+    if (o.type === 'keeper') {
+      ellipse(g, x, y, 11, 11, '#8ff4ff')
+      sprite(g, 'keeper' + s.world, x, y + 9, 15)
+    } else if (o.type === 'friend') {
       ellipse(g, x, y, 11, 11, '#ffe59a')
       sprite(g, 'friend' + o.friendId, x, y + 9, companions[o.friendId].home != null ? 15 : 21)
     } else {

@@ -135,6 +135,8 @@ export function questActors(s) {
       actors.push(clearSpot(s, {type: 'objective', friendId, x, y: y + 36, site, size: 22}, actors))
     }
   }
+  // The local Keeper waits on the weaponsmith's side, away from quest markers.
+  actors.push(clearSpot(s, {type: 'keeper', x: left.x + 23, y: left.y + 76, size: 30}, actors))
   return actors
 }
 

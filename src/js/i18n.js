@@ -3,6 +3,7 @@ import adventure from './locales/adventure.js'
 import equipment from './locales/equipment.js'
 import friends from './locales/friends.js'
 import training from './locales/training.js'
+import story from './locales/story.js'
 
 // The simulation and saves always use the same identifiers. Translate at the
 // display boundary so a change of language applies equally to older saves.
@@ -14,7 +15,7 @@ const originals = new WeakMap()
 
 // Each row holds the English message and its four translations. Numbered
 // placeholders allow a translation to change the order of dynamic values.
-for (const catalog of [menu, adventure, equipment, friends, training]) {
+for (const catalog of [menu, adventure, equipment, friends, training, story]) {
   for (const line of catalog.trim().split('\n')) {
     if (!line) continue
     const values = line.split('|'), source = values[0]
