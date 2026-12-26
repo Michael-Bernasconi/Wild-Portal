@@ -35,7 +35,11 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [x] Award gold, a unique relic and a usable ability for each guardian defeated.
 - [x] Forge Astral Mail from the first seven relics and upgrade it with the final guardian's crown.
 - [x] Add a weaponsmith and an armorer to every world, with equipment upgrades and regional bonuses.
+- [x] Expand all eight worlds with outposts, walking residents, alchemists, potions and inns.
+- [x] Ride four regional horses, upgrade their saddles and gallop with the sprint controls.
 - [x] Change equipment textures with each upgrade and show the next finish in both workshops.
+- [x] Gather regional fruit and herbs, cook eight fruit dishes and sleep until dawn at a campfire.
+- [x] Brew eight regional elixirs and track the 80 plants for Celeste’s Eightfold elixir.
 - [x] Turn enemy drops into seven campfire meals with temporary bonuses.
 
 ### Companions and controls

@@ -1,6 +1,6 @@
 # Wild Portal
 
-[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Worlds](#worlds) · [Controls](#controls)
+[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Outposts](#outposts) · [Worlds](#worlds) · [Controls](#controls)
 
 ## Echo Cave
 
@@ -17,7 +17,7 @@ Advance through the four illustrated scenes with **Enter**, **Space** or Xbox **
 1. Press **E** or Xbox **A** to take the torch. Walk north into the daylight to enter the Wildlands. The cave remains open south of the clearing.
 2. Collect the logs and break the rock in the cave, or harvest trees and rocks outdoors. Hold the interact button for repeated strikes.
 3. Craft a pickaxe from four wood and three stone. Orange veins yield copper and silver veins yield iron. Each deposit gives two units.
-4. Pick berries for health and hunger. A campfire heals you. A shelter sets a local checkpoint and lets you sleep until dawn.
+4. Pick berries, fruit and herbs. A campfire lets you cook, rest or sleep until dawn. Sleeping in a shelter also sets your checkpoint.
 
 ## The bell by the lake
 
@@ -126,11 +126,32 @@ Walk up to a chest and press **E**, Xbox **A** or tap **Open chest**. The suppli
 - **Echo Cave** has a chest northwest of the torch with three berries and two wood.
 - **Highcrest Peak** lies in the northeast corner of the Wildlands. Take the eastern branch of the north trail, line up with the rope ladder and walk up to the snow shelf. The chest contains four iron, two copper and three berries. Walk down the ladder to return.
 
+## Gathering fruit and herbs
+
+Open the map with **M** or Xbox **View** and look for fruit and flowers near the clearing, ruins and outpost. Walk up to a plant and press **E** or Xbox **A**. Each patch gives two items. Its map icon disappears until the plant grows back at **07:00**, even if you leave that world.
+
+Open **Backpack → Harvest** with **B** or Xbox **Y** to check your herbs or eat fresh fruit for 10 HP and 20 food. Keep a pair of the same fruit for a meal, or bring them to the local alchemist with two matching herbs.
+
+| World | Fruit | Herb or flower | Campfire dish | Three-minute bonus |
+| --- | --- | --- | --- | --- |
+| Wildlands | Orchard apple | Dawn daisy | Baked apples | +15 maximum HP |
+| Amber Dunes | Prickly pear | Sun lily | Cactus jam | +12% speed |
+| Frost Reach | Frost pear | Snowbell | Poached pears | +50% stamina recovery |
+| Nightfall | Dusk plum | Moon orchid | Plum broth | Heal 1 HP per second |
+| Ember Caldera | Ember peach | Fire lily | Grilled peaches | +6 attack |
+| Fallout Marsh | Marsh melon | Glow fern | Melon stew | +5 percentage points of damage reduction |
+| Neon Foundry | Circuit fruit | Neon iris | Spark jelly | +50% stamina recovery |
+| Starfall Isles | Skyfruit | Star lotus | Skyfruit pie | +20 maximum HP and +5 attack |
+
 ## Campfire cooking
 
-Every regular enemy drops one ingredient and one berry. Build a campfire outdoors with **3 wood and 3 stone**. Stand next to it and press **E** or Xbox **A**. Select **Cook** to pack a meal, then **Eat** at the fire or from your backpack. Resting still restores your health and costs no ingredients.
+Build a campfire outdoors with **3 wood and 3 stone**. Stand next to it and press **E** or Xbox **A**.
 
-A serving restores 40 HP and 50 hunger. Its bonus lasts three minutes of gameplay. Eating a new meal replaces the previous bonus. The timer pauses in menus and resumes when you reload.
+- **Sleep until dawn** advances to the next 07:00 and restores your health, your companion’s health and your stamina. Your checkpoint stays where it was.
+- **Rest by the fire** heals both travelers immediately and leaves the clock alone.
+- **Cook** packs a serving to eat at the fire or from your backpack. Two matching fruits make a dish that restores 25 HP and 60 food. You can cook fruit from any world.
+
+Every regular enemy drops one ingredient and one berry. Cook these together for 40 HP and 50 food. All meals grant a bonus for three minutes of gameplay. Eating a new meal replaces the previous bonus. The timer pauses in menus and resumes when you reload.
 
 | Dish | Ingredient plus one berry | Creatures | Bonus |
 | --- | --- | --- | --- |
@@ -216,6 +237,64 @@ Each defeated guardian unlocks a power. The first equips automatically. Change i
 | The Alpha Unit | Overdrive | Gain 40 attack for 8 seconds |
 | The Last Astral Stag | Supernova | Deal 220 damage in a wide area and recover all HP |
 
+## Outposts
+
+The eight outdoor maps now span 2,100 units on each side. Look for two houses at the end of a new road on **M** or Xbox **View**. The first pair of workshops still sells equipment upgrades. The outlying square has an alchemist and either an inn or a stable. Walk up to the shopkeeper or the door and press **E** or Xbox **A**. A third resident walks around the square and has a different story after the gate opens.
+
+![Clover and the two houses in Fallout Marsh](screenshots/marsh-stable.png)
+
+| World | Outpost from spawn | Second house | Horse |
+| --- | --- | --- | --- |
+| 1 · Wildlands | Southeast, past the workshops | Inn | — |
+| 2 · Amber Dunes | North, between the workshops | Stable | Saffron |
+| 3 · Frost Reach | East | Inn | — |
+| 4 · Nightfall | West | Stable | Midnight |
+| 5 · Ember Caldera | East, across the bridge | Inn | — |
+| 6 · Fallout Marsh | Northwest, between the workshops | Stable | Clover |
+| 7 · Neon Foundry | North, along the west bank | Inn | — |
+| 8 · Starfall Isles | Southeast, across the causeway | Stable | Comet |
+
+### Potions and inns
+
+Every outpost has an alchemist at the flask sign. Bring **two local fruits and two local herbs or flowers** for the specialty of that world. Each lasts **90 seconds**. Potions travel through portals. Drink one from your **Backpack** to combine it with your current meal.
+
+| Alchemist | World | Elixir | Effect |
+| --- | --- | --- | --- |
+| Fern | Wildlands | Briar | Heal 4 HP per second |
+| Rafi | Amber Dunes | Oasis | +40% speed and no hunger loss |
+| Siv | Frost Reach | Glacier | Sprint for free and recover stamina three times as fast |
+| Rune | Nightfall | Moon | Light the night and gain 25 attack |
+| Cora | Ember Caldera | Cinder | +40 attack |
+| Moss | Fallout Marsh | Fen | Ignore terrain hazards and heal 3 HP per second |
+| Zia | Neon Foundry | Flux | Recharge abilities three times as fast and gain 20 attack |
+| Celeste | Starfall Isles | Starlight | +25 attack and 35% less damage taken |
+
+All eight alchemists also make these berry tonics. Only one timed drink can be active at once. Heart and Wind work instantly, even during another effect.
+
+| Tonic | Berries | Effect |
+| --- | ---: | --- |
+| Heart | 3 | Recover up to 80 HP |
+| Wind | 2 | Refill stamina |
+| Stone | 5 | Reduce incoming damage by 30% for 45 seconds |
+
+### Eightfold elixir
+
+Bring **10 of each of the eight herbs or flowers** to Celeste southeast of spawn in Starfall Isles. Check **Backpack → Harvest** to find missing plants. You need 80 in total, and extra plants from one world cannot cover a shortage in another. Brewing consumes exactly ten of each.
+
+Drinking the elixir fully heals you and your companion, refills food and stamina, and makes your ability available immediately. For **180 seconds** you gain 65 attack, take half damage and heal 6 HP per second. It can replace an active weaker drink.
+
+![Celeste checking all eight ingredients in Starfall Isles](screenshots/alchemist.png)
+
+### Inns
+
+An inn offers a free stay until dawn. It heals you and your companion, restores stamina and sets your checkpoint outside. Buy **Hearty breakfast** once per inn for 25 gold to add 5 permanent max HP, up to 20 across all four inns.
+
+### Riding
+
+Visit the horseshoe sign or the horse and choose **Ride** for free. Press **R** to dismount or call that horse again. The same action is in **Backpack** on touchscreens and Xbox. Hold **Shift** while moving to sprint on foot or gallop in the saddle. The **Trail saddle** costs 25 gold per stable and increases local riding speed by 15%.
+
+Saving in the saddle keeps you mounted. Changing worlds or falling in battle dismounts you. Your horse and saddle remain available when you return to their world.
+
 ## Worlds
 
 Open the map with **M** or Xbox **View**. The ring matches the color of the local portal. The sign near the starting point also gives directions. Mine one crystal at each of the three ruins. Prepare a weapon, armor and berries, then return to the portal.
@@ -271,7 +350,8 @@ If you start with a controller and hear nothing, click the game or press a keybo
 
 | Action | Controls |
 | --- | --- |
-| Move, sprint, dodge | WASD or arrow keys, Shift, Q |
+| Move, sprint or gallop, dodge | WASD or arrow keys, hold Shift, Q |
+| Call horse or dismount | R or Backpack after the first ride |
 | Gather and interact | E or click a nearby object |
 | Attack | Space or click |
 | Guardian ability | F or tap the equipped relic |
@@ -287,7 +367,8 @@ Connect the controller, focus the game tab and press a button. The game switches
 
 | Action | Xbox controls |
 | --- | --- |
-| Move, sprint | Left stick, hold LT or click and hold the left stick |
+| Move, sprint or gallop | Left stick, hold LT or click and hold the left stick |
+| Call horse or dismount | Y, select the horse, press A |
 | Interact, gather | A, hold to gather |
 | Attack, dodge | X or RT to attack, B to dodge |
 | Guardian ability | Hold LT and click RS |
