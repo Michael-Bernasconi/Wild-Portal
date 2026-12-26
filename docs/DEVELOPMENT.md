@@ -18,9 +18,14 @@ Wild-Portal/
 │   │   ├── main.js         Game loop, controls and menus
 │   │   ├── story.js        Prologue, Keepers, companion memories and ending
 │   │   ├── towns.js        Outpost residents, walking routes and horses
+│   │   ├── equipment.js    Difficulty settings, equipment bonuses and rank costs
+│   │   ├── fieldMenus.js   Loadout, inventory, fishing and trade menus
+│   │   ├── survival.js     Fishing, trading, storage, beekeeping and night hunts
+│   │   ├── room.js         Cottage movement and furniture interactions
 │   │   ├── cottage.js      Home ownership, construction stages, upgrades and garden
 │   │   ├── weather.js      Weather schedule, regional effects and particles
 │   │   ├── harvest.js      Regional crops, dawn regrowth, fruit dishes and potion recipes
+│   │   ├── materials.js    Regional wood and stone, sale prices and reinforcement costs
 │   │   ├── saves.js        Slot storage and story progress
 │   │   ├── i18n.js         Language selection and text formatting
 │   │   ├── locales/        Menu, story, equipment and companion translations

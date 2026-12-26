@@ -1,6 +1,6 @@
 # Wild Portal
 
-[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Home](#your-home) · [Weather](#weather) · [Outposts](#outposts) · [Worlds](#worlds) · [Controls](#controls)
+[Back to the README](../README.md) · [Story](#the-bell-by-the-lake) · [Classes](#classes) · [Companions](#companions) · [Training](#training) · [Gear](#gear) · [Survival](#survival) · [Home](#your-home) · [Weather](#weather) · [Outposts](#outposts) · [Worlds](#worlds) · [Controls](#controls)
 
 ## Echo Cave
 
@@ -8,7 +8,7 @@ Whenever fog rolled across the lake, Grandma rang the tower bell twice. *Where a
 
 The morning the violet star falls, your bell goes silent. You wake in a cave beside a burning torch. Two faint rings drift in from outside.
 
-Choose **New Game**, pick a save slot and select **Boy** or **Girl**. Then choose a [class](#classes). Both travelers can play any class. Your traveler appears in the prologue, in the world and in equipment previews.
+Choose **New Game**, pick a save slot and select **Boy** or **Girl**. Then choose a [class](#classes) and a [difficulty](#difficulty). Both travelers can play any class. Your traveler appears in the prologue, in the world and in equipment previews.
 
 ![Traveler selection with the girl highlighted](screenshots/travelers.png)
 
@@ -28,6 +28,16 @@ Ask any of the ten companions **What did you hear when the star fell?** You can 
 Open **Backpack → Story journal** to reread the opening, conversations and memories from restored gates. Earlier saves unlock the pages for gates you already restored.
 
 After stabilizing the eighth gate, follow the sound of the tower and choose **Ring once**. The reunion reflects your chosen traveler. Each friend you helped gets a moment in the closing story. Choose **Keep exploring** to continue playing or **Return to the lake** in the journal to replay the ending.
+
+## Difficulty
+
+Choose a difficulty after selecting your class. It stays with the save slot, appears on the save card and in the backpack, and defaults to **Normal** for existing adventures.
+
+| Difficulty | Weapon damage | Incoming damage | Hunger drain |
+| --- | ---: | ---: | ---: |
+| Easy | 120% | 70% | 70% |
+| Normal | 100% | 100% | 100% |
+| Hard | 85% | 130% | 130% |
 
 ## Classes
 
@@ -126,6 +136,35 @@ Walk up to a chest and press **E**, Xbox **A** or tap **Open chest**. The suppli
 - **Echo Cave** has a chest northwest of the torch with three berries and two wood.
 - **Highcrest Peak** lies in the northeast corner of the Wildlands. Take the eastern branch of the north trail, line up with the rope ladder and walk up to the snow shelf. The chest contains four iron, two copper and three berries. Walk down the ladder to return.
 
+## Survival
+
+Press **B** or Xbox **Y** and open **Survival**. You can also reach this menu through Crafting.
+
+- Pick brown **Woodcaps** to restore 15 HP and 15 food. Eating a red **Poison cap** costs up to 15 HP. The merchant buys both.
+- Visit the weaponsmith to improve your axe and pickaxe. Each upgrade gives one extra unit per tree, rock or ore deposit. The number of portal crystals stays the same.
+- Look for **Storm blooms** during weather events. Each patch can be picked once per dawn.
+- Between 20:00 and 06:00, one rare creature appears near a ruin in each world. Look for its violet aura. It drops a **Moonstone** and disappears at dawn if still alive.
+- Find **Milo** near the gold marker at each outpost. He walks around the square. Sell surplus supplies one at a time or buy from three offers that change at 07:00. Gear and portal crystals stay in your backpack.
+
+### Fishing
+
+Craft a fishing rod with **4 wood and 1 stone**. Fish from a riverbank or bridge, or stand at the edge of a floating island in Starfall Isles. Press **E** or Xbox **A** when the fishing prompt appears. You can also open **Survival → Fishing** near the water.
+
+Select **Cast**, watch the float and choose **Reel in** when it starts bobbing quickly. A successful catch uses one berry and 8 stamina. Upgrade the rod with 5 wood and 3 copper, then 4 iron and 1 Storm bloom. Rod levels 1, 2 and 3 catch one, two and three fish respectively.
+
+| World | Catch | Recipe |
+| --- | --- | --- |
+| Wildlands | Brook trout | Trout pie |
+| Amber Dunes | Dune carp | Carp skewers |
+| Frost Reach | Frost salmon | Salmon soup |
+| Nightfall | Moon eel | Eel stew |
+| Ember Caldera | Ember koi | Grilled koi |
+| Fallout Marsh | Glow pike | Pike cakes |
+| Neon Foundry | Chrome bass | Bass rolls |
+| Starfall Isles | Starfin | Star platter |
+
+Cook a fish at your campfire or home fireplace for 40 HP, 50 food and a three-minute bonus. Odd-numbered worlds give +15 max HP. Even-numbered worlds give +6 attack.
+
 ## Gathering fruit and herbs
 
 Open the map with **M** or Xbox **View** and look for fruit and flowers near the clearing, ruins and outpost. Walk up to a plant and press **E** or Xbox **A**. Each patch gives two items. Its map icon disappears until the plant grows back at **07:00**, even if you leave that world.
@@ -165,6 +204,34 @@ Every regular enemy drops one ingredient and one berry. Cook these together for 
 
 ## Gear
 
+Open the backpack with **B** or Xbox **Y**. The materials grid shows your supplies. Eight equipment slots surround your traveler. Select a piece to compare its bonus with the next rank and check the materials needed. You can remove a piece without losing upgrades.
+
+![Equipment slots and item grid](screenshots/loadout.png)
+
+Chest armor uses the existing armor recipes and workshops. The seven other pieces are crafted directly in their slots. Each rank adds the following benefit.
+
+| Piece | Per rank |
+| --- | --- |
+| Helmet | +4 maximum HP |
+| Gloves | +2 attack |
+| Boots | +2% movement speed |
+| Shield | +1 percentage point of protection |
+| Cloak | −4% sprint cost |
+| Ring | +1 attack |
+| Amulet | +5% stamina recovery |
+
+Equip a chest piece and all seven accessories for **+2 attack per rank** of the lowest-ranked accessory. Class weapon scaling still applies. Equipment protection caps at 88%, or 92% with a meal bonus.
+
+| Rarity | Materials for one piece |
+| --- | --- |
+| Common | 3 wood, 2 stone |
+| Uncommon | 2 copper, 3 wood |
+| Rare | 2 iron, 2 copper |
+| Epic | 3 iron, 1 Storm bloom |
+| Legendary | 2 Storm blooms, 1 Moonstone |
+| Mythic | 3 Storm blooms, 2 Moonstones, 3 iron |
+
+
 Open **Crafting** with **C** or D-pad up. New armor equips automatically. Open the **Backpack** with **B** or Xbox **Y** to change it. One piece of armor applies at a time.
 
 | Armor | Materials | Damage reduction |
@@ -195,13 +262,35 @@ Every world has a weaponsmith and an armorer. Check the map for the local pair o
 - The **weaponsmith** upgrades your axe, pickaxe, class weapon or wand. A standard upgrade adds 5 damage. Hammer bonuses scale by 1.5 and dagger bonuses by 0.72 to account for attack speed. The shop shows the resulting damage before you buy.
 - The **armorer** adds three percentage points of damage reduction per level to a piece of armor.
 
-Each item has three upgrades costing 40, 70 and 100 gold. The upgrades stay with that item when you change equipment or worlds. A fully upgraded, crowned suit of Astral Mail reduces incoming damage by 84%.
+Each item has three upgrades costing 40, 70 and 100 gold. The upgrades stay with that item when you change equipment or worlds. Crowned Astral Mail with all three gold upgrades gives 84% protection before reinforcements and shields. Total equipment protection caps at 88%.
 
 Each purchase changes the item you carry. Look for copper detailing at **+1**, blue metalwork at **+2** and gold trim with violet gems at **+3**. An active regional bonus changes the gem color to match the local portal. Wearing crowned Astral Mail also puts the crown on your traveler.
 
 ![The four visual ranks of all seven weapons and tools and four suits of armor](screenshots/gear-ranks.png)
 
 In a workshop, highlight an upgrade to compare the current and next designs side by side. The traveler wears the current version until you buy the upgrade.
+
+### Regional reinforcement
+
+Bring an axe to a wood pile or a pickaxe to a mineral deposit and press **E** or Xbox **A**. Each gives two local materials and returns at **07:00**. Look around the clearing, ruins and outpost. Using the right tool on ordinary trees, logs, rocks and ore also gives one local material alongside the usual drop. Portal crystals and Echo Cave keep their original rewards.
+
+| Rank | World | Wood | Stone or mineral |
+| --- | --- | --- | --- |
+| 1 | Wildlands | Oak heartwood | Flint |
+| 2 | Amber Dunes | Palm wood | Sandstone |
+| 3 | Frost Reach | Frostwood | Blue quartz |
+| 4 | Nightfall | Shadow wood | Onyx |
+| 5 | Ember Caldera | Emberwood | Obsidian |
+| 6 | Fallout Marsh | Bog wood | Glowstone |
+| 7 | Neon Foundry | Synthetic wood | Titanium |
+| 8 | Starfall Isles | Starwood | Astralite |
+
+Visit the workshop in the same world and scroll to **Regional reinforcement**. Each purchase improves one item permanently, costs no gold and adds a colored inlay around its gem. You can skip ranks. A higher rank replaces the previous one and stacks with gold upgrades.
+
+- The **weaponsmith** needs **4 local wood and 2 local stone**. Each rank adds 2 damage before class and difficulty modifiers. Axes and pickaxes also gain one extra basic resource at ranks 1, 3, 5 and 7.
+- The **armorer** needs **2 local wood and 4 local stone**. Each rank on the equipped chest piece adds one percentage point of protection and reduces sprint stamina use by 2%. The stamina bonus still works at the protection cap.
+
+Check quantities and ranks in the backpack. Store spare materials at home or sell them to a traveling merchant.
 
 Highlight a weapon, tool or armor in **Backpack**, **Crafting** or a workshop to preview it on the traveler. The preview shows its current stats. Select owned gear in the backpack to equip it.
 
@@ -251,7 +340,15 @@ Stand at the front step and press **E** or Xbox **A**. Your home displays the re
 
 ![Garden cottage with the materials for the next upgrade](screenshots/garden-cottage.png)
 
-Choose **Plant a cutting** to spend one fruit, flower or herb from any world. The garden holds one crop at a time. Return after the next 07:00 to harvest it, or sleep at home to advance to dawn. The crop waits for you while you travel. Its icon floats above the planter when it is ready.
+Choose **Enter home** for a single room. Walk with **WASD** and press **E** or select the furniture directly using the mouse, touchscreen or Xbox controller. The bed restores both travelers, the chest stores or retrieves whole stacks, and the fireplace cooks the same meals as a campfire. Stored materials are unavailable until withdrawn.
+
+![Inside the lodge](screenshots/cottage-room.png)
+
+Build a **beehive** for 8 wood and 3 stone at any home level. Take two portions of wild honey from it after dawn. It holds one harvest until collected.
+
+Gathering a regional fruit or herb gives you a seed and records the plant. Choose **Plant a cutting** in the garden. Planting a discovered variety spends one seed first, then uses a fruit or herb when seeds run out. Water a growing plant for one extra unit. Rain in the Wildlands also waters the crop. Craft fertilizer in **Survival** with two berries and a Woodcap, then apply it for two more units. Each bonus applies once per crop.
+
+The garden holds one crop at a time. Return after the next 07:00 to harvest it, or sleep at home to advance to dawn. The crop waits for you while you travel. Its icon floats above the planter when it is ready.
 
 ## Weather
 
@@ -361,7 +458,7 @@ Each restored gate opens the next world. Select **World travel** from the map or
 
 Choose **English**, **Italiano**, **Français**, **Deutsch** or **Español** on the title screen. English is the default. The browser remembers the choice for all three adventures. To change it during a game, pause and select **Save & return to title**.
 
-- **New Game** suggests the first empty slot. Each adventure has its own traveler and class. If the slot is occupied, the game asks for confirmation after class selection. **Cancel** returns to the list.
+- **New Game** is available from the title screen and suggests the first empty slot. Choose your traveler, class and difficulty once, before the prologue. **Continue** keeps all three choices. To start another adventure during play, pause and select **Save & return to title**. If the slot is occupied, the game asks for confirmation after difficulty selection. **Cancel** returns to the list.
 - **Continue** suggests the most recently saved adventure. Pick any occupied slot to resume with its traveler, even during the prologue. Older saves keep the original boy.
 - Use the arrow keys and **Enter**, click or tap an option, or use the D-pad and **A**. Press **Esc** or Xbox **B** to go back.
 

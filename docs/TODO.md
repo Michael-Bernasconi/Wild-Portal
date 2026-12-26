@@ -12,6 +12,7 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [x] Support English, Italian, French, German and Spanish. Remember the language between sessions.
 - [x] Let players choose **Boy** or **Girl** for each adventure. Match the prologue, portrait, sprites and equipment previews to their choice.
 - [x] Choose Warrior, Bruiser, Mage or Rogue with distinct stats, class weapon recipes and equipment previews.
+- [x] Save Easy, Normal or Hard difficulty per adventure.
 - [x] Add three independent local save slots, autosave, manual saving and overwrite confirmation.
 - [x] Show the save date, traveler, world, level, day, defeated guardians, recruited companions and story progress.
 - [x] Keep older saves playable and let players resume partway through the illustrated prologue.
@@ -21,6 +22,10 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [x] Open with four illustrated scenes and wake the traveler in Echo Cave.
 - [x] Build eight worlds with distinct creatures, hazards, rivers, bridges, portal locations and portal colors.
 - [x] Add a climbable mountain in the Wildlands and treasure chests in Echo Cave and on Highcrest Peak.
+- [x] Enter a single-room home with a bed, storage chest and fireplace.
+- [x] Grow crops from seeds, water and fertilize them, and collect honey from a beehive.
+- [x] Add eight regional fish, three rod levels, fish recipes and a traveling merchant.
+- [x] Gather mushrooms and weather-dependent flowers and hunt rare nocturnal creatures.
 - [x] Give each world its own weather cycle, forecast and gameplay effects.
 - [x] Show the Wildlands cottage under construction and award the keys for defeating the Warden.
 - [x] Add a bed, a trophy shelf, a garden and companion switching through home upgrades.
@@ -32,6 +37,9 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 ### Crafting, combat and rewards
 
 - [x] Gather wood and stone, mine copper and iron, and craft tools, weapons and armor.
+- [x] Add a materials grid, eight equipment slots, rarity upgrades and a complete set bonus.
+- [x] Increase resource yields with axe and pickaxe upgrades.
+- [x] Add renewable wood and mineral deposits to all eight worlds and let both workshops reinforce gear with local materials.
 - [x] Unlock the magic wand in Frost Reach and support aimed and automatic ranged attacks.
 - [x] Collect three crystals per world and summon the guardian from **Crafting** near the portal.
 - [x] Increase guardian difficulty across worlds. Add animated attacks, shields, attack warnings, ranged volleys and four or five guards per fight.
@@ -94,7 +102,7 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [ ] Test keyboard, touchscreen and a physical Xbox controller in supported browsers, including disconnecting during combat.
 - [ ] Document a repeatable manual playtest for contributors because the automated tests are kept local.
 - [ ] Review asset credits and license notices, choose a license for the code and add in-game credits.
-
+- [ ] HD graphs, maybe more 3D
 ### 5. Optional additions after the campaign
 
 - [ ] Add a bestiary with discovered creatures, habitats, attack patterns and ingredient drops.

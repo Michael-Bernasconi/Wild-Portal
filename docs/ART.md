@@ -156,3 +156,31 @@ Bottom row left to right:
 4 completed cozy tiny single gabled teal roof cottage, honey oak arched central door, warm glowing windows and lantern. No scaffolding.
 5 same cottage expanded with a small attached side wing, flowerboxes, flourishing herbs and fruit garden in planters, pretty gables.
 6 luxurious final big two-storey timber woodland lodge with multiple teal gables, dormers, ornate trim, planters and a little turret with a gold flag, shining gold star over the central door.
+
+### kit.png
+
+Built-in ImageGen generated [kit.png](../src/assets/sprites/kit.png) with transparency.
+
+One square transparent PNG professional pixel-art game sprite atlas, EXACTLY 16 separate icons in STRICT four columns four rows of equal square cells, each item centered in its own cell with transparent margins on all sides. Bold dark pixel outlines, chunky colorful hand-placed square pixel clusters, 16-bit fantasy RPG inventory assets readable at 32 pixels, warm specular details. Genuine transparent alpha background, no ground or shadows, absolutely no text, number, cell outlines or UI. Gear is steel silver with dark navy shadows, gold trim and cyan gem accents. No people.
+ROW 1 left to right: one steel winged open-faced helmet with visible open face space, a pair of steel gauntlets, a pair of leather armored boots, one heraldic kite shield with central blue gem.
+ROW 2: one folded flowing blue cape with golden clasp, one gold ring with large blue jewel, one golden pendant amulet on a chain with sapphire, one wooden fishing rod with a curved line and bobber.
+ROW 3: one silver trout, one orange goldfish, one red spotted poison toadstool, one golden honeycomb.
+ROW 4: a little wooden beehive, a watering can, burlap sack of fertilizer with sprout emblem, a glowing luminous rare turquoise weather flower with sparkling petals.
+Do not place anything outside its cell. All silhouettes isolated.
+
+### room.png
+
+Built-in ImageGen generated [room.png](../src/assets/backgrounds/room.png).
+
+One gorgeous, simple pixel art interior of a tiny cozy medieval woodland cottage, widescreen landscape 3:2 format, background for 16-bit pixel RPG. Straight-on, orthographic facing the back wall from a slightly elevated perspective; perfectly horizontal front perspective lines not isometric. Fill the image with the room. No characters. No words or UI. Chunky pixel clusters with dark outlines, warm honey oak plank floor, blue shadows, wooden beams, warm low candlelight and sunlight from a single tiny window with plants. Keep the whole LOWER HALF of image a completely OPEN clear floor for walking, with a large flat oval dark teal rug embroidered with a golden star and a gold edge in the center of the clear walkable floor. At bottom center a small threshold leading straight down out of frame. Place all furniture against the back wall entirely in the TOP HALF of image. Left: one cozy single bed tucked under a teal blue quilt with pillow. Middle: one squat wooden storage chest with a large brass clasp directly beneath the central window. Right: small brick fireplace with an iron pot for cooking, bright golden fire. A few personal homely details like hanging herbs and one bookshelf mounted on the back wall, but no other floor items. Very legible silhouettes. Warm and welcoming. No side rooms.
+
+### materials.png
+
+Built-in ImageGen generated [materials.png](../src/assets/sprites/materials.png).
+
+A square transparent PNG pixel-art game sprite atlas, EXACTLY 16 separate resource icons in a STRICT grid of FOUR columns by FOUR rows of equal square cells. Center every icon in its own cell with 12 percent transparent margin on all four sides. Bold near-black pixel outlines, chunky vivid clusters of hand-placed square pixels, 16-bit fantasy RPG inventory assets readable at 32 pixels. Transparent alpha background. No text, numbers, shadows on ground, borders, boxes or UI. Each row alternates wood, stone, wood, stone. Wood icons are bundles of three short cut logs with visible growth rings. Stone icons are distinct angular rocks or clusters of ore.
+ROW 1 left to right: brown oak logs with tiny green leaf; angular dark gray flint stones with white highlights; golden palm logs with palm frond; layered ochre sandstone rocks.
+ROW 2: icy pale blue frostwood logs with snow; a vivid sky blue quartz cluster; deep purple shadow logs with violet growth rings; glossy black onyx rocks with lilac glints.
+ROW 3: charred black logs with orange ember cracks; volcanic obsidian stone with red veins; mossy green bog logs; luminous acid green crystal ore on gray stone.
+ROW 4: silver metal-clad synthetic logs with cyan circuits; chunky titanium ore with silver facets; celestial midnight blue logs with gold rings and a tiny yellow star; violet crystal ore with bright golden star inclusions.
+Keep every silhouette isolated inside its cell.
