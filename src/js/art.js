@@ -1,7 +1,9 @@
 import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
-import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, workshops, limit, clamp} from './world.js'
+import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, outpostFor, limit, clamp} from './world.js'
 import {companions, progress, questActors} from './companions.js'
+import {services} from './towns.js'
+import {activeTonic, flora, picked, potions} from './harvest.js'
 import {profile} from './classes.js'
 import {activeFriend, friendBonus} from './training.js'
 import {abilities, armor, fitted, weapons} from './rewards.js'
@@ -74,6 +76,26 @@ function iconGrid(names) {
   return cells
 }
 
+// Small, high-contrast flasks stay legible in the backpack and on the HUD timer.
+function tonicIcon(liquid, shade) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 16
+  const g = c.getContext('2d')
+  const colors = {k: '#161328', b: '#c27a44', y: '#ffe28f', w: '#fffaff', g: '#bbc6ec', l: liquid, s: shade}
+  const rows = [
+    '.....kkkkkk.....', '.....kybbbk.....', '....kwwggggk....', '.....kw..gk.....',
+    '.....kw..gk.....', '....kwg..ggk....', '...kwg....ggk...', '..kwg......ggk..',
+    '..kglwwwllllgk..', '..klwwllllllsk..', '..klwllllllssk..', '..kgllllllssgk..',
+    '...kglllsssgk...', '....kggssggk....', '.....kkkkkk.....'
+  ]
+  rows.forEach((row, y) => [...row].forEach((value, x) => {
+    if (value === '.') return
+    g.fillStyle = colors[value]
+    g.fillRect(x, y, 1, 1)
+  }))
+  return c
+}
+
 // Load all sheets in parallel using source rectangles in pixels.
 export async function loadArt() {
   const itemDefs = iconGrid([
@@ -105,6 +127,20 @@ export async function loadArt() {
       friend2: [896, 52, 402, 375], friend3: [1317, 45, 457, 308],
       friend4: [11, 460, 464, 401], friend5: [477, 522, 375, 337],
       friend6: [918, 473, 356, 361], friend7: [1340, 445, 433, 431]
+    }),
+    load('harvest', iconGrid(flora.flatMap(f => [f.fruitKey, f.herbKey]))),
+    load('outposts', iconGrid(worlds.flatMap((_, i) =>
+      ['alchemist' + i, outpostFor(i).service + i]))),
+    // Trim each character to its boots to keep the feet on the same lane.
+    load('residents', {
+      horse1: [12, 16, 292, 245], horse3: [322, 16, 296, 246],
+      horse5: [640, 16, 294, 246], horse7: [944, 15, 299, 247],
+      chemist0: [50, 315, 222, 299], chemist1: [370, 306, 198, 308],
+      chemist2: [662, 306, 229, 308], chemist3: [960, 291, 260, 326],
+      chemist4: [45, 621, 229, 308], chemist5: [370, 625, 196, 307],
+      chemist6: [660, 625, 233, 304], chemist7: [960, 634, 230, 296],
+      local0: [47, 945, 224, 298], local1: [368, 942, 202, 301],
+      local2: [656, 942, 242, 301], local3: [987, 942, 222, 301]
     }),
     load('villages', iconGrid(worlds.flatMap((_, i) => ['weaponsmith' + i, 'armorer' + i]))),
     load('workshops', {
@@ -170,6 +206,8 @@ export async function loadArt() {
   ])
   sprites.wand = wandSprite()
   icons.wand = sprites.wand.toDataURL()
+  for (const [key, recipe] of Object.entries(potions))
+    icons['tonic-' + key] = tonicIcon(recipe.color, '#593273').toDataURL()
   for (const [index, region] of worlds.entries()) {
     const key = 'portal' + index
     sprites[key] = portalSprite(region.gate.color)
@@ -239,6 +277,11 @@ function mote(g, x, y, c, a) {
 function drawObject(g, o, p, t, time, index) {
   const {type: k, size: w, x, y} = o
   if (k === 'exit') return
+  if (k === 'forage') {
+    sprite(g, o.skin, x, y, w)
+    mote(g, x + 7, y - 22, '#fff3a2', 0.6 + Math.sin(t * 3 + x) * 0.39)
+    return
+  }
   if (k === 'chest') {
     if (!o.opened || o.flash > 0) glow(g, x, y - 15, 32, '#ffc53777')
     return drawChest(g, o, t)
@@ -302,11 +345,41 @@ function drawObject(g, o, p, t, time, index) {
   }
 }
 
+// The rider follows the saddle while the forelegs and hind legs alternate.
+function drawMount(g, game, stride) {
+  const {world, player} = game.s
+  const horse = sprites['horse' + world], w = horse.width, h = horse.height
+  const joint = round(h * 0.75), lift = round(Math.abs(stride) * 2)
+  g.save()
+  g.translate(round(player.x), round(player.y))
+  if (player.face === 'left') g.scale(-1, 1)
+  g.drawImage(horse, 0, 0, w, joint, -26, -44 - lift, 52, 33)
+  // The reinforced saddle has a gold-edged blanket under the rider's boots.
+  if (game.s.saddles.includes(world)) {
+    g.fillStyle = '#713333'
+    g.fillRect(-10, -23 - lift, 16, 8)
+    g.fillStyle = '#ffcb52'
+    g.fillRect(-10, -17 - lift, 16, 2)
+    g.fillRect(-10, -23 - lift, 2, 8)
+    g.fillRect(4, -23 - lift, 2, 8)
+  }
+  for (const sign of [-1, 1]) {
+    g.save()
+    g.translate(sign * 13, -11 - lift)
+    g.rotate(sign * stride * 0.27)
+    g.drawImage(horse, sign < 0 ? 0 : w / 2, joint, w / 2, h - joint, -13, -1, 26, 12 + lift)
+    g.restore()
+  }
+  g.restore()
+  return lift
+}
+
 // Combine the facing direction, walking cycle and equipped item in one pose.
 function character(g, game) {
   const {player: p, slot} = game.s
   const walk = Math.sin(game.walk)
-  const dx = round(p.x), dy = round(p.y) - round(Math.abs(walk) * 3)
+  const rise = game.s.riding ? 19 + drawMount(g, game, walk) : round(Math.abs(walk) * 3)
+  const dx = round(p.x), dy = round(p.y) - rise
   if (game.invincible && game.invincible % 0.16 < 0.08) g.globalAlpha = 0.45
   const pose = p.avatar + '-' + (p.face === 'left' ? 'right' : p.face)
   sprite(g, pose, dx, dy, p.face === 'back' ? 23 : 25, p.face === 'left', round(walk))
@@ -360,7 +433,7 @@ export function drawPreview(canvas, s, equipped, slot) {
   glow(g, 29, 26, 29, '#ffdb8044')
   ellipse(g, 29, 44, 16, 3, '#101420')
   const player = {avatar: s.player.avatar, classId: s.player.classId, x: 29, y: 44, face: 'front'}
-  character(g, {s: {...s, player, equipped, slot}, walk: 0})
+  character(g, {s: {...s, player, equipped, slot, riding: false}, walk: 0})
 }
 
 // A ring expands to the actual reach of the cast. Lasting powers orbit the traveler.
@@ -454,20 +527,20 @@ function lighting(g, s, scene, x, y, w, h, t) {
     }
     if (o.type === 'chest' && !o.opened) glow(mask, o.x, o.y - 12, 45, '#fff')
     if (o.type === 'fire') glow(mask, o.x, o.y - 10, 88, '#fff')
-    if (o.type === 'weaponsmith' || o.type === 'armorer') glow(mask, o.x, o.y - 29, 98, '#fff')
+    if (o.type === 'weaponsmith' || o.type === 'armorer' || services[o.type]) glow(mask, o.x, o.y - 29, 98, '#fff')
     if (o.type === 'portal') glow(mask, o.x, o.y - 48, 100, '#fff')
     if (o.type === 'exit') glow(mask, o.x, o.y, 90, '#fff')
   }
   // A torch in the backpack stays dark until its quick slot is selected.
   const p = s.player, lit = s.items.torch && profile(p).slots[s.slot] === 'torch'
   const nightVision = activeFriend(s) === 3
-  const lantern = nightVision || (s.world === 3 && fitted(s, 'ward'))
+  const lantern = nightVision || activeTonic(p)?.lantern || (s.world === 3 && fitted(s, 'ward'))
   const bonus = friendBonus(s, 3)
   if (nightVision) {
     for (const o of scene) if (o.max && Math.hypot(o.x - p.x, o.y - p.y) < 210 + bonus)
       glow(mask, o.x, o.y - 15, 50, '#fff')
   }
-  for (const o of scene) if (o.type === 'friend' || o.type === 'objective' || o.type === 'keeper')
+  for (const o of scene) if (o.type === 'friend' || o.type === 'objective' || o.type === 'keeper' || o.type === 'neighbor')
     glow(mask, o.x, o.y - 23, 72, '#fff')
   if (lit || lantern) {
     const radius = lantern ? 155 + bonus : 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
@@ -480,9 +553,11 @@ function lighting(g, s, scene, x, y, w, h, t) {
 }
 
 // The blue speech bubble distinguishes story conversations from gold quest markers.
-function drawKeeper(g, s, o, t) {
-  const key = 'keeper' + s.world
-  sprite(g, key, o.x, o.y, o.size)
+function drawResident(g, s, o, t) {
+  const key = o.skin || 'keeper' + s.world
+  sprite(g, key, o.x, o.y, o.size, o.flip, o.moving ? round(Math.sin(t * 11)) : 0)
+  if (o.type === 'stable' && !o.name) return
+  if (Math.abs(s.player.x - o.x) < 22 && o.y - s.player.y > 10 && o.y - s.player.y < 82) return
   const y = round(o.y - o.size * sprites[key].height / sprites[key].width - 11 + Math.sin(t * 3))
   g.fillStyle = '#14162b'
   g.fillRect(o.x - 11, y - 7, 22, 14)
@@ -563,9 +638,11 @@ export function paint(g, game, t, fx) {
   }
 
   const visible = o => o.x > x - 70 && o.x < x + w + 70 && o.y > y - 10 && o.y < y + h + 160
-  const scene = [...objects.filter(visible), ...enemies.filter(visible), p]
+  const scene = [...objects.filter(o => visible(o) && (o.type !== 'forage' || !picked(o, time))),
+    ...enemies.filter(visible), p]
 
   for (const o of game.party.actors) if (visible(o)) scene.push(o)
+  for (const o of game.people) if (visible(o)) scene.push(o)
   if (game.party.follower) scene.push(game.party.follower)
 
   // Draw lower objects last so they overlap anything standing behind them.
@@ -578,7 +655,7 @@ export function paint(g, game, t, fx) {
   if (boss?.cast > 0) drawVolley(g, boss, worlds[index])
   for (const o of scene) {
     if (o.type === 'exit' || o.type === 'meteor') continue
-    const size = o.size || (o.type === 'boss' ? 50 : 23)
+    const size = o === p && game.s.riding ? 47 : o.size || (o.type === 'boss' ? 50 : 23)
     ellipse(g, o.x + size * 0.06, o.y - 2, size * 0.47, size * 0.128, '#163d3080')
     ellipse(g, o.x, o.y - 2, size * 0.29, size * 0.09, '#10263277')
   }
@@ -592,8 +669,8 @@ export function paint(g, game, t, fx) {
     g.save()
     if (o === p)
       character(g, game)
-    else if (o.type === 'keeper')
-      drawKeeper(g, game.s, o, t)
+    else if (o.type === 'keeper' || game.people.includes(o))
+      drawResident(g, game.s, o, t)
     else if (o.type === 'friend' || o.type === 'objective' || o.type === 'follower')
       drawFriend(g, game.s, o, t)
     else if (o.max)
@@ -605,6 +682,13 @@ export function paint(g, game, t, fx) {
 
   if (boss?.impact > 0) strikeEffect(g, boss, index)
   lighting(g, game.s, scene, x, y, w, h, t)
+  if (p.tonic) {
+    g.strokeStyle = activeTonic(p).color + 'bf'
+    g.lineWidth = 1.5
+    g.beginPath()
+    g.arc(p.x, p.y - 16, 22 + Math.sin(t * 3), 0, Math.PI * 2)
+    g.stroke()
+  }
   if (game.pulse || game.s.cast) drawAbility(g, game, t)
   // Magic stays visible in the dark without lighting the entire surrounding area.
   for (const shot of game.bolts) {
@@ -702,7 +786,7 @@ export function drawMap(canvas, s, full = false) {
     g.lineTo(px(5), py(130))
     g.lineTo(px(130), py(491))
     g.moveTo(px(80), py(laneY))
-    g.lineTo(px(workshops[1].x), py(laneY))
+    g.lineTo(px(outpostFor(0).x + 112), py(laneY))
     g.moveTo(px(0), py(peakTrail(0)))
     for (let x = 20; x <= summit.x; x += 20) g.lineTo(px(x), py(peakTrail(x)))
   }
@@ -727,12 +811,13 @@ export function drawMap(canvas, s, full = false) {
       ellipse(g, x, y, 3, 3, o.type === 'copper' ? '#ffa337' : '#e5faff')
     }
     if (['fire', 'tent', 'cave'].includes(o.type)) sprite(g, o.type, x, y, 13)
+    if (o.type === 'forage' && !picked(o, s.time)) sprite(g, o.skin, x, y + 7, full ? 13 : 16)
   }
   if (s.world === 0) sprite(g, 'summit', px(summit.x), py(summit.y), summit.size * scale)
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 
   for (const o of s.objects) {
-    if (o.type === 'weaponsmith' || o.type === 'armorer')
+    if (o.type === 'weaponsmith' || o.type === 'armorer' || services[o.type])
       sprite(g, o.skin, px(o.x), py(o.y) + 3, full ? 27 : 21)
     if (activeFriend(s) === 1 && o.type === 'chest' && !o.opened)
       ellipse(g, px(o.x), py(o.y) - 5, 11, 11, '#ffe26a')

@@ -1,3 +1,5 @@
+import harvest from './locales/harvest.js'
+import towns from './locales/towns.js'
 import menu from './locales/menu.js'
 import adventure from './locales/adventure.js'
 import equipment from './locales/equipment.js'
@@ -15,7 +17,7 @@ const originals = new WeakMap()
 
 // Each row holds the English message and its four translations. Numbered
 // placeholders allow a translation to change the order of dynamic values.
-for (const catalog of [menu, adventure, equipment, friends, training, story]) {
+for (const catalog of [menu, adventure, equipment, friends, training, story, towns, harvest]) {
   for (const line of catalog.trim().split('\n')) {
     if (!line) continue
     const values = line.split('|'), source = values[0]

@@ -1,7 +1,7 @@
 import {worlds} from './realms.js'
 import {
   shrinesFor, routesFor, pathsFor, islands, river, width, trail, bridgesFor, eastWest,
-  bankDistance, gateFor, random, clamp
+  bankDistance, gateFor, random, clamp, outpostFor
 } from './world.js'
 
 const tile = 224
@@ -37,7 +37,7 @@ export function islandMask(g, px, py, scale) {
     g.arc(px(i.x), py(i.y), radius, 0, 2 * Math.PI)
   }
   // Offset each side perpendicular to the route to match the walkable causeway.
-  for (const path of routesFor(7)) {
+  for (const path of [...routesFor(7), outpostFor(7).path.slice(0, 2)]) {
     const start = path.at(-2), site = path.at(-1)
     const angle = Math.atan2(site.y - start.y, site.x - start.x)
     const dx = -26 * Math.sin(angle), dy = 26 * Math.cos(angle)

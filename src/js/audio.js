@@ -330,16 +330,23 @@ export class GameAudio {
   }
 
   // Count actual ground covered so walking into an obstacle stays silent.
-  footsteps(player, index = 0) {
+  footsteps(player, index = 0, riding = false) {
     if (this.lastPosition) this.walked += distance(this.lastPosition, player)
     this.lastPosition = {x: player.x, y: player.y}
-    if (this.walked < 19) return
+    if (this.walked < (riding ? 34 : 19)) return
     this.walked = 0
     if (!this.levels.effects) return
 
     const {x, y} = player
     // Use the walkable deck so steps change on both north-south and east-west crossings.
     const bridge = onBridge(x, y, index)
+    // A close pair of hollow hoofbeats follows distance, so stopping is silent.
+    if (riding) {
+      this.tone((bridge ? 360 : 220) * vary(), 72, 0.09, 0.23, 0, 'triangle')
+      this.tone(155 * vary(), 62, 0.085, 0.19, 0.075, 'triangle')
+      this.puff(1200, 240, 0.085, 0.16)
+      return
+    }
     const grass = index >= 0 && index !== 6 && trail(x, y, index) > 13
     this.puff(bridge ? 800 : grass ? 3400 : 1750, 340, 0.14, 0.17)
     this.tone((bridge ? 230 : 128) * vary(), 70, 0.115, bridge ? 0.17 : 0.085, 0, 'triangle')
@@ -416,7 +423,7 @@ export class GameAudio {
     // Echo Cave and Nightfall always use the nighttime mix.
     const night = state.world === -1 || state.world === 3 ||
       state.time % 1440 < 360 || state.time % 1440 >= 1140
-    this.footsteps(state.player, state.world)
+    this.footsteps(state.player, state.world, state.riding)
 
     // Nearby sound sources change slowly enough to sample every 150 ms.
     if (this.levels.ambience && now >= this.nextAmbient) {

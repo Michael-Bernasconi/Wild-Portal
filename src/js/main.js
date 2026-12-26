@@ -1,6 +1,6 @@
 import {Game, newGame, maxHP, day, timeString, quest, recipes, names, defense, wandUnlocked} from './game.js'
 import {
-  abilities, abilityCooldown, fitted, fittings, weapons, dishes, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage
+  abilities, abilityCooldown, fitted, fittings, weapons, dishes, meals, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage
 } from './rewards.js'
 import {worlds, realm} from './realms.js'
 import {classes, profile, canCraftWeapon} from './classes.js'
@@ -8,7 +8,9 @@ import {classSkills, friendSkills, friendMaxHP, rank, trainingPrices} from './tr
 import {prologue, keepers, voices, homecoming, restored} from './story.js'
 import {companions, progress, homeWorld, localFriends} from './companions.js'
 import {guardCount} from './guardian.js'
-import {villageFor, shrinesFor, clamp} from './world.js'
+import {activeTonic, canBrew, flora, finalCost} from './harvest.js'
+import {mounts, services, potions, towns} from './towns.js'
+import {villageFor, outpostFor, shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './art.js'
 import {Controller} from './gamepad.js'
 import {SaveSlots, summary} from './saves.js'
@@ -21,7 +23,7 @@ const world = $('world'), g = world.getContext('2d', {alpha: false})
 const attackIcon = $('touch').querySelector('[data-action="attack"] img')
 const saves = new SaveSlots()
 const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'confirm', 'training',
-  'keeper', 'journal', 'memory', 'voice', 'opening']
+  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest']
 let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = null
 let lastSaveOK = true
 
@@ -301,10 +303,20 @@ function hud() {
     label('allyHP', bond.hp ? bond.hp + ' / ' + max : '0 / ' + max + ' · ' + Math.ceil(bond.revive) + 's')
   }
 
-  // Only game time counts toward the remaining meal duration.
+  // Only game time counts toward meal and elixir durations.
   $('wallet').hidden = !s.relics.length
   $('buff').hidden = !p.meal
-  $('bonuses').hidden = !p.meal && !s.relics.length
+  $('tonic').hidden = !p.tonic
+  if (p.tonic) {
+    const bottle = $('tonic').querySelector('img')
+    const icon = 'tonic-' + (p.elixir || 'shield')
+    if (bottle.dataset.icon !== icon) {
+      bottle.src = icons[icon]
+      bottle.dataset.icon = icon
+    }
+    label('tonicTime', t(activeTonic(p).name) + ' ' + Math.ceil(p.tonic) + 's')
+  }
+  $('bonuses').hidden = !p.meal && !p.tonic && !s.relics.length
   label('coins', String(s.coins))
   if (p.meal) {
     const seconds = Math.ceil(p.meal.left)
@@ -382,7 +394,9 @@ function hud() {
   $('prompt').hidden = !target
   if (target) {
     // Keep the prompt near the traveler as the camera shifts in the cave or at the peak.
-    const offset = (p.y - camera.y) / world.height
+    // Place the label below both speakers when a resident stands in the foreground.
+    const feet = game.people.includes(target) ? Math.max(p.y, target.y) : p.y
+    const offset = (feet - camera.y) / world.height
     const horizontal = s.world === -1 ? (p.x - camera.x) / world.width : 0.5
     $('prompt').style.left = clamp(horizontal * 100, 19, 81) + '%'
     $('prompt').style.top = 'calc(' + offset * 100 + '% + 28px)'
@@ -482,19 +496,27 @@ function offer(id, icon, name, detail, cost, available) {
 // The soup icon is separate from the mushrooms growing on the forest floor.
 const mealIcon = key => key === 'mushroom' ? 'mushroomDish' : key
 
-// Meals can be eaten from either the campfire or the backpack.
+// Display stored meals at the fire and in the backpack, including earlier saves.
 function mealList(s) {
-  const keys = Object.keys(dishes).filter(k => s.meals[k])
+  const keys = Object.keys(meals).filter(k => s.meals[k])
   if (!keys.length) return ''
   return '<h3>Prepared meals</h3>' + keys.map(k =>
-    offer('eat-' + k, mealIcon(k), dishes[k].name + ' ×' + s.meals[k], dishes[k].effect, 'Eat', true)
+    offer('eat-' + k, mealIcon(k), meals[k].name + ' ×' + s.meals[k], meals[k].effect, 'Eat', true)
   ).join('')
 }
 
-// Show ingredient stocks and keep a separate action for resting without cooking.
+// Show the local fruit recipe and any fruit the traveler brought from another world.
 function campMenu(s) {
-  return btn('rest', 'Rest by the fire • Restore HP') +
+  const fruit = flora.filter((f, i) => i === s.world || s.items[f.fruitKey])
+  return btn('sleep', img('sun') + 'Sleep until dawn • 07:00') +
+    btn('rest', 'Rest by the fire • Restore HP') +
     (s.companion == null ? '' : btn('listen', img('friend' + s.companion) + bellQuestion)) + mealList(s) +
+    '<h3>Fruit dishes</h3><p>Cook two fruits for 25 HP, 60 food and a three-minute bonus.</p>' +
+    fruit.map(({fruitKey, fruit, meal}) => {
+      const count = s.items[fruitKey] || 0
+      return offer('cook-' + fruitKey, fruitKey, meal.name, meal.effect + ' • ' + fruit + ' ×' + count,
+        'Cook', count >= 2)
+    }).join('') +
     '<h3>Cook for the road</h3>' + row(img('berry') + names.berry, s.items.berry) +
     '<p>Each dish uses one ingredient and one berry. Eat a serving for 40 HP, 50 hunger and a three-minute bonus. ' +
     'A new meal replaces the active bonus.</p>' +
@@ -503,6 +525,87 @@ function campMenu(s) {
       return offer('cook-' + k, mealIcon(k), dish.name, dish.effect + ' • ' + dish.ingredient +
         ' ×' + count, 'Cook', count > 0 && s.items.berry > 0)
     }).join('')
+}
+
+// Count each world separately. Surplus flowers cannot fill another world's quota.
+function herbTracker(s) {
+  return '<div class="herbs">' + flora.map(({herb, herbKey}, i) => {
+    const count = s.items[herbKey] || 0
+    return '<div class="' + (count >= finalCost ? 'ready' : '') + '">' + img(herbKey) +
+      '<div><strong>' + herb + '</strong><small>' + worlds[i].name + '</small></div>' +
+      '<b>' + count + '/' + finalCost + '</b></div>'
+  }).join('') + '</div>'
+}
+
+// The field guide is available before reaching Celeste, even outside a shop.
+function harvestMenu(s) {
+  const stocked = flora.filter(f => s.items[f.fruitKey])
+  const p = s.player
+  return '<p>Look for fruit and flowers on the map. Each patch gives two and grows back at dawn.</p>' +
+    '<h3>Eightfold elixir</h3><p>Bring ten of each plant to Celeste in Starfall Isles.</p>' +
+    herbTracker(s) + '<h3>Fresh fruit</h3>' + (stocked.length ? stocked.map(f =>
+      offer('snack-' + f.fruitKey, f.fruitKey, f.fruit + ' ×' + s.items[f.fruitKey],
+        '+10 HP and +20 food', 'Eat', p.hp < maxHP(p) || p.food < 100)).join('') :
+      '<p>Pick fruit to eat or cook at a campfire.</p>') + btn('pack', 'Backpack')
+}
+
+// Recipe costs and availability come from the same table as the purchase check.
+function tonicList(s, buying = false) {
+  const list = buying ? ['local' + s.world, 'heart', 'energy', 'shield'] : Object.keys(potions)
+  if (buying && s.world === lastGate) list.unshift('eightfold')
+  return list.map(key => {
+    const tonic = potions[key], count = s.potions[key] || 0
+    if (!buying && !count) return ''
+    const special = key === 'eightfold'
+    const price = special ? 'Brew' : Object.entries(tonic.ingredients).map(([item, n]) =>
+      '<span>' + n + ' × ' + img(item) + '</span>').join('')
+    const duration = tonic.world != null ? ' • ' + tonic.duration + 's' : ''
+    const button = offer((buying ? 'brew-' : 'drink-') + key, 'tonic-' + key, tonic.name + ' ×' + count,
+      tonic.effect + duration, buying ? price : 'Drink', buying ? canBrew(s, tonic) : game.canDrink(key))
+    return buying && special ? button + herbTracker(s) : button
+  }).join('')
+}
+
+// Display local directions on both the full map and the trail marker.
+function townDirections(index) {
+  const {service, hint} = outpostFor(index)
+  return row(img('alchemist' + index) + 'Alchemist • ' + services[service] + img(service + index),
+    hint + ' of spawn')
+}
+
+// A horse stays in its own region. The backpack also works with touch and gamepad.
+function mountButton(s) {
+  return btn('ride', img('horse' + s.world) + mounts[s.world] + ' • ' +
+    (s.riding ? 'Dismount' : 'Ride'), true)
+}
+
+// A door and its attendant open the same shop. Passersby only tell local stories.
+function townPanel(s, id) {
+  const i = s.world, town = towns[i]
+  const speech = (icon, name, line) => '<div class="speaker">' + img(icon) +
+    '<div><strong>' + name + '</strong><p>' + line + '</p></div></div>'
+  if (id === 'neighbor')
+    return speech(town.neighborSkin, town.neighbor, s.stage === 3 ? town.after : town.before) + btn('resume', 'Back')
+  if (id === 'alchemist') {
+    const {fruitKey, herbKey, fruit, herb} = flora[i]
+    return speech('chemist' + i, town.alchemist, i === lastGate ?
+      'Ten plants from each world will unlock my strongest elixir.' :
+      'My specialty takes two local fruits and two flowers or herbs. Drink it from your backpack.') +
+      '<div class="pantry">' + [[fruitKey, fruit], [herbKey, herb], ['berry', names.berry]].map(([k, name]) =>
+        '<span>' + img(k) + '<span>' + name + '</span><b>' + (s.items[k] || 0) + '</b></span>').join('') +
+      '</div>' + tonicList(s, true) + btn('resume', 'Leave shop')
+  }
+  const stable = id === 'stable'
+  const owned = (stable ? s.saddles : s.player.inns).includes(i)
+  return speech(town.hostSkin, town.host, stable ?
+    'Your first ride is free. Call your horse here or from your backpack anywhere in this world.' :
+    'Stay the night for free. I’ll keep a bed for you and your friend.') +
+    (stable ? mountButton(s) + '<p>R to ride or dismount. Hold Shift to gallop.</p>' :
+      btn('stay', 'Rest until dawn • Checkpoint saved', true)) +
+    row(img('gold') + ' Gold', s.coins) +
+    offer('improve-travel', stable ? 'horse' + i : 'heart', stable ? 'Trail saddle' : 'Hearty breakfast',
+      stable ? 'Ride 15% faster in this world' : 'Permanently gain 5 max HP',
+      owned ? 'Owned' : '25 gold', !owned && s.coins >= 25) + btn('resume', 'Back')
 }
 
 // Preview the real damage or protection change before spending gold.
@@ -791,6 +894,14 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'neighbor':
+    case 'alchemist':
+    case 'stable':
+    case 'inn':
+      title = id === 'neighbor' ? region.name : img(id + s.world) + services[id]
+      body = townPanel(s, id)
+      break
+
     case 'keeper': {
       const keeper = keepers[s.world], key = 'keeper' + s.world
       const after = s.stage === 3
@@ -839,6 +950,11 @@ function show(id, focus) {
     case 'companions':
       title = 'Companions'
       body = companionJournal(s)
+      break
+
+    case 'harvest':
+      title = img('herb7') + 'Harvest'
+      body = harvestMenu(s)
       break
 
     case 'fire':
@@ -952,10 +1068,11 @@ function show(id, focus) {
       body =
         '<p>Take the torch in Echo Cave and look for the chest before heading north. Mine copper and iron with a pickaxe. Change armor in the backpack.</p>' +
         '<p>Bring three crystals to a portal, open Crafting and choose Summon Boss. Break the blue shield and dodge the red attack zones. The shield returns once at half health. Defeat the guardian and stabilize the gate to unlock the next world.</p>' +
+        '<p>Follow the map to the alchemist. Worlds 2, 4, 6 and 8 have stables. The other worlds have inns.</p>' +
         '<p>Meet companions by the workshops. Help them to recruit them. Look for Lyra in Amber Dunes and Elio in Frost Reach.</p>' +
         '<p>Cook creature drops at a campfire. Each guardian brings four or five guards and unlocks a power. Choose it under Backpack → Abilities. Find both shops on the map. Spend gold on local protection and weapon bonuses. Collect seven relics to forge Astral Mail for the final battle.</p>' +
         [
-          ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Dodge', 'Q'],
+          ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Ride / Dismount', 'R'], ['Dodge', 'Q'],
           ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
           ['Guardian ability', 'F'], ['Quick slots', '1 – 9'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
           ['Pause / Back', 'Esc']
@@ -976,6 +1093,9 @@ function show(id, focus) {
     case 'pack':
       title = img('pack') + 'Backpack'
       body = row('Class', profile(p).name) + row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
+        btn('harvest', img('herb' + Math.max(s.world, 0)) + 'Harvest • Eightfold elixir') +
+        (s.horses.includes(s.world) ? mountButton(s) : '') +
+        (p.tonic ? row(activeTonic(p).name, Math.ceil(p.tonic) + 's') : '') + tonicList(s) +
         row(img('gold') + ' Gold', s.coins) + btn('relics', img('relic') + 'Guardian relics • ' +
           s.relics.length + ' / ' + relics.length) +
         btn('journal', img('map') + 'Story journal') +
@@ -1027,7 +1147,7 @@ function show(id, focus) {
 
     case 'map':
       title = img('map') + region.name
-      body = '<canvas id="atlas" width="434" height="434"></canvas>' + places +
+      body = '<canvas id="atlas" width="434" height="434"></canvas>' + (s.world >= 0 ? townDirections(s.world) : '') + places +
         '<p>' + region.guide + '</p>' +
         (s.world >= 0 ? row('Workshops', villageFor(s.world).hint + ' of spawn') +
           '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
@@ -1045,7 +1165,7 @@ function show(id, focus) {
         '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
         localFriends(s.world).map(i => '<p>' + requestText(s, i) + ' • ' +
           villageFor(s.world).hint + ' of spawn.</p>').join('') +
-        places + btn('map', 'View map', true)
+        townDirections(s.world) + places + btn('map', 'View map', true)
       break
 
     case 'obelisk':
@@ -1113,7 +1233,7 @@ function show(id, focus) {
   else if (id === 'craft' && !focus) $('panel').querySelector('.summon:enabled')?.focus()
   if (focus) $('panel').querySelector('.chosen')?.scrollIntoView({block: 'nearest'})
   // A long list of friends can put the first gamepad button below the story.
-  if (id === 'memory' || id === 'home' || id === 'complete') $('panel').scrollTop = 0
+  if (['memory', 'home', 'complete', 'harvest', 'alchemist'].includes(id)) $('panel').scrollTop = 0
 }
 
 // Combine keyboard, touch and controller input into a single movement vector.
@@ -1177,8 +1297,10 @@ function action(id) {
   }
   if (id.startsWith('travel-')) return game.travel(Number(id.slice(7)))
   // Keep the active menu open after buying an upgrade or packing a meal.
-  if (id.startsWith('train-') || id.startsWith('fit-') || id.startsWith('upgrade-') || id.startsWith('cook-') || id === 'crown') {
-    const done = id.startsWith('train-') ? game.train(id.slice(6)) :
+  if (id.startsWith('brew-') || id === 'improve-travel' || id.startsWith('train-') || id.startsWith('fit-') || id.startsWith('upgrade-') || id.startsWith('cook-') || id === 'crown') {
+    const done = id.startsWith('brew-') ? game.brew(id.slice(5)) :
+      id === 'improve-travel' ? game.improveTravel() :
+      id.startsWith('train-') ? game.train(id.slice(6)) :
       id.startsWith('fit-') ? game.buyFitting(id.slice(4)) : id === 'crown' ? game.crownArmor() :
       id.startsWith('cook-') ? game.cook(id.slice(5)) : game.upgrade(id.slice(8))
     if (done) {
@@ -1186,7 +1308,7 @@ function action(id) {
       if (dialog === 'weaponsmith') refreshGear()
       show(dialog)
       const next = $('panel').querySelector('[data-action="' + id + '"]:enabled')
-      if ((usingPad || dialog === 'training') && next) {
+      if ((usingPad || selectionMenus.includes(dialog)) && next) {
         $('panel').querySelector('.pad-focus')?.classList.remove('pad-focus')
         next.classList.add('pad-focus')
         if (!usingPad) next.focus()
@@ -1196,6 +1318,14 @@ function action(id) {
       $('panel').scrollTop = top
       if (usingPad) $('panel').querySelector('.pad-focus')?.scrollIntoView({block: 'nearest'})
     }
+    return
+  }
+  if (id.startsWith('snack-')) {
+    if (game.eatFruit(id.slice(6))) close()
+    return
+  }
+  if (id.startsWith('drink-')) {
+    if (game.drink(id.slice(6))) close()
     return
   }
   if (id.startsWith('eat-')) {
@@ -1230,8 +1360,9 @@ function action(id) {
       if (game.craft('astralMail')) close()
       break
 
+    case 'sleep':
     case 'rest':
-      if (game.rest()) close()
+      if (game.rest(id === 'sleep')) close()
       break
 
     case 'listen': {
@@ -1268,6 +1399,7 @@ function action(id) {
       break
 
     case 'resume':
+      if (dialog === 'harvest') return show('pack')
       if (dialog === 'voice') return show(game.nearby()?.type === 'fire' ? 'fire' : 'friend')
       if (dialog === 'opening' || dialog === 'memory') return show('journal')
       if (dialog === 'ending') {
@@ -1323,6 +1455,17 @@ function action(id) {
 
     case 'summon':
       if (dialog === 'craft' && game.awakenGuardian()) close()
+      return
+
+    case 'stay':
+      if (game.stay()) close()
+      return
+
+    case 'ride':
+      if (game.ride()) {
+        if (dialog) close()
+        toast(mounts[game.s.world] + ' • ' + (game.s.riding ? 'Riding' : 'Dismounted'))
+      } else toast(mounts[game.s.world] ? 'Visit the stable first' : 'No horses in this world')
       return
 
     case 'dash':
@@ -1397,6 +1540,7 @@ const shortcuts = {
   KeyM: 'map',
   KeyH: 'help',
   KeyQ: 'dash',
+  KeyR: 'ride',
   KeyF: 'ability',
   Escape: 'settings'
 }

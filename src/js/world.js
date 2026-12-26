@@ -1,6 +1,8 @@
 import {worlds} from './realms.js'
+import {flora} from './harvest.js'
 
-export const limit = 760
+const innerLimit = 760
+export const limit = 1050
 
 // The original clearing keeps its winding paths and portal position.
 export const gate = worlds[0].gate
@@ -68,21 +70,58 @@ const villages = [
 export const villageFor = index => villages[index]
 export const workshops = villages[0].shops
 export const laneY = workshops[0].y + 39
-const allPaths = routes.map((paths, i) => i ? [...paths, villages[i].path] : paths)
+
+// Branch off a dry road, then widen into a lane between the two new doors.
+const outposts = [
+  ['Southeast', [326, laneY], [868, laneY]],
+  ['North', [0, -118], [0, -865]],
+  ['East', [290, -99], [866, -99]],
+  ['West', [-71, -95], [-866, -95]],
+  ['East', [358, 102], [866, 102]],
+  ['Northwest', [-196, -130], [-196, -864]],
+  ['North', [320, -480], [185, -858]],
+  ['Southeast', [0, 0], [775, 745]]
+].map(([hint, [a, b], [x, y]], index) => {
+  const service = index % 2 ? 'stable' : 'inn'
+  const houses = ['alchemist', service].map((type, i) =>
+    ({type, skin: type + index, x: x + (i ? 84 : -84), y: y - 45, size: 133}))
+  // The sky causeway turns south just before the alchemist's roof.
+  const path = [{x: a, y: b}, {x, y}]
+  if (index === 7) path.splice(1, 0, {x, y: y - 150})
+  const lane = [{x: x - 112, y}, {x: x + 112, y}]
+  return {x, y, service, hint, houses, path, lane}
+})
+export const outpostFor = index => outposts[index]
+const allPaths = routes.map((paths, i) => [
+  ...paths, ...(i ? [villages[i].path] : []), outposts[i].path, outposts[i].lane
+])
 export const pathsFor = index => allPaths[index]
 
 // Cache the segment vectors used during terrain generation.
-const segments = worlds.map((_, index) => pathsFor(index).flatMap(path =>
-  path.slice(1).map((end, i) => {
+function pathSegments(path) {
+  return path.slice(1).map((end, i) => {
     const {x, y} = path[i], dx = end.x - x, dy = end.y - y
     return {x, y, dx, dy, lengthSquared: dx * dx + dy * dy}
   })
-))
+}
+const segments = allPaths.map(paths => paths.flatMap(pathSegments))
+
+// Project a point onto each straight stretch, including the ends of the road.
+function roadDistance(x, y, parts) {
+  let nearest = Infinity
+  for (const part of parts) {
+    const a = x - part.x, b = y - part.y
+    const t = clamp((a * part.dx + b * part.dy) / part.lengthSquared, 0, 1)
+    nearest = Math.min(nearest, (a - part.dx * t) ** 2 + (b - part.dy * t) ** 2)
+  }
+  return Math.sqrt(nearest)
+}
 
 // The southern island holds the last portal. The western island connects two ruins.
 export const islands = [
   {...origin, radius: 218}, {...routesFor(7)[1][1], radius: 96},
-  {...gateFor(7), radius: 154},
+  {...gateFor(7), radius: 154}, {x: 775, y: 745, radius: 236},
+  {x: 390, y: 299, radius: 95},
   ...shrinesFor(7).map(site => ({...site, radius: 152}))
 ]
 
@@ -185,17 +224,9 @@ export function clearGround(x, y, index, margin = 0) {
 
 // Estimate distance to the nearest path for terrain shading and object placement.
 export function trail(x, y, index = 0) {
-  if (index) {
-    let nearest = Infinity
-    for (const part of segments[index]) {
-      const a = x - part.x, b = y - part.y
-      const t = clamp((a * part.dx + b * part.dy) / part.lengthSquared, 0, 1)
-      nearest = Math.min(nearest, (a - part.dx * t) ** 2 + (b - part.dy * t) ** 2)
-    }
-    return Math.sqrt(nearest)
-  }
+  if (index) return roadDistance(x, y, segments[index])
   const peak = x >= 0 && x <= summit.x ? Math.abs(y - peakTrail(x)) : Infinity
-  const lane = x >= 60 && x <= workshops[1].x + 12 ? Math.abs(y - laneY) : Infinity
+  const lane = x >= 60 && x <= outposts[0].x + 112 ? Math.abs(y - laneY) : Infinity
   const west = Math.abs(y - 39 + clamp((x + 120) / 125, 0, 1) * 37 + Math.sin((x + 180) / 45) * 5)
   const north = Math.abs(
     x - (-60 + Math.sin(y / 69) * 39 + Math.cos(y / 28) * 6 + clamp((-y - 320) / 170, 0, 1) * 119))
@@ -225,6 +256,9 @@ export const solidRadius = {
   chest: 12,
   weaponsmith: 45,
   armorer: 45,
+  alchemist: 45,
+  inn: 45,
+  stable: 45,
   fire: 6,
   mountain: 21
 }
@@ -379,6 +413,70 @@ export function updatePortal(local, index) {
   }
 }
 
+// Extend a saved region once. Retire the old perimeter, but keep mined nodes,
+// camps, shrine progress and anything the player left on the inner roads.
+export function expandWorld(local, index, seed) {
+  const town = outposts[index]
+  if (!town || local.objects.some(o => o.type === 'alchemist')) return
+  const rng = random(seed + 43571 * (index + 1))
+  const region = worlds[index]
+  const road = pathSegments(town.path)
+  local.objects = local.objects.filter(o => {
+    if (o.type === 'mountain' && Math.max(Math.abs(o.x), Math.abs(o.y)) > innerLimit) return false
+    if (!['mountain', 'oak', 'elm', 'pine', 'rock'].includes(o.type) || o.depleted) return true
+    return roadDistance(o.x, o.y, road) > 27
+  })
+  local.objects.push(...town.houses.map(h => ({...h})))
+
+  // Jitter a sparse grid in the new outer band. Reserve the square for residents.
+  const trees = region.scenery || ['oak', 'pine']
+  for (let x = -limit - 50; x <= limit + 50; x += 50) {
+    for (let y = -limit - 50; y <= limit + 50; y += 50) {
+      const u = x + Math.floor(rng() * 18), v = y + Math.floor(rng() * 18)
+      const edge = Math.max(Math.abs(u), Math.abs(v))
+      if (edge < innerLimit + 25 || (Math.abs(u - town.x) < 190 && Math.abs(v - town.y) < 145) ||
+          !clearGround(u, v, index, 22) || trail(u, v, index) < 28) continue
+      const roll = rng()
+      if (edge <= limit && roll < 0.39) continue
+      const type = edge > limit ? 'mountain' : roll < 0.48 ? 'bush' : roll < 0.54 ? 'copper' :
+        roll < 0.59 ? 'iron' : roll < 0.7 ? 'rock' : 'oak'
+      const tree = type === 'oak' || type === 'mountain'
+      const skin = tree ? trees[rng() < 0.35 ? 1 : 0] : type === 'bush' && index ? 'berry' : type
+      local.objects.push({type, skin, x: u, y: v, size: tree ? 64 + Math.floor(25 * rng()) : 31})
+    }
+  }
+}
+
+// Place reusable patches near the clearing, ruins and outpost. The same pass
+// adds them to earlier saves without regenerating the surrounding world.
+export function addHarvest(local, index, seed) {
+  if (!flora[index] || local.objects.some(o => o.type === 'forage')) return
+  const {fruitKey, herbKey} = flora[index], town = outpostFor(index)
+  const rng = random(seed + 16417 * (index + 1))
+  const sites = [origin, ...shrinesFor(index), town, town, town, town]
+  for (const [i, center] of sites.entries()) {
+    for (const skin of [herbKey, fruitKey]) {
+      const start = center === town ? Math.PI * (i - 4) / 4 + 0.3 : rng() * Math.PI * 2
+      for (let j = 0; j < 360; j++) {
+        const angle = start + j * 2.4
+        const radius = (center === town ? 114 : 78) + Math.floor(j / 18) * 11
+        const x = Math.round(center.x + radius * Math.cos(angle))
+        const y = Math.round(center.y + radius * Math.sin(angle))
+        if (Math.max(Math.abs(x), Math.abs(y)) > limit - 16 || !clearGround(x, y, index, 9) ||
+            distance({x, y}, gateFor(index)) < 90 || trail(x, y, index) < 12) continue
+        if (local.objects.some(o => {
+          if (Math.abs(o.x - x) > 85) return false
+          const gap = Math.max(o.type === 'forage' ? 30 : 44, (solidRadius[o.type] || 0) + 22)
+          return distance(o, {x, y}) < gap ||
+            (o.size > 46 && Math.abs(o.x - x) < o.size / 2 && o.y > y && o.y - y < o.size)
+        })) continue
+        local.objects.push({type: 'forage', skin, x, y, size: 25})
+        break
+      }
+    }
+  }
+}
+
 // Keep the trees and resources near Echo Cave consistent across new adventures.
 function placeClearing(add) {
   const scenery = {
@@ -416,6 +514,7 @@ export function makeWorld(seed, index = 0) {
   if (index === -1) return makeCave()
   const rng = random(seed + index * 37643)
   const region = worlds[index], sites = shrinesFor(index), portal = gateFor(index)
+  const town = outposts[index]
   const objects = [], enemies = []
 
   // Map shared resources to local scenery and keep them on solid ground.
@@ -472,7 +571,8 @@ export function makeWorld(seed, index = 0) {
   // Keep the starting clearing, paths and shrine entrances free of random obstacles.
   for (let i = 0; i < 2700; i++) {
     const x = Math.floor(rng() * 1740 - 870), y = Math.floor(rng() * 1740 - 870)
-    const edge = Math.max(Math.abs(x), Math.abs(y)) > limit
+    const edge = Math.max(Math.abs(x), Math.abs(y)) > innerLimit
+    if (Math.abs(x - town.x) < 190 && Math.abs(y - town.y) < 145) continue
     if (index && inArena(x, y, portal)) continue
     if (
       !edge &&
@@ -514,6 +614,7 @@ export function makeWorld(seed, index = 0) {
   if (index && !water(-127, -77, index)) enemy('wolf', -127, -77)
   for (let i = 0; i < 42 + 3 * index; i++) {
     const x = rng() * 1400 - 700, y = rng() * 1400 - 700
+    if (distance(town, {x, y}) < 200) continue
     if (onMountain(x, y, index) || (index && distance(portal, {x, y}) < 180)) continue
     if (Math.hypot(x, y) > 310 && !water(x, y, index)) enemy(rng() < 0.45 ? 'wolf' : 'slime', x, y)
   }
@@ -530,5 +631,15 @@ export function makeWorld(seed, index = 0) {
   addChest(objects, index)
   const local = {objects, enemies}
   addWorkshops(local, index)
+  expandWorld(local, index, seed)
+  addHarvest(local, index, seed)
+  // Keep the new roads and the village safe while wildlife roams the outer woods.
+  for (let i = 0; i < 36; i++) {
+    const x = rng() * 2000 - 1000, y = rng() * 2000 - 1000
+    if (Math.max(Math.abs(x), Math.abs(y)) < innerLimit || !clearGround(x, y, index, 10) ||
+        distance(town, {x, y}) < 250 || trail(x, y, index) < 70 ||
+        local.objects.some(o => solidRadius[o.type] && distance(o, {x, y}) < solidRadius[o.type] + 8)) continue
+    enemy(rng() < 0.45 ? 'wolf' : 'slime', x, y)
+  }
   return local
 }

@@ -43,7 +43,7 @@ Fire a magic bolt at a distant enemy.|Scaglia un dardo magico a distanza.|Lancez
 Wear it to reduce damage by 40%.|Riduce i danni del 40%.|Réduit les dégâts de 40 %.|Reduziert Schaden um 40 %.|Reduce el daño un 40 %.
 Reduce incoming damage by {0}%.|Riduce i danni del {0}%.|Réduit les dégâts de {0} %.|Reduziert Schaden um {0} %.|Reduce el daño un {0} %.
 Hold to light your surroundings at night.|Impugnala per fare luce di notte.|Tenez-la pour éclairer la nuit.|Halte sie nachts für Licht.|Equípala para iluminar la noche.
-Cook meals and rest to restore health.|Cucina e riposa per recuperare salute.|Cuisinez et reposez-vous pour guérir.|Koche und ruhe dich aus, um zu heilen.|Cocina y descansa para recuperar salud.
+Cook meals, rest or sleep until dawn.|Cucina, riposati o dormi fino all’alba.|Cuisine, repose-toi ou dors jusqu’à l’aube.|Koche, ruhe dich aus oder schlafe bis zum Morgen.|Cocina, descansa o duerme hasta el amanecer.
 Build here. Set a checkpoint and sleep until dawn.|Costruisci un rifugio, salva il checkpoint e dormi fino all’alba.|Construisez un abri, fixez le point de contrôle et dormez jusqu’à l’aube.|Errichte einen Unterschlupf, setze den Kontrollpunkt und schlafe bis zum Morgen.|Crea un refugio, fija un punto de control y duerme hasta el alba.
 {0} equipped|Equipaggiamento • {0}|Équipement • {0}|Angelegt • {0}|Equipado • {0}
 {0} built|Costruzione completata • {0}|Construction terminée • {0}|Gebaut • {0}|Construcción completada • {0}

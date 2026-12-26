@@ -1,3 +1,4 @@
+import {fruitMeals, activeTonic} from './harvest.js'
 import {signatures} from './classes.js'
 
 // The first seven relics forge the suit. The last one empowers it after the final battle.
@@ -33,7 +34,8 @@ export const dishes = {
 }
 
 // Keep one set of benefits active even when the traveler changes worlds.
-export const mealBonus = p => dishes[p.meal?.key]
+export const meals = {...dishes, ...fruitMeals}
+export const mealBonus = p => meals[p.meal?.key]
 
 // Relics are recorded once, then shown as spent when the corresponding armor is crafted.
 export function grantReward(s, index) {
@@ -68,7 +70,7 @@ export const forgeProgress = s => relics.slice(0, forgeCount).filter((_, i) => s
 // Each purchased level belongs to the selected weapon, including the wand.
 export function weaponDamage(s, key, level = s.upgrades[key] || 0) {
   const edge = weapons[key] && fitted(s, 'edge') ? fittings[s.world].power : 0
-  const bonus = edge + (activeAbility(s)?.power || 0) + 5 * level +
+  const bonus = edge + (activeTonic(s.player)?.power || 0) + (activeAbility(s)?.power || 0) + 5 * level +
     (s.player.level - 1) * 3 + (mealBonus(s.player)?.power || 0)
   return (weapons[key] ?? 10) + Math.round(bonus * (signatures[key]?.scaling || 1))
 }

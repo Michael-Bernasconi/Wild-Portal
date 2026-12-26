@@ -1,8 +1,10 @@
 import {
   makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
-  addWorkshops, villageFor
+  addWorkshops, villageFor, expandWorld, outpostFor, addHarvest
 } from './world.js'
+import {plants, fruitMeals, activeTonic, canBrew, harvestDay, nextDawn, picked} from './harvest.js'
+import {mounts, services, potions, residents, stroll} from './towns.js'
 import {classes, profile, signatures, canCraftWeapon} from './classes.js'
 import {Party, companions} from './companions.js'
 import {keepers} from './story.js'
@@ -13,7 +15,7 @@ import {worlds, realm, activeHazard} from './realms.js'
 import {
   armor as defense, weapons, relics, forgeCount, forgeProgress, upgradePrices, grantReward,
   abilities, activeAbility, abilityCooldown, fitted, fittings,
-  initRewards, drops, dishes, mealDuration, mealBonus, weaponDamage, protection
+  initRewards, drops, dishes, meals, mealDuration, mealBonus, weaponDamage, protection
 } from './rewards.js'
 
 export {defense}
@@ -63,7 +65,7 @@ export const recipes = {
   copperMail: [3, 2, 'Reduce incoming damage by 50%.', 'copper', 4],
   ironMail: [4, 3, 'Reduce incoming damage by 60%.', 'iron', 6],
   torch: [2, 1, 'Hold to light your surroundings at night.'],
-  fire: [3, 3, 'Cook meals and rest to restore health.'],
+  fire: [3, 3, 'Cook meals, rest or sleep until dawn.'],
   tent: [8, 4, 'Build here. Set a checkpoint and sleep until dawn.']
 }
 
@@ -84,6 +86,7 @@ const labels = {
   torch: 'Take torch',
   chest: 'Open chest',
   bush: 'Pick berries',
+  forage: 'Gather',
   sign: 'Read sign',
   obelisk: 'Read inscription',
   crystal: 'Mine crystal',
@@ -92,6 +95,15 @@ const labels = {
   weaponsmith: 'Visit weaponsmith',
   armorer: 'Visit armorer',
   tent: 'Sleep until dawn'
+}
+
+// New adventures and older slots start with the same travel inventory.
+function initTravel(state) {
+  state.potions ??= {}
+  state.horses ??= []
+  state.saddles ??= []
+  state.player.inns ??= []
+  state.riding = !!(state.riding && mounts[state.world] && state.horses.includes(state.world))
 }
 
 // Create the world and player state stored in a save.
@@ -117,11 +129,13 @@ export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0, avat
     checkpoint: {x: 0, y: 8}
   }
   initRewards(state)
+  initTravel(state)
   return state
 }
 
 // Each level adds five points to the starting health bar.
-export const maxHP = p => profile(p).health + (p.level - 1) * 5 + (mealBonus(p)?.health || 0)
+export const maxHP = p => profile(p).health + (p.level - 1) * 5 + (mealBonus(p)?.health || 0) +
+  (p.inns?.length || 0) * 5
 
 // The campaign clock stores elapsed minutes starting on day one.
 export const day = s => Math.floor(s.time / 1440) + 1
@@ -184,6 +198,7 @@ export class Game {
       }
     }
     initRewards(state)
+    initTravel(state)
     // Older saves still counted crystals in the backpack after opening a gate.
     if (state.stage > 0) state.items.crystal = 0
     // Migrate saved regions together, including camps left behind in earlier worlds.
@@ -193,6 +208,8 @@ export class Game {
       if (!state.terrainVersion) updateGeography(local, Number(index))
       addChest(local.objects, Number(index))
       if (Number(index) >= 0) addWorkshops(local, Number(index))
+      expandWorld(local, Number(index), state.seed)
+      addHarvest(local, Number(index), state.seed)
       for (const e of local.enemies) if (e.type === 'boss') prepareGuardian(e, Number(index))
     }
     state.terrainVersion ??= 1
@@ -204,6 +221,7 @@ export class Game {
     this.pulse = null
     this.bolts = []
     this.party = new Party(this)
+    this.people = residents(state)
   }
 
   // Move only local progress into the archive. Gear and player stats travel together.
@@ -222,6 +240,8 @@ export class Game {
     }
     delete s.visited[index]
     s.world = index
+    s.riding = false
+    this.people = residents(s)
     s.objects = local.objects
     s.enemies = local.enemies
     s.checkpoint = local.checkpoint
@@ -293,7 +313,7 @@ export class Game {
     // Give the gate priority over the inscriptions on its surrounding pillars.
     if (this.atSummoningGate()) return objects.find(o => o.type === 'portal')
     let best = null, near = 32
-    for (const actor of this.party.actors) {
+    for (const actor of [...this.party.actors, ...this.people]) {
       const d = distance(actor, p) - 6
       if (d < near) {
         best = actor
@@ -301,7 +321,8 @@ export class Game {
       }
     }
     for (const o of objects) {
-      if (!labels[o.type] || o.depleted || o.opened) continue
+      if ((!labels[o.type] && !services[o.type]) || o.depleted || o.opened) continue
+      if (o.type === 'forage' && picked(o, this.s.time)) continue
       if (o.type === 'portal' && this.s.stage === 1) continue
       const d = distance(o, p) - (solidRadius[o.type] || 3) * 0.65
       if (d < near) {
@@ -314,11 +335,14 @@ export class Game {
 
   // Limit held interactions to resource nodes, including multi-hit trees and rocks.
   canGather(target) {
-    return Object.hasOwn(resources, target.type)
+    return target.type === 'forage' || Object.hasOwn(resources, target.type)
   }
 
   // Describe the action available at this stage or for this resource variant.
   prompt(o) {
+    if (o.type === 'forage') return 'Gather • ' + plants[o.skin]
+    if (o.name && (o.type === 'neighbor' || services[o.type])) return 'Talk to ' + o.name
+    if (services[o.type]) return services[o.type]
     if (o.type === 'keeper') return 'Talk to ' + keepers[this.s.world].name
     if (o.type === 'friend') return 'Talk to ' + companions[o.friendId].name
     if (o.type === 'objective') return companions[o.friendId].task
@@ -341,11 +365,21 @@ export class Game {
     }
     const s = this.s, p = s.player, o = target, t = o.type
 
-    if (t === 'friend' || t === 'keeper') {
+    if (t === 'friend' || t === 'keeper' || t === 'neighbor' || services[t]) {
       if (this.nearby() === o) this.emit('panel', t)
       return
     }
     if (t === 'objective') return this.party.inspect(o)
+
+    // Keep the patch in its home region. Its harvest day survives travel and reloads.
+    if (t === 'forage') {
+      if (this.nearby() !== o || picked(o, s.time)) return
+      o.harvest = harvestDay(s.time)
+      s.items[o.skin] = (s.items[o.skin] || 0) + 2
+      this.emit('loot', o, '+2 ' + plants[o.skin])
+      this.emit('save')
+      return
+    }
 
     if (t === 'exit') return this.travel(0)
     if (t === 'cave') return this.travel(-1)
@@ -397,7 +431,7 @@ export class Game {
     }
 
     if (t === 'tent') {
-      s.time = day(s) * 1440 + 420
+      s.time = nextDawn(s.time)
       p.hp = maxHP(p)
       this.party.restore()
       p.energy = profile(p).stamina
@@ -446,23 +480,129 @@ export class Game {
     this.gain(kind === 'crystal' ? 30 : 8)
   }
 
-  // The campfire keeps its original healing action alongside the new recipes.
-  rest() {
-    if (this.nearby()?.type !== 'fire') return false
-    this.s.player.hp = maxHP(this.s.player)
-    this.party.restore()
-    this.emit('sound', 'rest')
-    this.message('Health restored')
+  // Check every cost before taking anything, including all eight herbs at the final shop.
+  brew(key) {
+    const s = this.s, recipe = potions[key]
+    if (!Object.hasOwn(potions, key) || this.nearby()?.type !== 'alchemist' || !canBrew(s, recipe))
+      return false
+    for (const [item, amount] of Object.entries(recipe.ingredients)) s.items[item] -= amount
+    s.potions[key] = (s.potions[key] || 0) + 1
+    this.emit('sound', 'craft')
+    this.emit('save')
     return true
   }
 
-  // Put cooked food in the backpack so it can be saved for a later fight.
+  // Instant drinks work during a timed effect. Only the final elixir can override a weaker one.
+  canDrink(key) {
+    const p = this.s.player
+    if (key === 'heart') return p.hp < maxHP(p)
+    if (key === 'energy') return p.energy < profile(p).stamina
+    return !!potions[key]?.duration && (!p.tonic || (key === 'eightfold' && p.elixir !== key))
+  }
+
+  drink(key) {
+    const {player: p, potions: bag} = this.s
+    if (!bag[key] || !this.canDrink(key)) return false
+    bag[key]--
+    if (key === 'heart') p.hp = Math.min(maxHP(p), p.hp + 80)
+    if (key === 'energy') p.energy = profile(p).stamina
+    if (potions[key].duration) {
+      p.elixir = key
+      p.tonic = potions[key].duration
+    }
+    if (key === 'eightfold') {
+      Object.assign(p, {hp: maxHP(p), energy: profile(p).stamina, food: 100})
+      this.party.restore()
+      this.s.recovery = 0
+    }
+    this.emit('sound', 'rest')
+    this.emit('save')
+    return true
+  }
+
+  // Fruit is a light snack on the trail or a full serving after cooking.
+  eatFruit(key) {
+    const {player: p, items} = this.s
+    if (!Object.hasOwn(fruitMeals, key) || !items[key] || (p.food >= 100 && p.hp >= maxHP(p))) return false
+    items[key]--
+    p.food = Math.min(100, p.food + 20)
+    p.hp = Math.min(maxHP(p), p.hp + 10)
+    this.emit('sound', 'eat')
+    this.emit('save')
+    return true
+  }
+
+  // The first ride starts at the stable. Later calls work anywhere in that same world.
+  ride() {
+    const s = this.s
+    if (!mounts[s.world]) return false
+    if (!s.horses.includes(s.world)) {
+      if (this.nearby()?.type !== 'stable') return false
+      s.horses.push(s.world)
+    }
+    s.riding = !s.riding
+    this.people = residents(s)
+    this.emit('sound', 'equip')
+    this.emit('save')
+    return true
+  }
+
+  // Each inn teaches one permanent health bonus. Saddles only affect the local horse.
+  improveTravel() {
+    const s = this.s, service = outpostFor(s.world)?.service
+    const learned = service === 'inn' ? s.player.inns : s.saddles
+    if (!service || this.nearby()?.type !== service || learned.includes(s.world) || s.coins < 25)
+      return false
+    learned.push(s.world)
+    s.coins -= 25
+    if (service === 'inn') s.player.hp += 5
+    this.emit('sound', 'upgrade')
+    this.emit('save')
+    return true
+  }
+
+  // Sleeping at an inn sets a safe return point on the lane outside the door.
+  stay() {
+    if (this.nearby()?.type !== 'inn') return false
+    const s = this.s, {x, y} = outpostFor(s.world)
+    s.time = nextDawn(s.time)
+    s.checkpoint = {x, y}
+    Object.assign(s.player, {x, y, hp: maxHP(s.player), energy: profile(s.player).stamina})
+    this.party.restore()
+    this.emit('sound', 'rest')
+    this.emit('save')
+    this.message('A new dawn • Checkpoint saved')
+    return true
+  }
+
+  // A nap heals immediately. Sleeping also advances to 07:00 without moving the checkpoint.
+  rest(sleep = false) {
+    if (this.nearby()?.type !== 'fire') return false
+    const s = this.s
+    if (sleep) {
+      s.time = nextDawn(s.time)
+      s.player.energy = profile(s.player).stamina
+    }
+    s.player.hp = maxHP(s.player)
+    this.party.restore()
+    this.emit('sound', 'rest')
+    this.message(sleep ? 'A new dawn' : 'Health restored')
+    this.emit('save')
+    return true
+  }
+
+  // Regional recipes use two fruits. The original meals still use a drop and one berry.
   cook(key) {
     const s = this.s
-    if (this.nearby()?.type !== 'fire' || !dishes[key] || !s.ingredients[key] || !s.items.berry)
-      return false
-    s.ingredients[key]--
-    s.items.berry--
+    if (this.nearby()?.type !== 'fire' || !Object.hasOwn(meals, key)) return false
+    if (fruitMeals[key]) {
+      if (!(s.items[key] >= 2)) return false
+      s.items[key] -= 2
+    } else {
+      if (!s.ingredients[key] || !s.items.berry) return false
+      s.ingredients[key]--
+      s.items.berry--
+    }
     s.meals[key] = (s.meals[key] || 0) + 1
     this.emit('sound', 'cook')
     this.emit('save')
@@ -472,15 +612,15 @@ export class Game {
   // A new dish replaces the previous bonus, including any temporary extra health.
   eatMeal(key) {
     const s = this.s, p = s.player
-    if (!dishes[key] || !s.meals[key]) return false
+    if (!Object.hasOwn(meals, key) || !s.meals[key]) return false
     const previousMax = maxHP(p)
     s.meals[key]--
     p.meal = {key, left: mealDuration}
     const nextMax = maxHP(p)
-    p.hp = Math.min(nextMax, p.hp + 40 + Math.max(0, nextMax - previousMax))
-    p.food = Math.min(100, p.food + 50)
+    p.hp = Math.min(nextMax, p.hp + (fruitMeals[key] ? 25 : 40) + Math.max(0, nextMax - previousMax))
+    p.food = Math.min(100, p.food + (fruitMeals[key] ? 60 : 50))
     this.emit('sound', 'eat')
-    this.message(dishes[key].name + ' • ' + dishes[key].effect)
+    this.message(meals[key].name + ' • ' + meals[key].effect)
     this.emit('save')
     return true
   }
@@ -567,6 +707,7 @@ export class Game {
             a => distance(a, {x: 0, y: 8}) > size * 0.4 && this.canStand(a, size * 0.44) &&
               clearGround(a.x, a.y, s.world, size * 0.45) &&
               !this.party.actors.some(o => distance(o, a) < size / 2 + 20) &&
+              distance(a, outpostFor(s.world)) > 156 + size / 2 &&
               !villageFor(s.world).shops.some(h => distance(a, {x: h.x, y: h.y + 39}) < 28 + size / 2) &&
               !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gateFor(s.world), a) > 90)
       if (!pos) {
@@ -814,7 +955,7 @@ export class Game {
     const p = this.s.player
     const reduction = protection(this.s, this.s.equipped) + (mealBonus(p)?.guard || 0)
     const guard = activeFriend(this.s) === 2 ? (80 - friendBonus(this.s, 2)) / 100 : 1
-    const dmg = Math.ceil(amount * guard * (100 - reduction) / 100)
+    const dmg = Math.ceil(amount * guard * (100 - reduction) / 100 * (1 - (activeTonic(p)?.guard || 0)))
     p.hp -= dmg
     this.invincible = 0.6
     this.emit('damage', p, '−' + dmg)
@@ -824,11 +965,17 @@ export class Game {
   update(dt, x, y, run) {
     const s = this.s, p = s.player
     s.time += dt * 2
+    stroll(s, this.people, dt)
+    if (p.tonic) {
+      p.tonic = Math.max(0, p.tonic - dt)
+      if (!p.tonic) delete p.elixir
+    }
+    const tonic = activeTonic(p)
     for (const k of ['cool', 'hitTime', 'invincible', 'dash', 'dashCool'])
       this[k] = Math.max(0, this[k] - dt)
 
     // Pause effects with the game. A visual pulse is local to the current scene.
-    s.recovery = Math.max(0, s.recovery - dt)
+    s.recovery = Math.max(0, s.recovery - dt * (tonic?.recharge || 1))
     if (s.cast && (s.cast.left -= dt) <= 0) delete s.cast
     if (this.pulse && (this.pulse.left -= dt) <= 0) this.pulse = null
     const ward = fitted(s, 'ward')
@@ -842,26 +989,31 @@ export class Game {
       }
     }
     const meal = mealBonus(p)
-    const healing = (meal?.heal || 0) + (activeFriend(s) === 7 ? 2 + friendBonus(s, 7) : 0)
+    const healing = (tonic?.heal || 0) + (meal?.heal || 0) + (activeFriend(s) === 7 ? 2 + friendBonus(s, 7) : 0)
     if (healing && p.hp > 0) p.hp = Math.min(maxHP(p), p.hp + healing * dt)
     const length = Math.hypot(x, y)
-    const fast = run && p.energy > 1 && length
+    // Let stamina recover before automatically restarting a held sprint.
+    if (p.energy <= 1) this.exhausted = true
+    if (!run || p.energy >= 15 || tonic?.endurance) this.exhausted = false
+    const fast = run && !this.exhausted && length
     const region = realm(s.world)
     // The cave pauses hunger. Heat doubles it and frost increases the cost of sprinting.
-    const hunger = s.world === -1 ? 0 : s.world === 1 && !ward ? 2 : 1
+    const hunger = s.world === -1 || tonic?.fed ? 0 : s.world === 1 && !ward ? 2 : 1
     p.food = Math.max(0, p.food - dt * hunger * (fast ? 0.24 : 0.12))
     if (!p.food) p.hp -= dt * 1.6
-    if (fast)
-      p.energy -= dt * (s.world === 2 && !ward ? 22 : 14)
+    if (fast && !tonic?.endurance)
+      p.energy = Math.max(0, p.energy - dt * (s.riding ? 8 : s.world === 2 && !ward ? 22 : 14))
     else if (!this.cool && !this.dash)
-      p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (meal?.recovery || 1))
+      p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (meal?.recovery || 1) * (tonic?.endurance ? 3 : 1))
 
     if (this.dash)
       this.move(p, this.dx * dt * 240, this.dy * dt * 240)
     else if (length) {
       // Preserve partial stick travel and cap diagonal movement at full speed.
-      const boost = profile(p).speed * (meal?.speed || 1) * (activeAbility(s)?.speed || 1)
-      const speed = (fast ? 110 : 68) * boost * dt / Math.max(1, length)
+      const boost = profile(p).speed * (tonic?.speed || 1) * (meal?.speed || 1) * (activeAbility(s)?.speed || 1)
+      const pace = s.riding ? (fast ? 176 : 120) * (s.saddles.includes(s.world) ? 1.15 : 1) :
+        fast ? 110 : 68
+      const speed = pace * boost * dt / Math.max(1, length)
       this.move(p, x * speed, y * speed)
       p.face = x ? (x > 0 ? 'right' : 'left') : y > 0 ? 'front' : 'back'
       this.walk += dt * (fast ? 17 : 12)
@@ -872,7 +1024,7 @@ export class Game {
 
     for (const o of s.objects) {
       // Test the center of the warning ring above the sprite's bottom anchor.
-      if (region.hazard && o.type === region.hazard && !this.invincible &&
+      if (!tonic?.hazards && region.hazard && o.type === region.hazard && !this.invincible &&
           distance({x: o.x, y: o.y - 15}, p) < 22 && activeHazard(o.type, s.time)) {
         this.damage((12 + (s.world - 4) * 6) * (ward ? 0.25 : 1))
         if (!ward && o.type === 'acid') p.energy = Math.max(0, p.energy - 15)
@@ -979,6 +1131,8 @@ export class Game {
       p.food = 80
       p.energy = profile(p).stamina
       Object.assign(p, s.checkpoint)
+      s.riding = false
+      this.people = residents(s)
       this.party.restore()
       this.party.reset()
       this.bolts.length = 0

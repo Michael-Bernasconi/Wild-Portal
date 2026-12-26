@@ -485,3 +485,23 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   #panel:has(.exchange) h2{margin-inline:32px;text-wrap:balance}
   .story-controls .action{padding:6px 8px}
 }
+
+/* Per-world herb counts stay readable even when the last recipe is locked. */
+#panel:has(.herbs),#panel:has(.pantry){width:min(610px,94vw)}
+.herbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.herbs>div,.pantry>span{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #495371;border-radius:5px;background:#171c31;font-size:15px}
+.herbs small{display:block;color:#bbc5e2}
+.herbs b,.pantry b{margin-left:auto;color:var(--gold)}
+.herbs .ready{border-color:#5f9b85;background:#15332f}
+.herbs .ready b{color:#97f4ba}
+.herbs img,.pantry img{width:32px;height:32px}
+.pantry>span span{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.pantry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0}
+.offer[data-action^="brew-"] b span{display:flex;align-items:center;justify-content:end;white-space:nowrap;gap:3px}
+.offer[data-action^="brew-"] b img{width:25px;height:25px}
+@media(max-width:540px){
+  .herbs{grid-template-columns:1fr}
+  .pantry>span{flex-direction:column;justify-content:space-between;font-size:13px;text-align:center;padding:5px}
+  .pantry b{margin:auto 0 0}
+  #panel:has(.herbs) h2{margin-inline:28px}
+}
