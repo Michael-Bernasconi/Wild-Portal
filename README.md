@@ -16,4 +16,4 @@ Open [localhost:5173](http://localhost:5173), choose your language and select **
 
 ![Waking up beside the torch in Echo Cave](docs/screenshots/cave.png)
 
-[Game guide and story](docs/GAME.md) · [Controls](docs/GAME.md#controls) · [Development](docs/DEVELOPMENT.md) · [Artwork and credits](docs/ART.md)
+[Game guide and story](docs/GAME.md) · [Controls](docs/GAME.md#controls) · [To-do list](docs/TODO.md) · [Development](docs/DEVELOPMENT.md) · [Artwork and credits](docs/ART.md)

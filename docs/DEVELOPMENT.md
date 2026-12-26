@@ -22,6 +22,8 @@ Wild-Portal/
 │   │   ├── audio.js        Sound effects, ambience and music
 │   │   ├── gamepad.js      Controller input and menu navigation
 │   │   ├── game.js         Player actions and progression
+│   │   ├── classes.js      Class stats, weapon timing and quick slots
+│   │   ├── training.js     Passive skills, rank costs and companion health
 │   │   ├── companions.js   Dialogues, side quests, followers and companion attacks
 │   │   ├── rewards.js      Relics, abilities, cooking bonuses and regional gear
 │   │   ├── guardian.js     Boss attacks, guard formations and shield effects
