@@ -41,6 +41,15 @@ button:focus-visible{outline:3px solid white;outline-offset:3px}
 .bar{width:166px;height:19px;position:relative;background:#111422;border:2px solid #10101e;box-shadow:0 1px #57556a;border-radius:3px}
 .bar div{height:100%;background:var(--color);box-shadow:inset 0 3px #ffffff42,inset 0 -3px #38143040}
 .bar span{font:700 14px/19px var(--ui);position:absolute;inset:-2px 0 0;text-align:center;text-shadow:1px 1px #131223,-1px 1px #131223,0 -1px #131223}
+/* Use a compact second row so the companion never covers the primary meters. */
+#ally{display:flex;align-items:center;gap:8px;margin-top:8px;padding:4px 10px 4px 6px;background:#171b2ef5;border:2px solid #ae8854;border-radius:5px}
+#ally img{width:37px;height:36px}
+#ally strong{min-width:55px;color:var(--gold);font-size:15px;text-align:left}
+#ally .bar{width:136px;height:17px}
+#ally #allyFill{position:static;display:block;height:100%;background:#32b792;box-shadow:inset 0 2px #ffffff42,inset 0 -2px #28143055}
+#ally.low #allyFill{background:#e35357}
+#ally #allyHP{font-size:13px;line-height:17px}
+#ally:not([hidden])+#quest{margin-top:8px}
 /* Darken the entire quest panel so progress counts stay clear over snow and sand. */
 #quest{background:linear-gradient(90deg,#131629ed,#171b2ed9 70%,#171b2ed9);border-left:4px solid #f5bc50;margin-top:16px;padding:10px 15px 12px;width:270px;border-radius:3px;box-shadow:0 3px 4px #11203244}
 h2,h1,h3,p{margin:0}
@@ -157,6 +166,8 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 }
 @media(max-aspect-ratio:1/1){
   /* Compensate for the scaled HUD on phones without enlarging the play controls. */
+  #ally strong{font-size:18px;min-width:66px}
+  #ally #allyHP{font-size:16px}
   #quest{width:267px}
   .task,#clock,#prompt,#message{font-size:20px}
   #quest h2{font-size:22px}
@@ -356,6 +367,15 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 .journal-entry.traveling{border-color:#72c3a2;background:#163333}
 .journal-entry.traveling small:first-of-type{color:#a6eac9}
 
+/* Each training card previews the next permanent bonus before spending gold. */
+#panel:has(.training){width:min(520px,94vw)}
+.training h3{display:flex;align-items:center;gap:8px;font-size:17px}
+.training h3 img{height:34px;width:34px}
+.training h3 small{margin-left:auto;color:#a6eac9}
+.training .offer img{width:42px;height:42px}
+.training .offer em{display:block;color:#a6eac9;font-size:15px;font-style:normal;margin-top:5px}
+#panel .training p{font-size:15px}
+
 /* Keep the language controls together below the main actions on all screens. */
 #languages{display:flex;justify-content:center;gap:.45em;margin-top:1.75em;font-size:max(.67em,12px)}
 #languages button{padding:0 .62em;height:2.6em;font-size:1em;border-radius:.32em}
@@ -419,4 +439,21 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   #titleMenu{font-size:min(1.7vw,2.85vh)}
   #titleMenu .menuHints{display:none}
   #languages{font-size:min(1.35vw,2.75vh)}
+}
+
+/* Each class shows the selected traveler holding its craftable weapon. */
+#panel:has(.classes){width:min(540px,95vw);padding:20px}
+#panel:has(.classes) h2{margin-inline:32px;text-wrap:balance}
+.classes .action{justify-content:flex-start;text-align:left;font-size:14px;font-weight:500;gap:4px}
+.classes canvas{width:90px;flex-shrink:0;image-rendering:pixelated}
+.classes strong{display:block;color:var(--gold);font-size:17px}
+.classes small{display:block;font-size:14px;margin:3px 0}
+.classes small img{width:18px;height:18px;margin-right:5px}
+.classes small img+img{margin-left:14px}
+.classes .action:is(:hover,:focus-visible),.gamepad .classes .pad-focus{background:#463328;border-color:var(--gold)}
+@media(max-width:480px){
+  #panel:has(.classes){padding:14px}
+  #panel:has(.classes) h2{font-size:21px}
+  .classes canvas{width:62px}
+  .classes strong{font-size:15px}
 }

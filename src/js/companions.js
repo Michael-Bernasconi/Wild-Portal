@@ -1,5 +1,6 @@
 import {distance, shrinesFor, villageFor, water, solidRadius} from './world.js'
 import {bolt} from './magic.js'
+import {friendBonus, friendMaxHP} from './training.js'
 
 // Each traveler offers a choice between field work and a delivery. Field work
 // stays possible even if a returning player has already mined every crystal.
@@ -62,8 +63,31 @@ export const companions = [
     delivery: 'I’ll bring copper to weave a new nest.', item: 'copper', cost: 8,
     thanks: 'Look up. Three little stars are sleeping soundly. Let me fly beside you.',
     shot: '#ff98dc', damage: 18, interval: 2
+  },
+  // Append new friends so the eight original bond IDs keep their meaning.
+  {
+    name: 'Lyra', home: 1, quest: 'The Silent Star', perk: 'Casts only magic bolts. Damage grows with your level.',
+    greeting: 'The sand buried my star rune. Can you help me cast again?',
+    search: 'I’ll trace the rune at the ruins.', task: 'Trace the rune', sites: [2], icon: 'staff',
+    delivery: 'I’ll bring copper for a new rune.', item: 'copper', cost: 3,
+    thanks: 'The stars answer again! I can cover you with spells.',
+    shot: '#d894ff', damage: 15, perLevel: 2, interval: 2.2
+  },
+  {
+    name: 'Elio', home: 2, quest: 'A Cure for Frost', perk: 'Heals 10% of your maximum HP every 6 seconds. Never attacks.',
+    greeting: 'The frost sealed our healing spring. Can you help me restore it?',
+    search: 'I’ll unseal the spring at the ruins.', task: 'Unseal the spring', sites: [0], icon: 'heart',
+    delivery: 'I’ll bring berries for a remedy.', item: 'berry', cost: 6,
+    thanks: 'The water is warm again. I’ll keep you healthy on the road.',
+    heal: 0.1, interval: 6
   }
 ]
+
+// The journal, world map and actors share one list of residents per village.
+export const homeWorld = i => companions[i].home ?? i
+const residents = []
+for (const i of companions.keys()) (residents[homeWorld(i)] ??= []).push(i)
+export const localFriends = world => residents[world] ?? []
 
 // Share one progress calculation between conversations, the journal and the HUD.
 export function progress(s, index) {
@@ -78,16 +102,17 @@ export function progress(s, index) {
 
 // A camp from a previous visit may occupy a marker before its quest starts.
 // Move the marker locally, leaving buildings, checkpoints and shrine loot intact.
-function clearSpot(s, point) {
-  const blocked = pos => s.objects.some(o => solidRadius[o.type] &&
-    distance(o, pos) < solidRadius[o.type] + 8)
+function clearSpot(s, point, actors) {
+  const blocked = pos => water(pos.x, pos.y, s.world) ||
+    actors.some(o => distance(pos, o) < 38) ||
+    s.objects.some(o => solidRadius[o.type] && distance(o, pos) < solidRadius[o.type] + 8)
   if (!blocked(point)) return point
   for (const radius of [26, 42, 58]) {
     for (let i = 0; i < 12; i++) {
       const angle = i * Math.PI / 6
       const x = point.x + Math.round(radius * Math.cos(angle))
       const y = point.y + Math.round(radius * Math.sin(angle))
-      if (!water(x, y, s.world) && !blocked({x, y})) return {...point, x, y}
+      if (!blocked({x, y})) return {...point, x, y}
     }
   }
   return point
@@ -96,28 +121,32 @@ function clearSpot(s, point) {
 // The waiting companion and quest props are derived from the save. They are
 // never stored among harvested resources or duplicated in archived worlds.
 export function questActors(s) {
-  const i = s.world
-  if (i < 0 || s.companion === i) return []
-  const [left, right] = villageFor(i).shops
-  const actors = [{type: 'friend', x: (left.x + right.x) / 2, y: left.y + 44, size: 37}]
-  const status = progress(s, i)
-  if (status?.remaining.length) {
-    const ruins = shrinesFor(i)
-    for (const site of status.remaining) {
-      const {x, y} = ruins[site]
-      actors.push({type: 'objective', x, y: y + 36, site, size: 22})
+  if (s.world < 0) return []
+  const [left, right] = villageFor(s.world).shops
+  const actors = []
+  for (const friendId of localFriends(s.world)) {
+    if (s.companion === friendId) continue
+    const human = companions[friendId].home != null
+    const x = (left.x + right.x) / 2 + (human ? 48 : 0)
+    const y = left.y + (human ? 76 : 44)
+    actors.push(clearSpot(s, {type: 'friend', friendId, x, y, size: human ? 29 : 37}, actors))
+    for (const site of progress(s, friendId)?.remaining ?? []) {
+      const {x, y} = shrinesFor(s.world)[site]
+      actors.push(clearSpot(s, {type: 'objective', friendId, x, y: y + 36, site, size: 22}, actors))
     }
   }
-  return actors.map(o => clearSpot(s, o))
+  return actors
 }
 
-// A party has a single active follower. Only friendships and quest choices
-// persist across saves. Walking paths and attack poses belong to the scene.
+// Only one friend travels with the player. The saved bond owns health, training
+// and recovery. Walking paths and attack poses belong to the current scene.
 export class Party {
   constructor(game) {
     this.game = game
     game.s.bonds ??= {}
     game.s.companion ??= null
+    if (!companions[game.s.companion] || !game.s.bonds[game.s.companion]?.done)
+      game.s.companion = null
     this.reset()
   }
 
@@ -128,17 +157,45 @@ export class Party {
     this.follower = null
     this.trail = []
     if (s.companion == null) return
+    const bond = s.bonds[s.companion]
+    bond.hp ??= friendMaxHP(s)
     const {x, y} = s.player
     const spot = [[-26, 5], [26, 5], [0, 25], [0, -25]].map(([dx, dy]) =>
       ({x: x + dx, y: y + dy})).find(pos => this.game.canStand(pos))
-    this.follower = {type: 'follower', ...(spot || {x, y}), size: 28, cool: 1, pose: 0}
+    this.follower = {type: 'follower', ...(spot || {x, y}), size: 28, cool: 1, pose: 0, flash: 0}
     this.trail.push({x, y})
+  }
+
+  // A short grace period keeps overlapping guards from knocking a friend out in one frame.
+  damage(amount) {
+    const {s} = this.game, f = this.follower
+    if (!f || f.flash > 0) return
+    const bond = s.bonds[s.companion]
+    if (!bond.hp) return
+    const lost = Math.min(bond.hp, Math.ceil(amount * 0.6))
+    bond.hp -= lost
+    f.flash = 0.85
+    this.game.emit('damage', f, '−' + lost)
+    if (!bond.hp) {
+      bond.revive = 15
+      this.game.message(companions[s.companion].name + ' is recovering')
+    }
+  }
+
+  // Resting and returning to a checkpoint restore the current companion too.
+  restore() {
+    const {s} = this.game
+    if (s.companion == null) return
+    const bond = s.bonds[s.companion]
+    bond.hp = friendMaxHP(s)
+    delete bond.revive
   }
 
   // Check proximity again on every choice. Only a completed delivery consumes items.
   answer(choice) {
-    const {s} = this.game, i = s.world, friend = companions[i]
-    if (!friend || this.game.nearby()?.type !== 'friend') return false
+    const {s} = this.game, actor = this.game.nearby()
+    if (actor?.type !== 'friend') return false
+    const i = actor.friendId, friend = companions[i]
     const bond = s.bonds[i]
     if (choice === 'join') {
       if (!bond?.done) return false
@@ -164,9 +221,9 @@ export class Party {
   inspect(target) {
     const {s} = this.game
     if (target.type !== 'objective' || !this.actors.includes(target) || this.game.nearby() !== target) return
-    s.bonds[s.world].found.push(target.site)
+    s.bonds[target.friendId].found.push(target.site)
     this.actors = questActors(s)
-    const status = progress(s, s.world), friend = companions[s.world]
+    const status = progress(s, target.friendId), friend = companions[target.friendId]
     this.game.emit('sound', 'pickup')
     this.game.message(status.ready ? 'Return to ' + friend.name :
       friend.quest + ' • ' + status.count + ' / ' + status.goal)
@@ -196,13 +253,37 @@ export class Party {
 
   // Attacks use the game's ordinary shield, XP and loot rules. Friendly shots
   // share collision detection with wand bolts and can be intercepted by guards.
-  update(dt) {
+  update(dt, maxHealth) {
     const f = this.follower
     if (!f) return
     this.follow(dt)
+    f.flash = Math.max(0, f.flash - dt)
     f.pose = Math.max(0, f.pose - dt)
     f.cool = Math.max(0, f.cool - dt)
     const {s} = this.game, index = s.companion, friend = companions[index]
+    const bond = s.bonds[index]
+    if (!bond.hp) {
+      bond.revive = Math.max(0, (bond.revive ?? 15) - dt)
+      if (bond.revive > 0) return
+      bond.hp = Math.ceil(friendMaxHP(s) / 2)
+      delete bond.revive
+      f.flash = 1
+      this.game.emit('heal', f, '+' + bond.hp)
+    }
+    const bonus = friendBonus(s, index)
+    // Healing tracks the traveler's actual health cap, including meals and levels.
+    // Store the timer with the bond so reloading or crossing a gate cannot reset it.
+    if (friend.heal) {
+      const p = s.player
+      bond.cool = Math.max(0, (bond.cool ?? friend.interval) - dt)
+      if (bond.cool || p.hp <= 0 || p.hp >= maxHealth) return
+      const amount = Math.min(maxHealth - p.hp, Math.round(maxHealth * (friend.heal + bonus / 100)))
+      p.hp += amount
+      bond.cool = friend.interval
+      f.pose = 0.35
+      this.game.emit('heal', p, '+' + Math.ceil(amount))
+      return
+    }
     if (f.cool || (!friend.shot && index !== 0 && index !== 5)) return
     let target, range = friend.shot ? 156 : index === 5 ? 85 : 46
     for (const enemy of s.enemies) {
@@ -218,16 +299,17 @@ export class Party {
     f.cool = friend.interval || (index === 5 ? 3.5 : 1.25)
     if (friend.shot) {
       const angle = Math.atan2(target.y - f.y, target.x - f.x)
-      const shot = bolt(f, angle, friend.damage)
+      const power = friend.damage + (friend.perLevel || 0) * (s.player.level - 1)
+      const shot = bolt(f, angle, power + (index === 7 ? 0 : bonus))
       shot.color = friend.shot
       this.game.bolts.push(shot)
     } else if (index === 5) {
       for (const e of s.enemies) {
-        if (distance(s.player, e) < 85) e.poison = {ticks: 3, delay: 0}
+        if (distance(s.player, e) < 85) e.poison = {ticks: 3, delay: 0, damage: 8 + bonus}
       }
     } else {
       f.bite = {x: target.x, y: target.y}
-      this.game.hitEnemy(target, 11 + s.player.level)
+      this.game.hitEnemy(target, 11 + s.player.level + bonus)
     }
   }
 }

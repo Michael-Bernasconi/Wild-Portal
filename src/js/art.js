@@ -2,7 +2,8 @@ import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
 import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, workshops, limit, clamp} from './world.js'
 import {companions, progress, questActors} from './companions.js'
-import {slots} from './game.js'
+import {profile} from './classes.js'
+import {activeFriend, friendBonus} from './training.js'
 import {abilities, fitted} from './rewards.js'
 import {drawAscent, drawChest} from './treasure.js'
 import {warnGuardian, guardianPose, strikeEffect, barrier} from './guardian.js'
@@ -88,6 +89,10 @@ export async function loadArt() {
     caveArt.decode(),
     load('summit', {summit: [0, 0, 1536, 1024]}),
     load('rewards', rewardDefs),
+    load('classes', {
+      friend8: [289, 16, 352, 494], friend9: [893, 46, 332, 464],
+      hammer: [169, 600, 256, 383], staff: [675, 534, 186, 469], dagger: [1158, 591, 162, 387]
+    }),
     load('companions', {
       friend0: [27, 9, 410, 418], friend1: [476, 17, 369, 400],
       friend2: [896, 52, 402, 375], friend3: [1317, 45, 457, 308],
@@ -293,17 +298,20 @@ function character(g, game) {
     g.translate(dx + dir * 9, dy - 10)
     g.scale(dir, 1)
     // Point the crystal along the shot instead of drawing a melee swing.
-    if (slots[slot] === 'wand') {
+    const key = profile(p).slots[slot]
+    if (key === 'wand' || key === 'staff') {
       const angle = game.castAngle ?? 0
       g.rotate(game.hitTime ? Math.atan2(Math.sin(angle), dir * Math.cos(angle)) + Math.PI / 2 : 0.42)
-      sprite(g, 'wand', 0, 4, 13)
-      glow(g, 0, -17, game.hitTime ? 18 : 8, '#b874ffcc')
+      sprite(g, key, 0, 4, key === 'staff' ? 12 : 13)
+      glow(g, 0, -17, game.hitTime ? 18 : 8, key === 'staff' ? '#50daffcc' : '#b874ffcc')
       g.restore()
       return
     }
-    const torch = slots[slot] === 'torch'
-    g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : torch ? 0.18 : -0.5)
-    sprite(g, slots[slot], 5, 4, torch ? 10 : slot ? 18 : 11)
+    const torch = key === 'torch'
+    // Keep the upright hammer and dagger clear of the traveler's face at rest.
+    const restAngle = key === 'hammer' || key === 'dagger' ? 0.25 : torch ? 0.18 : -0.5
+    g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : restAngle)
+    sprite(g, key, 5, 4, torch ? 10 : key === 'dagger' ? 9 : slot ? 18 : 11)
     if (torch) glow(g, 5, -12, 12, '#ffc45caa')
     g.restore()
     if (game.hitTime) {
@@ -317,13 +325,13 @@ function character(g, game) {
 }
 
 // Preview the same character layers used in play without equipping or spending anything.
-export function drawPreview(canvas, avatar, equipped, slot) {
+export function drawPreview(canvas, {avatar, classId}, equipped, slot) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
   g.clearRect(0, 0, canvas.width, canvas.height)
   glow(g, 29, 26, 29, '#ffdb8044')
   ellipse(g, 29, 44, 16, 3, '#101420')
-  const player = {avatar, x: 29, y: 44, face: 'front'}
+  const player = {avatar, classId, x: 29, y: 44, face: 'front'}
   character(g, {s: {player, equipped, slot}, walk: 0})
 }
 
@@ -423,16 +431,18 @@ function lighting(g, s, scene, x, y, w, h, t) {
     if (o.type === 'exit') glow(mask, o.x, o.y, 90, '#fff')
   }
   // A torch in the backpack stays dark until its quick slot is selected.
-  const p = s.player, lit = s.items.torch && slots[s.slot] === 'torch'
-  const lantern = s.companion === 3 || (s.world === 3 && fitted(s, 'ward'))
-  if (s.companion === 3) {
-    for (const o of scene) if (o.max && Math.hypot(o.x - p.x, o.y - p.y) < 210)
+  const p = s.player, lit = s.items.torch && profile(p).slots[s.slot] === 'torch'
+  const nightVision = activeFriend(s) === 3
+  const lantern = nightVision || (s.world === 3 && fitted(s, 'ward'))
+  const bonus = friendBonus(s, 3)
+  if (nightVision) {
+    for (const o of scene) if (o.max && Math.hypot(o.x - p.x, o.y - p.y) < 210 + bonus)
       glow(mask, o.x, o.y - 15, 50, '#fff')
   }
   for (const o of scene) if (o.type === 'friend' || o.type === 'objective')
     glow(mask, o.x, o.y - 23, 72, '#fff')
   if (lit || lantern) {
-    const radius = lantern ? 155 : 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
+    const radius = lantern ? 155 + bonus : 115 + Math.sin(t * 9) * 2 + Math.sin(t * 16)
     glow(mask, p.x, p.y - 12, radius, '#fff')
     glow(mask, p.x, p.y - 12, radius * 0.7, '#fff')
   }
@@ -444,8 +454,11 @@ function lighting(g, s, scene, x, y, w, h, t) {
 // Floating gold markers distinguish a new request, a task and a waiting ally.
 function drawFriend(g, s, o, t) {
   const following = o.type === 'follower', task = o.type === 'objective'
-  const i = following ? s.companion : s.world
+  const i = following ? s.companion : o.friendId
   const friend = companions[i], bob = Math.sin(t * 4 + i)
+  // Recovering companions stay beside the traveler while their abilities are paused.
+  if (following && activeFriend(s) == null) g.globalAlpha = 0.4
+  else if (following && o.flash > 0 && o.flash % 0.2 < 0.1) g.globalAlpha = 0.6
   const hop = o.moving ? Math.abs(Math.sin(t * 12)) * 4 : 0
   let x = o.x, y = o.y - (friend.flying ? 10 + bob * 3 : hop)
   if (task) {
@@ -458,14 +471,14 @@ function drawFriend(g, s, o, t) {
         x += (o.bite.x - x) * lunge
         y += (o.bite.y - y) * lunge - 6 * lunge
       }
-      glow(g, x, y - 10, 22, friend.shot || (i === 5 ? '#91ff53' : '#ffde8a'))
+      glow(g, x, y - 10, 22, friend.shot || (friend.heal ? '#65ffc4' : i === 5 ? '#91ff53' : '#ffde8a'))
     }
     sprite(g, 'friend' + i, x, y, o.size, following ? o.flip : s.player.x > x, round(bob))
   }
   if (following) return
   const bond = s.bonds[i]
   const symbol = task ? '◆' : bond?.done ? '♥' : !bond || progress(s, i).ready ? '!' : '?'
-  const h = round(y - o.size - 8 + bob * 2)
+  const h = round(y - (friend.home != null && !task ? 42 : o.size) - 8 + bob * 2)
   ellipse(g, x, h, 8, 8, '#20192c')
   g.strokeStyle = '#ffdb70'
   g.stroke()
@@ -664,7 +677,7 @@ export function drawMap(canvas, s, full = false) {
       ellipse(g, x, y, w, w, rock ? '#59635f' : palette?.[0] || '#246337')
       ellipse(g, x - 1, y - 2, w * 0.78, w * 0.76, rock ? '#a1a696' : palette?.[1] || '#3e883e')
     }
-    if (s.companion === 1 && (o.type === 'copper' || o.type === 'iron')) {
+    if (activeFriend(s) === 1 && (o.type === 'copper' || o.type === 'iron')) {
       ellipse(g, x, y, 4, 4, '#362540')
       ellipse(g, x, y, 3, 3, o.type === 'copper' ? '#ffa337' : '#e5faff')
     }
@@ -676,7 +689,7 @@ export function drawMap(canvas, s, full = false) {
   for (const o of s.objects) {
     if (o.type === 'weaponsmith' || o.type === 'armorer')
       sprite(g, o.skin, px(o.x), py(o.y) + 3, full ? 27 : 21)
-    if (s.companion === 1 && o.type === 'chest' && !o.opened)
+    if (activeFriend(s) === 1 && o.type === 'chest' && !o.opened)
       ellipse(g, px(o.x), py(o.y) - 5, 11, 11, '#ffe26a')
     if (o.type === 'chest' && !o.opened) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
     if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
@@ -686,7 +699,7 @@ export function drawMap(canvas, s, full = false) {
     const x = px(o.x), y = py(o.y)
     if (o.type === 'friend') {
       ellipse(g, x, y, 11, 11, '#ffe59a')
-      sprite(g, 'friend' + s.world, x, y + 9, 21)
+      sprite(g, 'friend' + o.friendId, x, y + 9, companions[o.friendId].home != null ? 15 : 21)
     } else {
       ellipse(g, x, y, 7, 7, '#221c35')
       g.fillStyle = '#ffda59'

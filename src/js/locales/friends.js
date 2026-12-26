@@ -8,7 +8,7 @@ Meet {0} between the workshops|Incontra {0} tra le botteghe|Retrouvez {0} entre 
 Return to {0} at the workshops|Torna da {0} alle botteghe|Retournez voir {0} aux ateliers|Kehre zu {0} bei den Werkstätten zurück|Vuelve con {0} a los talleres
 Return to {0}|Torna da {0}|Retournez voir {0}|Zurück zu {0}|Vuelve con {0}
 Talk to {0}|Parla con {0}|Parler à {0}|Mit {0} sprechen|Hablar con {0}
-{0} joined you|{0} si è unito a te|{0} vous rejoint|{0} begleitet dich|{0} se ha unido a ti
+{0} joined you|{0} ora viaggia con te|{0} vous rejoint|{0} begleitet dich|{0} se ha unido a ti
 Bring {0}|Porta {0}|Apportez {0}|Bringe {0}|Trae {0}
 Give {0}|Consegna {0}|Donner {0}|Übergeben • {0}|Entrega {0}
 Back again! Shall we travel together?|Eccoti! Viaggiamo insieme?|Te revoilà ! On fait route ensemble ?|Da bist du ja! Reisen wir zusammen?|¡Has vuelto! ¿Viajamos juntos?
@@ -40,7 +40,7 @@ Copy the map|Copia la mappa|Copier la carte|Karte kopieren|Copia el mapa
 I’ll bring wood for new trail signs.|Porterò legno per nuovi cartelli.|J’apporterai du bois pour les panneaux.|Ich bringe Holz für Wegweiser.|Traeré madera para nuevas señales.
 There’s the oasis! I owe you a treasure or two. Shall we go digging?|Ecco l’oasi! Ti devo un tesoro o due. Andiamo a scavare?|Voilà l’oasis ! Je te dois un trésor ou deux. On va creuser ?|Da ist die Oase! Ich schulde dir ein paar Schätze. Graben wir los?|¡Ahí está el oasis! Te debo un tesoro o dos. ¿Vamos a cavar?
 A Winter Shelter|Un riparo per l’inverno|Un abri pour l’hiver|Ein Winterquartier|Un refugio de invierno
-Reduces damage from incoming hits by 20%.|Riduce del 20% i danni subiti.|Réduit les dégâts subis de 20 %.|Verringert erlittenen Schaden um 20 %.|Reduce el daño recibido un 20 %.
+Reduces damage from incoming hits by {0}%.|Riduce del {0}% i danni subiti.|Réduit les dégâts subis de {0} %.|Verringert erlittenen Schaden um {0} %.|Reduce el daño recibido un {0} %.
 Our den collapsed under the snow. The cubs need a roof before the wind picks up again.|La neve ha fatto crollare la tana. I cuccioli hanno bisogno di un tetto prima che si rialzi il vento.|Notre tanière a cédé sous la neige. Les petits ont besoin d’un toit avant le retour du vent.|Unsere Höhle ist unter dem Schnee eingestürzt. Die Kleinen brauchen ein Dach, bevor der Wind auffrischt.|La nieve hundió nuestra guarida. Los cachorros necesitan un techo antes de que vuelva el viento.
 I’ll recover the old shelter beams.|Recupererò le travi del vecchio rifugio.|Je récupérerai les poutres du vieil abri.|Ich hole die alten Dachbalken.|Recuperaré las vigas del antiguo refugio.
 Recover a beam|Recupera una trave|Récupérer une poutre|Balken bergen|Recupera una viga
@@ -75,10 +75,24 @@ Align the relay|Allinea il ripetitore|Aligner le relais|Relais ausrichten|Alinea
 I’ll bring iron for a new antenna.|Porterò ferro per un’antenna nuova.|J’apporterai du fer pour une antenne.|Ich bringe Eisen für eine neue Antenne.|Traeré hierro para una antena nueva.
 Position confirmed. New destination requested. May I suggest wherever you are going?|Posizione confermata. Serve una destinazione. Posso suggerire la tua?|Position confirmée. Nouvelle destination requise. Puis-je suggérer la tienne ?|Position bestätigt. Neues Ziel benötigt. Wie wäre es mit deinem?|Posición confirmada. Se requiere un nuevo destino. ¿Puedo sugerir el tuyo?
 A Nest of Stars|Un nido di stelle|Un nid d’étoiles|Ein Sternennest|Un nido de estrellas
-Restores 2 HP per second and fires starlight bolts.|Cura 2 PS al secondo e spara dardi stellari.|Rend 2 PV par seconde et tire des éclats d’étoiles.|Heilt 2 LP pro Sekunde und feuert Sternenlicht.|Cura 2 PS por segundo y lanza rayos estelares.
+Restores {0} HP per second and fires starlight bolts.|Cura {0} PS al secondo e spara dardi stellari.|Rend {0} PV par seconde et tire des éclats d’étoiles.|Heilt {0} LP pro Sekunde und feuert Sternenlicht.|Cura {0} PS por segundo y lanza rayos estelares.
 The falling stars shattered my nest. My hatchlings are safe, but they have nowhere to sleep.|Le stelle cadenti hanno distrutto il nido. I miei piccoli sono salvi, ma non hanno dove dormire.|Les étoiles filantes ont détruit mon nid. Mes petits sont saufs, mais ils n’ont plus où dormir.|Sternschnuppen haben mein Nest zerstört. Meine Küken sind sicher, aber sie haben keinen Schlafplatz.|Las estrellas fugaces destruyeron mi nido. Mis crías están a salvo, pero no tienen dónde dormir.
 I’ll collect starlight from all three ruins.|Raccoglierò luce stellare nelle tre rovine.|Je recueillerai la lumière des trois ruines.|Ich sammle Sternenlicht in allen drei Ruinen.|Recogeré luz estelar en las tres ruinas.
 Catch starlight|Cattura luce stellare|Capter la lumière|Sternenlicht fangen|Atrapa luz estelar
 I’ll bring copper to weave a new nest.|Porterò rame per intrecciare un nido.|J’apporterai du cuivre pour tisser un nid.|Ich bringe Kupfer für ein neues Nest.|Traeré cobre para tejer un nido.
 Look up. Three little stars are sleeping soundly. Let me fly beside you.|Guarda in alto. Tre stelline dormono serene. Lasciami volare al tuo fianco.|Regarde là-haut. Trois étoiles dorment paisiblement. Laisse-moi voler à tes côtés.|Schau hoch. Drei kleine Sterne schlafen friedlich. Lass mich neben dir fliegen.|Mira arriba. Tres estrellitas duermen tranquilas. Déjame volar a tu lado.
+The Silent Star|La stella silenziosa|L’étoile silencieuse|Der stille Stern|La estrella silenciosa
+Casts only magic bolts. Damage grows with your level.|Lancia solo dardi magici. I danni aumentano con il tuo livello.|Lance uniquement des projectiles magiques. Les dégâts augmentent avec votre niveau.|Feuert nur Magiegeschosse ab. Der Schaden steigt mit deiner Stufe.|Solo lanza proyectiles mágicos. El daño aumenta con tu nivel.
+The sand buried my star rune. Can you help me cast again?|La sabbia ha sepolto la mia runa stellare. Mi aiuti a ritrovare la magia?|Le sable a recouvert ma rune stellaire. Tu peux m’aider à retrouver ma magie ?|Der Sand hat meine Sternenrune begraben. Hilfst du mir, wieder zu zaubern?|La arena enterró mi runa estelar. ¿Me ayudas a recuperar mi magia?
+I’ll trace the rune at the ruins.|Ricalcherò la runa alle rovine.|Je tracerai la rune dans les ruines.|Ich zeichne die Rune in den Ruinen nach.|Calcaré la runa en las ruinas.
+Trace the rune|Ricalca la runa|Tracer la rune|Rune nachzeichnen|Calca la runa
+I’ll bring copper for a new rune.|Porterò rame per una nuova runa.|J’apporterai du cuivre pour une nouvelle rune.|Ich bringe Kupfer für eine neue Rune.|Traeré cobre para una runa nueva.
+The stars answer again! I can cover you with spells.|Le stelle rispondono di nuovo! Ti coprirò con i miei incantesimi.|Les étoiles répondent à nouveau ! Je te couvrirai avec mes sorts.|Die Sterne antworten wieder! Ich gebe dir mit Zaubern Deckung.|¡Las estrellas vuelven a responder! Te cubriré con mis hechizos.
+A Cure for Frost|Una cura per il gelo|Un remède contre le gel|Ein Mittel gegen Frost|Un remedio contra el hielo
+Heals {0}% of your maximum HP every 6 seconds. Never attacks.|Cura il {0}% dei tuoi PS massimi ogni 6 secondi. Non attacca mai.|Rend {0} % de vos PV max. toutes les 6 secondes. N’attaque jamais.|Heilt alle 6 Sekunden {0} % deiner maximalen LP. Greift nie an.|Cura un {0} % de tus PS máximos cada 6 segundos. Nunca ataca.
+The frost sealed our healing spring. Can you help me restore it?|Il gelo ha bloccato la nostra fonte curativa. Mi aiuti a liberarla?|Le gel a bloqué notre source de guérison. Tu peux m’aider à la libérer ?|Der Frost hat unsere Heilquelle versiegelt. Hilfst du mir, sie zu befreien?|El hielo bloqueó nuestro manantial curativo. ¿Me ayudas a liberarlo?
+I’ll unseal the spring at the ruins.|Libererò la fonte alle rovine.|Je libérerai la source dans les ruines.|Ich befreie die Quelle in den Ruinen.|Liberaré el manantial en las ruinas.
+Unseal the spring|Libera la fonte|Libérer la source|Quelle befreien|Libera el manantial
+I’ll bring berries for a remedy.|Porterò bacche per una medicina.|J’apporterai des baies pour un remède.|Ich bringe Beeren für ein Heilmittel.|Traeré bayas para un remedio.
+The water is warm again. I’ll keep you healthy on the road.|L’acqua è di nuovo calda. Ti curerò durante il viaggio.|L’eau est de nouveau chaude. Je te soignerai en chemin.|Das Wasser ist wieder warm. Ich werde dich unterwegs heilen.|El agua vuelve a estar caliente. Te curaré durante el viaje.
 `

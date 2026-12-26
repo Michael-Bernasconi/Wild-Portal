@@ -1,3 +1,4 @@
+import {companions} from './companions.js'
 import {worlds} from './realms.js'
 
 // Keep the original key for slot one so existing adventures need no migration.
@@ -62,8 +63,8 @@ export function summary(s) {
     const crystals = i === current ? s.items.crystal : local?.crystals
     const defeated = stage >= 2 || s.relics?.includes(i)
     if (defeated) bosses.push(i)
-    if (s.bonds?.[i]?.done) friends.push(i)
     milestones += stage === 3 ? 5 : defeated ? 4 : stage === 1 ? 3 : Math.min(3, crystals || 0)
   }
+  for (const i of companions.keys()) if (s.bonds?.[i]?.done) friends.push(i)
   return {bosses, friends, percent: Math.round(milestones * 100 / (worlds.length * 5))}
 }

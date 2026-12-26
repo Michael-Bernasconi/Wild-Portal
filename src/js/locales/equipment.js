@@ -155,4 +155,10 @@ Overdrive|Sovraccarico|Surcharge|Überladung|Sobrecarga
 Gain 40 attack for 8s|+40 attacco per 8 s|+40 attaque pendant 8 s|+40 Angriff für 8 s|+40 ataque durante 8 s
 Supernova|Supernova|Supernova|Supernova|Supernova
 Deal 220 damage in a wide burst and restore full HP|Infligge 220 danni ad ampio raggio e ripristina la salute|Inflige 220 dégâts sur une large zone et rend tous les PV|220 Schaden im großen Umkreis und volle Heilung|Inflige 220 de daño en una zona amplia y restaura toda la salud
+War hammer|Martello da guerra|Marteau de guerre|Kriegshammer|Martillo de guerra
+Crystal staff|Bastone di cristallo|Bâton de cristal|Kristallstab|Bastón de cristal
+Wind dagger|Pugnale del vento|Dague du vent|Winddolch|Daga del viento
+Hit a wide area with a slow swing.|Colpisci un’area ampia con un colpo lento.|Frappez lentement une large zone.|Triff mit einem langsamen Hieb eine große Fläche.|Golpea una zona amplia con un ataque lento.
+Cast a short-range magic bolt.|Lancia un dardo magico a corto raggio.|Lancez un projectile magique à courte portée.|Feuere ein magisches Geschoss auf kurze Distanz.|Lanza un proyectil mágico de corto alcance.
+Strike rapidly at close range.|Attacca rapidamente da vicino.|Frappez rapidement au corps à corps.|Greife auf kurze Distanz schnell an.|Ataca rápidamente a corta distancia.
 `

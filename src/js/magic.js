@@ -7,8 +7,8 @@ export const chargeTime = 0.85
 const hitRadius = 12
 
 // A click on a creature aims at its feet. Keyboard and controller target the closest enemy.
-export function wandAim(player, enemies, point) {
-  let target = point, best = wandRange
+export function wandAim(player, enemies, point, range = wandRange) {
+  let target = point, best = range
   for (const e of enemies) {
     const d = distance(player, e)
     if (d > best) continue

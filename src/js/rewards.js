@@ -1,3 +1,5 @@
+import {signatures} from './classes.js'
+
 // The first seven relics forge the suit. The last one empowers it after the final battle.
 export const relics = [
   'Verdant Heart', 'Sunstone', 'Glacier Fang', 'Shadow Pearl',
@@ -6,7 +8,8 @@ export const relics = [
 
 export const forgeCount = relics.length - 1
 export const upgradePrices = [40, 70, 100]
-export const weapons = {axe: 19, pick: 15, sword: 34, wand: 26}
+export const weapons = {axe: 19, pick: 15, wand: 26}
+for (const [key, stats] of Object.entries(signatures)) weapons[key] = stats.damage
 export const armor = {armor: 40, copperMail: 50, ironMail: 60, astralMail: 70}
 
 // Creatures drop food ingredients even when their combat role is shared across worlds.
@@ -63,10 +66,11 @@ export function initRewards(s) {
 export const forgeProgress = s => relics.slice(0, forgeCount).filter((_, i) => s.relics.includes(i)).length
 
 // Each purchased level belongs to the selected weapon, including the wand.
-export function weaponDamage(s, key) {
+export function weaponDamage(s, key, level = s.upgrades[key] || 0) {
   const edge = weapons[key] && fitted(s, 'edge') ? fittings[s.world].power : 0
-  return edge + (activeAbility(s)?.power || 0) + (weapons[key] ?? 10) + 5 * (s.upgrades[key] || 0) +
+  const bonus = edge + (activeAbility(s)?.power || 0) + 5 * level +
     (s.player.level - 1) * 3 + (mealBonus(s.player)?.power || 0)
+  return (weapons[key] ?? 10) + Math.round(bonus * (signatures[key]?.scaling || 1))
 }
 
 // Keep the displayed protection and the actual damage calculation in sync.

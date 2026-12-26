@@ -42,6 +42,11 @@
         <div id="portrait"><img alt=""><b id="level"></b></div>
         <div id="meters"></div>
       </section>
+      <!-- The active companion has a smaller, clickable health meter below the traveler. -->
+      <button id="ally" data-action="training" title="Training" hidden>
+        <img alt=""><strong id="allyName"></strong>
+        <span class="bar"><span id="allyFill"></span><span id="allyHP"></span></span>
+      </button>
       <section id="quest"></section>
       <!-- Show earned gold and the current meal without opening the backpack. -->
       <div id="bonuses" hidden>
