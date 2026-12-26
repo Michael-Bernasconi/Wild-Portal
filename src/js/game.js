@@ -3,6 +3,8 @@ import {
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
   addWorkshops, villageFor, expandWorld, outpostFor, addHarvest
 } from './world.js'
+import {atHome, cottage, doorstep, houseNames, houseLevel} from './cottage.js'
+import {weatherEffects} from './weather.js'
 import {plants, fruitMeals, activeTonic, canBrew, harvestDay, nextDawn, picked} from './harvest.js'
 import {mounts, services, potions, residents, stroll} from './towns.js'
 import {classes, profile, signatures, canCraftWeapon} from './classes.js'
@@ -92,6 +94,7 @@ const labels = {
   crystal: 'Mine crystal',
   portal: 'Crafting → Summon Boss',
   fire: 'Cook or rest',
+  cottage: 'Construction site',
   weaponsmith: 'Visit weaponsmith',
   armorer: 'Visit armorer',
   tent: 'Sleep until dawn'
@@ -340,6 +343,7 @@ export class Game {
 
   // Describe the action available at this stage or for this resource variant.
   prompt(o) {
+    if (o.type === 'cottage') return houseNames[houseLevel(this.s)]
     if (o.type === 'forage') return 'Gather • ' + plants[o.skin]
     if (o.name && (o.type === 'neighbor' || services[o.type])) return 'Talk to ' + o.name
     if (services[o.type]) return services[o.type]
@@ -440,7 +444,7 @@ export class Game {
       return this.message('A new dawn • Checkpoint saved')
     }
 
-    if (t === 'fire' || t === 'weaponsmith' || t === 'armorer') {
+    if (t === 'cottage' || t === 'fire' || t === 'weaponsmith' || t === 'armorer') {
       if (this.nearby() === o) this.emit('panel', t)
       return
     }
@@ -568,6 +572,20 @@ export class Game {
     s.time = nextDawn(s.time)
     s.checkpoint = {x, y}
     Object.assign(s.player, {x, y, hp: maxHP(s.player), energy: profile(s.player).stamina})
+    this.party.restore()
+    this.emit('sound', 'rest')
+    this.emit('save')
+    this.message('A new dawn • Checkpoint saved')
+    return true
+  }
+
+  // Sleeping at home adds breakfast and a safe respawn point on the front step.
+  sleepAtHome() {
+    if (!atHome(this)) return false
+    const s = this.s
+    s.time = nextDawn(s.time)
+    s.checkpoint = {...doorstep}
+    Object.assign(s.player, doorstep, {hp: maxHP(s.player), energy: profile(s.player).stamina, food: 100})
     this.party.restore()
     this.emit('sound', 'rest')
     this.emit('save')
@@ -707,6 +725,7 @@ export class Game {
             a => distance(a, {x: 0, y: 8}) > size * 0.4 && this.canStand(a, size * 0.44) &&
               clearGround(a.x, a.y, s.world, size * 0.45) &&
               !this.party.actors.some(o => distance(o, a) < size / 2 + 20) &&
+              (s.world !== 0 || distance(a, doorstep) > 35 + size / 2) &&
               distance(a, outpostFor(s.world)) > 156 + size / 2 &&
               !villageFor(s.world).shops.some(h => distance(a, {x: h.x, y: h.y + 39}) < 28 + size / 2) &&
               !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gateFor(s.world), a) > 90)
@@ -830,7 +849,8 @@ export class Game {
         this.emit('sound', 'fallen')
         const coins = grantReward(this.s, this.s.world)
         this.emit('reward', e, this.s.world)
-        this.message(relics[this.s.world] + ' • +' + coins + ' gold • Unlocked ' + abilities[this.s.world].name)
+        this.message(relics[this.s.world] + ' • +' + coins + ' gold • Unlocked ' + abilities[this.s.world].name +
+          (this.s.world === 0 ? ' • Cottage keys received' : ''))
         this.emit('save')
       } else {
         // Both common and elite creatures yield everything needed for one serving.
@@ -971,14 +991,15 @@ export class Game {
       if (!p.tonic) delete p.elixir
     }
     const tonic = activeTonic(p)
+    const ward = fitted(s, 'ward')
+    const weather = weatherEffects(s, ward || tonic?.hazards)
     for (const k of ['cool', 'hitTime', 'invincible', 'dash', 'dashCool'])
       this[k] = Math.max(0, this[k] - dt)
 
     // Pause effects with the game. A visual pulse is local to the current scene.
-    s.recovery = Math.max(0, s.recovery - dt * (tonic?.recharge || 1))
+    s.recovery = Math.max(0, s.recovery - dt * (tonic?.recharge || 1) * (weather.recharge || 1))
     if (s.cast && (s.cast.left -= dt) <= 0) delete s.cast
     if (this.pulse && (this.pulse.left -= dt) <= 0) this.pulse = null
-    const ward = fitted(s, 'ward')
 
     // Meal timers advance only during play and survive saving and world travel.
     if (p.meal) {
@@ -989,7 +1010,7 @@ export class Game {
       }
     }
     const meal = mealBonus(p)
-    const healing = (tonic?.heal || 0) + (meal?.heal || 0) + (activeFriend(s) === 7 ? 2 + friendBonus(s, 7) : 0)
+    const healing = (weather.heal || 0) + (tonic?.heal || 0) + (meal?.heal || 0) + (activeFriend(s) === 7 ? 2 + friendBonus(s, 7) : 0)
     if (healing && p.hp > 0) p.hp = Math.min(maxHP(p), p.hp + healing * dt)
     const length = Math.hypot(x, y)
     // Let stamina recover before automatically restarting a held sprint.
@@ -999,12 +1020,12 @@ export class Game {
     const region = realm(s.world)
     // The cave pauses hunger. Heat doubles it and frost increases the cost of sprinting.
     const hunger = s.world === -1 || tonic?.fed ? 0 : s.world === 1 && !ward ? 2 : 1
-    p.food = Math.max(0, p.food - dt * hunger * (fast ? 0.24 : 0.12))
+    p.food = Math.max(0, p.food - dt * hunger * (weather.hunger || 1) * (fast ? 0.24 : 0.12))
     if (!p.food) p.hp -= dt * 1.6
     if (fast && !tonic?.endurance)
-      p.energy = Math.max(0, p.energy - dt * (s.riding ? 8 : s.world === 2 && !ward ? 22 : 14))
+      p.energy = Math.max(0, p.energy - dt * (weather.sprint || 1) * (s.riding ? 8 : s.world === 2 && !ward ? 22 : 14))
     else if (!this.cool && !this.dash)
-      p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (meal?.recovery || 1) * (tonic?.endurance ? 3 : 1))
+      p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (weather.recovery || 1) * (meal?.recovery || 1) * (tonic?.endurance ? 3 : 1))
 
     if (this.dash)
       this.move(p, this.dx * dt * 240, this.dy * dt * 240)
@@ -1013,7 +1034,7 @@ export class Game {
       const boost = profile(p).speed * (tonic?.speed || 1) * (meal?.speed || 1) * (activeAbility(s)?.speed || 1)
       const pace = s.riding ? (fast ? 176 : 120) * (s.saddles.includes(s.world) ? 1.15 : 1) :
         fast ? 110 : 68
-      const speed = pace * boost * dt / Math.max(1, length)
+      const speed = pace * boost * (weather.speed || 1) * dt / Math.max(1, length)
       this.move(p, x * speed, y * speed)
       p.face = x ? (x > 0 ? 'right' : 'left') : y > 0 ? 'front' : 'back'
       this.walk += dt * (fast ? 17 : 12)
@@ -1098,7 +1119,7 @@ export class Game {
         e.aim = Math.atan2(p.y - e.y, p.x - e.x)
         e.flip = p.x > e.x
         this.emit('sound', 'charge')
-      } else if (d < (boss || e.guard ? 260 : wolf ? 124 : 91)) {
+      } else if (d < (boss || e.guard ? 260 : (wolf ? 124 : 91) * (weather.sight || 1))) {
         if (d > reach - 5) {
           const speed = (boss ? 34 : wolf ? 49 : 25) * (1 + s.world * 0.06) * dt / d
           const a = (p.x - e.x) * speed, b = (p.y - e.y) * speed
@@ -1106,6 +1127,8 @@ export class Game {
           e.moving = true
           // Flying creatures can pursue the player across water and open sky.
           const flies = e.skin === 'starRay' || e.skin === 'shadowBat'
+          if (s.world === 0 && Math.hypot(e.x + a - cottage.x, (e.y + b - cottage.y) * 1.45) < 53)
+            continue
           if (s.world >= 0 && villageFor(s.world).shops.some(h => Math.hypot(e.x + a - h.x, (e.y + b - h.y) * 1.45) < 49))
             continue
           if (!onMountain(e.x + a, e.y + b, s.world) && (flies || !water(e.x + a, e.y + b, s.world))) {

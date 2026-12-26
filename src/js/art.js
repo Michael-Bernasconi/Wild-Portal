@@ -1,3 +1,5 @@
+import {houseArt, houseLevel} from './cottage.js'
+import {drawWeather} from './weather.js'
 import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
 import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, outpostFor, limit, clamp} from './world.js'
@@ -110,6 +112,11 @@ export async function loadArt() {
   caveArt.src = new URL('../assets/backgrounds/cave.png', import.meta.url)
   await Promise.all([
     caveArt.decode(),
+    // Keep every construction stage anchored at the front step.
+    load('cottage', {
+      cottage0: [38, 235, 440, 223], cottage1: [550, 32, 440, 426], cottage2: [1054, 32, 450, 426],
+      cottage3: [32, 578, 443, 407], cottage4: [514, 578, 492, 407], cottage5: [1030, 516, 489, 475]
+    }),
     load('summit', {summit: [0, 0, 1536, 1024]}),
     load('rewards', rewardDefs),
     load('classes', {
@@ -526,6 +533,7 @@ function lighting(g, s, scene, x, y, w, h, t) {
       if (o.wind > 0 || o.impact > 0 || o.cast > 0) glow(mask, o.x, o.y, 105, '#fff')
     }
     if (o.type === 'chest' && !o.opened) glow(mask, o.x, o.y - 12, 45, '#fff')
+    if (o.type === 'cottage') glow(mask, o.x, o.y - 36, 125, '#fff')
     if (o.type === 'fire') glow(mask, o.x, o.y - 10, 88, '#fff')
     if (o.type === 'weaponsmith' || o.type === 'armorer' || services[o.type]) glow(mask, o.x, o.y - 29, 98, '#fff')
     if (o.type === 'portal') glow(mask, o.x, o.y - 48, 100, '#fff')
@@ -550,6 +558,37 @@ function lighting(g, s, scene, x, y, w, h, t) {
   mask.restore()
   g.drawImage(shadow, x, y)
   if (lit) glow(g, p.x, p.y - 12, 88, '#ffae3936')
+}
+
+// Keep the building and its small animations on the same depth layer.
+function drawCottage(g, s, o, t) {
+  const skin = houseArt(s)
+  drawObject(g, {...o, skin}, s.player, t, s.time, s.world)
+  // A ripe plant bobs above the planter until the traveler collects it.
+  if (s.garden && s.time >= s.garden.ready) {
+    glow(g, o.x + 42, o.y - 39, 18, '#ffe88199')
+    sprite(g, s.garden.key, o.x + 42, o.y - 29 + Math.sin(t * 3) * 2, 22)
+  }
+  // The occupied house gives off a small plume of chimney smoke.
+  if (houseLevel(s)) {
+    for (let j = 0; j < 4; j++) {
+      const u = (t * 0.36 + j / 4) % 1
+      g.globalAlpha = (1 - u) * 0.45
+      ellipse(g, o.x - 33 + 12 * u, o.y - 101 - u * 32, 3 + u * 5, 4 + u * 3, '#ece4db')
+    }
+  } else {
+    // The carpenter works on the front beam while the Warden still lives.
+    const swing = Math.max(0, Math.sin(t * 5))
+    sprite(g, 'local3', o.x - 42, o.y + 5, 23, false, round(swing * 2))
+    g.translate(o.x - 35, o.y - 7)
+    g.rotate(0.35 + swing * 1.2)
+    g.fillStyle = '#733d20'
+    g.fillRect(-1, -14, 3, 17)
+    g.fillStyle = '#20253c'
+    g.fillRect(-6, -17, 12, 7)
+    g.fillStyle = '#c4e1f3'
+    g.fillRect(-5, -16, 10, 4)
+  }
 }
 
 // The blue speech bubble distinguishes story conversations from gold quest markers.
@@ -673,7 +712,9 @@ export function paint(g, game, t, fx) {
       drawResident(g, game.s, o, t)
     else if (o.type === 'friend' || o.type === 'objective' || o.type === 'follower')
       drawFriend(g, game.s, o, t)
-    else if (o.max)
+    else if (o.type === 'cottage') {
+      drawCottage(g, game.s, o, t)
+    } else if (o.max)
       creature(g, o, t, index)
     else
       drawObject(g, o, p, t, time, index)
@@ -706,6 +747,7 @@ export function paint(g, game, t, fx) {
       palette?.[7] || (cave ? '#6feaff' : '#fff59c'), 0.48 + 0.47 * Math.sin(u * 2))
   }
 
+  drawWeather(g, game.s, t, w, h)
   for (const a of fx) {
     g.globalAlpha = clamp(a.life * 3, 0, 1)
     if (a.icon) {
@@ -817,6 +859,11 @@ export function drawMap(canvas, s, full = false) {
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 
   for (const o of s.objects) {
+    if (o.type === 'cottage') {
+      ellipse(g, px(o.x), py(o.y) - 7, 15, 15, '#f4c664')
+      ellipse(g, px(o.x), py(o.y) - 7, 13, 13, '#1b2939')
+      sprite(g, houseArt(s), px(o.x), py(o.y) + 4, 24)
+    }
     if (o.type === 'weaponsmith' || o.type === 'armorer' || services[o.type])
       sprite(g, o.skin, px(o.x), py(o.y) + 3, full ? 27 : 21)
     if (activeFriend(s) === 1 && o.type === 'chest' && !o.opened)

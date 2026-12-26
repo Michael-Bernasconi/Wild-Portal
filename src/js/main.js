@@ -8,7 +8,11 @@ import {classSkills, friendSkills, friendMaxHP, rank, trainingPrices} from './tr
 import {prologue, keepers, voices, homecoming, restored} from './story.js'
 import {companions, progress, homeWorld, localFriends} from './companions.js'
 import {guardCount} from './guardian.js'
-import {activeTonic, canBrew, flora, finalCost} from './harvest.js'
+import {forecast, weatherEffects} from './weather.js'
+import {
+  houseNames, houseArt, houseLevel, extensions, balance, canExpand, expandHouse, plantCrop, collectCrop, cropYield
+} from './cottage.js'
+import {activeTonic, canBrew, flora, finalCost, plants} from './harvest.js'
 import {mounts, services, potions, towns} from './towns.js'
 import {villageFor, outpostFor, shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './art.js'
@@ -23,7 +27,7 @@ const world = $('world'), g = world.getContext('2d', {alpha: false})
 const attackIcon = $('touch').querySelector('[data-action="attack"] img')
 const saves = new SaveSlots()
 const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'confirm', 'training',
-  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest']
+  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest', 'cottage', 'garden']
 let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = null
 let lastSaveOK = true
 
@@ -198,8 +202,9 @@ function emit(type, data, extra) {
       (data === 2 ? ' • Longer dodge protection' : ' • Health and damage increased'))
   }
 
-  // Show the two rewards at the guardian's position as they enter the backpack.
+  // Show rewards over the fallen guardian, including the first house.
   if (type === 'reward') {
+    if (extra === 0) fx.push({icon: 'cottage3', x: data.x, y: data.y - 54, vx: 0, vy: -22, life: 2})
     for (const dir of [-1, 1]) {
       fx.push({icon: dir < 0 ? 'relic' + extra : 'gold', x: data.x + dir * 12,
         y: data.y - 22, vx: dir * 8, vy: -32, life: 1.6})
@@ -340,6 +345,9 @@ function hud() {
   label('region', t(realm(s.world).name))
   label('level', t('Lv.') + ' ' + p.level)
   label('time', timeString(s))
+  const sky = forecast(s)
+  $('weather').hidden = !sky
+  if (sky) label('weather', t(sky.name))
   label('day', t('Day') + ' ' + day(s))
   $('clock').firstChild.style.filter =
     s.world === 3 || s.time % 1440 > 1140 || s.time % 1440 < 360 ? 'hue-rotate(175deg)' : ''
@@ -573,6 +581,79 @@ function townDirections(index) {
     hint + ' of spawn')
 }
 
+// Display the next change on the map, including the protection actually in use.
+function outlook(s) {
+  const sky = forecast(s)
+  if (!sky) return ''
+  const protectedNow = fitted(s, 'ward') || activeTonic(s.player)?.hazards
+  const effect = sky.effect && !weatherEffects(s, protectedNow).effect ? 'Weather protection active' : sky.effect
+  return '<div class="forecast"><strong>' + sky.name + '</strong><span>' +
+    timeString({time: sky.until}) + ' • ' + sky.next + '</span>' +
+    (effect ? '<small>' + effect + '</small>' : '') + '</div>'
+}
+
+// Keep the directions available on the trail sign and after claiming the keys.
+function houseDirections(s) {
+  if (s.world !== 0) return ''
+  return row(img(houseArt(s)) + houseNames[houseLevel(s)], 'East of the armorer')
+}
+
+// Each cutting consumes one item now and returns a single harvest after dawn.
+function gardenPanel(s) {
+  if (!s.garden) {
+    return '<p>Plant one fruit or herb. Harvest after 07:00.</p>' +
+      (Object.entries(plants).filter(([key]) => s.items[key]).map(([key, name]) =>
+        offer('plant-' + key, key, name + ' ×' + s.items[key], '1 → ' + cropYield(s), 'Plant', true)
+      ).join('') || '<p>Gather fruit or herbs first.</p>') + btn('cottage', 'Back')
+  }
+  const {key, ready} = s.garden
+  return offer('pick-crop', key, plants[key] + ' ×' + cropYield(s),
+    s.time >= ready ? 'Ready to pick' : 'Growing until dawn', 'Harvest', s.time >= ready)
+}
+
+// Show all costs before an upgrade and preview the next exterior.
+function cottagePanel(s) {
+  const level = houseLevel(s)
+  const detail = [
+    'Collect the three crystals to help us build. Defeat the Warden and the house is yours.',
+    'Your bed restores health, stamina and food and sets your checkpoint here.',
+    'The garden grows three fruits or herbs from one cutting.',
+    'Grow five items per cutting and invite any recruited companion.'
+  ]
+  let body = '<div class="house-card">' + img(houseArt(s)) + '<div><strong>' +
+    (level ? 'Level ' + level + ' / 3' : 'The Warden') + '</strong><p>' + detail[level] + '</p></div></div>'
+  if (!level) {
+    const crystals = s.stage === 1 ? 3 : s.items.crystal
+    return body + row(img('crystal') + names.crystal, crystals + ' / 3') +
+      btn('map', 'View map') + btn('resume', 'Back')
+  }
+  body += btn('home-sleep', img('sun') + 'Sleep until dawn • 07:00 • Checkpoint saved')
+  if (level >= 2) {
+    body += s.garden ? gardenPanel(s) : btn('garden', img('herb0') + 'Plant a cutting')
+  }
+  const price = extensions[level + 1]
+  if (price) {
+    body += '<h3>Expand your home</h3><div class="house-cost">' +
+      Object.entries(price).map(([key, cost]) => {
+        const have = balance(s, key)
+        return '<span class="' + (have >= cost ? 'ready' : '') + '">' +
+          img(key === 'coins' ? 'gold' : key) + '<small>' + (names[key] || 'Gold') +
+          '</small><b>' + have + '/' + cost + '</b></span>'
+      }).join('') + '</div>' +
+      offer('expand-house', 'cottage' + (level + 3), houseNames[level + 1], detail[level + 1],
+        'Upgrade', canExpand(s))
+  }
+  body += '<h3>Guardian trophies</h3><div class="trophies">' +
+    relics.map((_, i) => s.relics.includes(i) ? img('relic' + i) : '<span>·</span>').join('') + '</div>'
+  if (level === 3) {
+    const friends = companions.map((friend, i) => !s.bonds[i]?.done ? '' :
+      offer('invite-' + i, 'friend' + i, friend.name, worlds[homeWorld(i)].name,
+        i === s.companion ? 'Active' : 'Invite', i !== s.companion)).join('')
+    body += '<h3>Companions</h3>' + (friends || '<p>Recruit a companion to train together.</p>')
+  }
+  return body + btn('resume', 'Back')
+}
+
 // A horse stays in its own region. The backpack also works with touch and gamepad.
 function mountButton(s) {
   return btn('ride', img('horse' + s.world) + mounts[s.world] + ' • ' +
@@ -802,6 +883,7 @@ function trainingMenu(s) {
 function companionJournal(s) {
   return btn('training', 'Training') +
     '<p>Travel with one companion at a time. To switch, visit a friend in their home world and talk to them between the two workshops.</p>' +
+    (houseLevel(s) === 3 ? '<p>You can also invite friends at your lodge in the Wildlands.</p>' : '') +
     companions.map((friend, i) => {
       const known = homeWorld(i) <= s.unlocked, active = i === s.companion
       return '<div class="journal-entry' + (active ? ' traveling' : '') + '">' +
@@ -894,6 +976,16 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'cottage':
+      title = houseNames[houseLevel(s)]
+      body = cottagePanel(s)
+      break
+
+    case 'garden':
+      title = 'Plant a cutting'
+      body = gardenPanel(s)
+      break
+
     case 'neighbor':
     case 'alchemist':
     case 'stable':
@@ -1147,7 +1239,8 @@ function show(id, focus) {
 
     case 'map':
       title = img('map') + region.name
-      body = '<canvas id="atlas" width="434" height="434"></canvas>' + (s.world >= 0 ? townDirections(s.world) : '') + places +
+      body = outlook(s) + '<canvas id="atlas" width="434" height="434"></canvas>' + houseDirections(s) +
+        (s.world >= 0 ? townDirections(s.world) : '') + places +
         '<p>' + region.guide + '</p>' +
         (s.world >= 0 ? row('Workshops', villageFor(s.world).hint + ' of spawn') +
           '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
@@ -1165,7 +1258,7 @@ function show(id, focus) {
         '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
         localFriends(s.world).map(i => '<p>' + requestText(s, i) + ' • ' +
           villageFor(s.world).hint + ' of spawn.</p>').join('') +
-        townDirections(s.world) + places + btn('map', 'View map', true)
+        houseDirections(s) + townDirections(s.world) + places + btn('map', 'View map', true)
       break
 
     case 'obelisk':
@@ -1190,6 +1283,8 @@ function show(id, focus) {
       body = next
         ? '<p class="gate-memory">' + keepers[index].memory + '</p><p>The rift closes. Through the gate you see ' +
           next.name + '.</p><p>' + next.guide + '</p>' +
+          (index === 0 ? '<p class="perk">The villagers gave you a home. Follow the road east from the armorer.</p>' +
+            houseDirections(s) : '') +
           btn('travel-' + (index + 1), 'Enter ' + next.name, true)
         : homePage(s)
       body += row(img('relic' + index) + ' ' + relics[index], 'Collected') +
@@ -1320,6 +1415,14 @@ function action(id) {
     }
     return
   }
+  if (id.startsWith('plant-')) {
+    if (plantCrop(game, id.slice(6))) show('cottage')
+    return
+  }
+  if (id.startsWith('invite-')) {
+    if (game.party.join(Number(id.slice(7)))) close()
+    return
+  }
   if (id.startsWith('snack-')) {
     if (game.eatFruit(id.slice(6))) close()
     return
@@ -1356,6 +1459,18 @@ function action(id) {
   if (id === 'sound' || Object.hasOwn(audio.levels, id)) return adjustAudio(id)
 
   switch (id) {
+    case 'home-sleep':
+      if (game.sleepAtHome()) close()
+      break
+
+    case 'expand-house':
+      if (expandHouse(game)) show('cottage')
+      break
+
+    case 'pick-crop':
+      if (collectCrop(game)) show('cottage')
+      break
+
     case 'forge':
       if (game.craft('astralMail')) close()
       break
@@ -1399,6 +1514,7 @@ function action(id) {
       break
 
     case 'resume':
+      if (dialog === 'garden') return show('cottage')
       if (dialog === 'harvest') return show('pack')
       if (dialog === 'voice') return show(game.nearby()?.type === 'fire' ? 'fire' : 'friend')
       if (dialog === 'opening' || dialog === 'memory') return show('journal')

@@ -505,3 +505,29 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   .pantry b{margin:auto 0 0}
   #panel:has(.herbs) h2{margin-inline:28px}
 }
+
+/* The map expands the compact forecast below the clock. */
+#weather{margin-top:4px;padding:3px 11px;background:#151727ed;color:#b1ebff;border-radius:4px;font-size:16px;font-weight:600}
+.forecast{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 12px;margin-bottom:12px;background:#121c31;border:1px solid #495371;border-radius:5px}
+.forecast strong{color:#b1ebff}
+.forecast small{flex:1 0 100%;color:#eae0cb}
+
+/* The house preview and material counts stay visible beside the upgrade. */
+#panel:has(.house-card){width:min(540px,94vw)}
+.house-card{display:flex;align-items:center;gap:15px;background:linear-gradient(135deg,#102b32,#182237);border:1px solid #4e8580;padding:14px;border-radius:6px}
+.house-card img{width:32%;max-height:133px;object-fit:contain;filter:drop-shadow(0 5px 2px #0f152f88)}
+.house-card strong{color:var(--gold)}
+#panel .house-card p{font-size:16px;line-height:1.4;margin:5px 0 0}
+.house-cost,.trophies{display:flex;gap:6px}
+.house-cost span{display:grid;flex:1;justify-items:center;align-content:center;gap:2px;background:#181b30;padding:7px 2px;color:#ffb69e;border-radius:4px}
+.house-cost .ready{color:#abf6bc}
+.house-cost small{color:white}
+.house-cost img{width:29px;height:29px}
+.trophies{padding:10px 6px;background:#141829;justify-content:space-around;border-bottom:4px solid #9c6842}
+.trophies img,.trophies span{width:10%;max-width:40px;text-align:center;align-self:center;color:#a6a6b0}
+.action[data-action="expand-house"] img{width:64px;height:64px;object-fit:contain}
+@media(max-width:480px){
+  .house-card{gap:9px;padding:10px}
+  .house-cost small{font-size:12px}
+  .action[data-action="expand-house"] img{width:43px;height:43px}
+}

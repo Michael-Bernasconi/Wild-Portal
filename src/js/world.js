@@ -1,4 +1,5 @@
 import {worlds} from './realms.js'
+import {cottage, doorstep} from './cottage.js'
 import {flora} from './harvest.js'
 
 const innerLimit = 760
@@ -256,6 +257,7 @@ export const solidRadius = {
   chest: 12,
   weaponsmith: 45,
   armorer: 45,
+  cottage: 49,
   alchemist: 45,
   inn: 45,
   stable: 45,
@@ -320,7 +322,7 @@ function moveToLand(point, local, index, center = point) {
       if (Math.max(Math.abs(x), Math.abs(y)) > limit - 30) continue
       if (!clearGround(x, y, index, building ? 26 : solidRadius[point.type] || 6)) continue
       if (building && distance(gateFor(index), {x, y}) < 90) continue
-      if (solidRadius[point.type] && (distance(local.checkpoint, {x, y}) < 28 ||
+      if (solidRadius[point.type] && ((local.checkpoint && distance(local.checkpoint, {x, y}) < 28) ||
           (local.player && distance(local.player, {x, y}) < 28))) continue
       if (local.objects.some(o => o !== point && distance(o, {x, y}) <
           (building ? Math.max(42, (solidRadius[o.type] || 0) + 27) : (solidRadius[o.type] || 12) + 6))) continue
@@ -416,6 +418,7 @@ export function updatePortal(local, index) {
 // Extend a saved region once. Retire the old perimeter, but keep mined nodes,
 // camps, shrine progress and anything the player left on the inner roads.
 export function expandWorld(local, index, seed) {
+  if (index === 0) addCottage(local)
   const town = outposts[index]
   if (!town || local.objects.some(o => o.type === 'alchemist')) return
   const rng = random(seed + 43571 * (index + 1))
@@ -447,6 +450,26 @@ export function expandWorld(local, index, seed) {
   }
 }
 
+// Reserve the whole building footprint from the first day. Move saved camps
+// and occupants out of the worksite without deleting any player property.
+function addCottage(local) {
+  if (local.objects.some(o => o.type === 'cottage')) return
+  const onLot = o => Math.abs(o.x - cottage.x) < 82 &&
+    o.y > cottage.y - 130 && o.y < doorstep.y + 26
+  const movable = ['tent', 'fire', 'forage', 'copper', 'iron']
+  const displaced = local.objects.filter(o => onLot(o) && movable.includes(o.type))
+  local.objects = local.objects.filter(o => !onLot(o) || movable.includes(o.type))
+  local.objects.push({...cottage})
+  for (const o of displaced) moveToLand(o, local, 0, cottage)
+  for (const point of [local.player, local.checkpoint]) {
+    if (point && onLot(point)) Object.assign(point, doorstep)
+  }
+  for (const e of local.enemies) {
+    if (onLot(e)) moveToLand(e, local, 0, cottage)
+    if (e.home && onLot(e.home)) Object.assign(e.home, {x: e.x, y: e.y})
+  }
+}
+
 // Place reusable patches near the clearing, ruins and outpost. The same pass
 // adds them to earlier saves without regenerating the surrounding world.
 export function addHarvest(local, index, seed) {
@@ -466,6 +489,7 @@ export function addHarvest(local, index, seed) {
             distance({x, y}, gateFor(index)) < 90 || trail(x, y, index) < 12) continue
         if (local.objects.some(o => {
           if (Math.abs(o.x - x) > 85) return false
+          if (o.type === 'cottage' && distance(doorstep, {x, y}) < 50) return true
           const gap = Math.max(o.type === 'forage' ? 30 : 44, (solidRadius[o.type] || 0) + 22)
           return distance(o, {x, y}) < gap ||
             (o.size > 46 && Math.abs(o.x - x) < o.size / 2 && o.y > y && o.y - y < o.size)

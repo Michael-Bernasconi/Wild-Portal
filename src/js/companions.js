@@ -1,3 +1,4 @@
+import {atHome} from './cottage.js'
 import {distance, shrinesFor, villageFor, water, solidRadius} from './world.js'
 import {bolt} from './magic.js'
 import {friendBonus, friendMaxHP} from './training.js'
@@ -193,19 +194,28 @@ export class Party {
     delete bond.revive
   }
 
+  // The lodge offers the same switch as visiting a recruited friend in person.
+  join(i) {
+    const {s} = this.game
+    if (!companions[i] || !s.bonds[i]?.done || i === s.companion) return false
+    const actor = this.game.nearby()
+    if (!(actor?.type === 'friend' && actor.friendId === i) && !atHome(this.game, 3)) return false
+    s.companion = i
+    this.reset()
+    this.game.emit('sound', 'equip')
+    this.game.message(companions[i].name + ' joined you')
+    this.game.emit('save')
+    return true
+  }
+
   // Check proximity again on every choice. Only a completed delivery consumes items.
   answer(choice) {
     const {s} = this.game, actor = this.game.nearby()
     if (actor?.type !== 'friend') return false
     const i = actor.friendId, friend = companions[i]
     const bond = s.bonds[i]
-    if (choice === 'join') {
-      if (!bond?.done) return false
-      s.companion = i
-      this.reset()
-      this.game.emit('sound', 'equip')
-      this.game.message(friend.name + ' joined you')
-    } else if (bond?.done) return false
+    if (choice === 'join') return this.join(i)
+    if (bond?.done) return false
     else if (choice === 'finish') {
       if (!progress(s, i)?.ready) return false
       if (bond.route === 'delivery') s.items[friend.item] -= friend.cost

@@ -1,3 +1,4 @@
+import {forecast} from './weather.js'
 import {bankDistance, clamp, distance, gateFor, onBridge, trail} from './world.js'
 
 // Convert MIDI notes to hertz, using A4 (note 69) as the reference.
@@ -359,8 +360,11 @@ export class GameAudio {
     // The cave, industrial conduit and floating islands have no flowing water.
     const water = [-1, 6, 7].includes(state.world) ? 0 : clamp(1 - bank / 105, 0, 1)
     const portal = state.world === -1 ? 0 : clamp(1 - distance(p, gateFor(state.world)) / 115, 0, 1)
-    this.wind.setTargetAtTime(0.062 + Math.sin(now * 0.58) * 0.018, now, 0.35)
-    this.stream.setTargetAtTime(water * 0.15, now, 0.18)
+    // Use the existing ambience channel so weather follows its volume and mute controls.
+    const storm = forecast(state)?.strength || 0
+    const rain = [0, 5, 6].includes(state.world) ? storm : 0
+    this.wind.setTargetAtTime(0.062 + storm * 0.09 + Math.sin(now * 0.58) * 0.018, now, 0.35)
+    this.stream.setTargetAtTime(water * 0.15 + rain * 0.08, now, 0.18)
     this.hum.setTargetAtTime(portal * 0.062, now, 0.16)
     this.shimmer.setTargetAtTime(portal * (0.03 + Math.sin(now * 3) * 0.012), now, 0.14)
 
