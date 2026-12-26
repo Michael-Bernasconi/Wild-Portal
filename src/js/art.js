@@ -4,7 +4,8 @@ import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, w
 import {companions, progress, questActors} from './companions.js'
 import {profile} from './classes.js'
 import {activeFriend, friendBonus} from './training.js'
-import {abilities, fitted} from './rewards.js'
+import {abilities, armor, fitted, weapons} from './rewards.js'
+import {gearTexture, drawCrown, crystalGlow} from './gear.js'
 import {drawAscent, drawChest} from './treasure.js'
 import {warnGuardian, guardianPose, strikeEffect, barrier} from './guardian.js'
 import {drawBolt, drawVolley, wandSprite, chargeTime} from './magic.js'
@@ -178,6 +179,22 @@ export async function loadArt() {
 
 const round = Math.round
 
+// Build each finish only on first use. Saving, previewing and switching worlds
+// all read the same rank, with the original sprite reserved for plain items.
+export function gearKey(s, key, level = s?.upgrades?.[key] || 0, crowned = s?.crowned) {
+  const suit = !!armor[key]
+  if (!s || (!suit && !weapons[key])) return key
+  const crown = key === 'astralMail' && crowned
+  const accent = s.fittings && fitted(s, suit ? 'ward' : 'edge') ? worlds[s.world].gate.color : ''
+  if (!level && !crown && !accent) return key
+  const variant = key + '+' + level + (crown ? '-crown' : '') + accent
+  if (!sprites[variant]) {
+    sprites[variant] = gearTexture(sprites[key], key, level, suit, accent, crown)
+    icons[variant] = sprites[variant].toDataURL()
+  }
+  return variant
+}
+
 // Ground shadows and attack warnings share the same filled shape.
 function ellipse(g, x, y, w, h, color) {
   g.fillStyle = color
@@ -296,7 +313,9 @@ function character(g, game) {
   // Fit the chestplate to the front or side view before drawing the held tool.
   if (game.s.equipped) {
     const side = p.face === 'left' || p.face === 'right'
-    sprite(g, game.s.equipped, dx, dy - 4, side ? 12 : 15, p.face === 'left', 2)
+    sprite(g, gearKey(game.s, game.s.equipped), dx, dy - 4, side ? 12 : 15, p.face === 'left', 2)
+    if (game.s.equipped === 'astralMail' && game.s.crowned)
+      drawCrown(g, dx + (side ? (p.face === 'left' ? -3 : 3) : 0), dy - (side ? 34 : 37) + round(walk))
   }
   if (game.hitTime || slot) {
     const dir = p.face === 'left' ? -1 : 1
@@ -305,11 +324,12 @@ function character(g, game) {
     g.scale(dir, 1)
     // Point the crystal along the shot instead of drawing a melee swing.
     const key = profile(p).slots[slot]
+    const texture = gearKey(game.s, key)
     if (key === 'wand' || key === 'staff') {
       const angle = game.castAngle ?? 0
       g.rotate(game.hitTime ? Math.atan2(Math.sin(angle), dir * Math.cos(angle)) + Math.PI / 2 : 0.42)
-      sprite(g, key, 0, 4, key === 'staff' ? 12 : 13)
-      glow(g, 0, -17, game.hitTime ? 18 : 8, key === 'staff' ? '#50daffcc' : '#b874ffcc')
+      sprite(g, texture, 0, 4, key === 'staff' ? 12 : 13)
+      glow(g, 0, -17, game.hitTime ? 18 : 8, crystalGlow(key, game.s.upgrades?.[key]))
       g.restore()
       return
     }
@@ -317,7 +337,7 @@ function character(g, game) {
     // Keep the upright hammer and dagger clear of the traveler's face at rest.
     const restAngle = key === 'hammer' || key === 'dagger' ? 0.25 : torch ? 0.18 : -0.5
     g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : restAngle)
-    sprite(g, key, 5, 4, torch ? 10 : key === 'dagger' ? 9 : slot ? 18 : 11)
+    sprite(g, texture, 5, 4, torch ? 10 : key === 'dagger' ? 9 : slot ? 18 : 11)
     if (torch) glow(g, 5, -12, 12, '#ffc45caa')
     g.restore()
     if (game.hitTime) {
@@ -331,14 +351,16 @@ function character(g, game) {
 }
 
 // Preview the same character layers used in play without equipping or spending anything.
-export function drawPreview(canvas, {avatar, classId}, equipped, slot) {
+export function drawPreview(canvas, s, equipped, slot) {
   const g = canvas.getContext('2d')
+  // Keep the 64 by 52 pose coordinates while retaining the details in enlarged previews.
+  g.setTransform(canvas.width / 64, 0, 0, canvas.height / 52, 0, 0)
   g.imageSmoothingEnabled = false
-  g.clearRect(0, 0, canvas.width, canvas.height)
+  g.clearRect(0, 0, 64, 52)
   glow(g, 29, 26, 29, '#ffdb8044')
   ellipse(g, 29, 44, 16, 3, '#101420')
-  const player = {avatar, classId, x: 29, y: 44, face: 'front'}
-  character(g, {s: {player, equipped, slot}, walk: 0})
+  const player = {avatar: s.player.avatar, classId: s.player.classId, x: 29, y: 44, face: 'front'}
+  character(g, {s: {...s, player, equipped, slot}, walk: 0})
 }
 
 // A ring expands to the actual reach of the cast. Lasting powers orbit the traveler.

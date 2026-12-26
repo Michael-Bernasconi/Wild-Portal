@@ -9,7 +9,7 @@ import {prologue, keepers, voices, homecoming, restored} from './story.js'
 import {companions, progress, homeWorld, localFriends} from './companions.js'
 import {guardCount} from './guardian.js'
 import {villageFor, shrinesFor, clamp} from './world.js'
-import {loadArt, paint, drawMap, drawPreview, icons} from './art.js'
+import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './art.js'
 import {Controller} from './gamepad.js'
 import {SaveSlots, summary} from './saves.js'
 import {t, localize, setLanguage, language} from './i18n.js'
@@ -18,6 +18,7 @@ import {GameAudio} from './audio.js'
 // Look up the fixed interface elements defined in index.html.
 const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
+const attackIcon = $('touch').querySelector('[data-action="attack"] img')
 const saves = new SaveSlots()
 const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'confirm', 'training',
   'keeper', 'journal', 'memory', 'voice', 'opening']
@@ -25,7 +26,7 @@ let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = 
 let lastSaveOK = true
 
 // Reuse the loaded sprites when building inventory and hotbar markup.
-const img = k => '<img alt="" src="' + icons[k] + '">'
+const img = k => '<img alt="" src="' + icons[gearKey(game?.s, k)] + '">'
 const keys = new Set()
 const controller = new Controller()
 const audio = new GameAudio()
@@ -369,6 +370,14 @@ function hud() {
     if (i === 4 && b.textContent !== String(s.items.berry)) b.textContent = s.items.berry
   })
 
+  // The touch attack button follows the active weapon, including automatic tool changes.
+  const held = game.slots[s.slot]
+  const attackKey = gearKey(s, weapons[held] ? held : 'fist')
+  if (attackIcon.dataset.icon !== attackKey) {
+    attackIcon.dataset.icon = attackKey
+    attackIcon.src = icons[attackKey]
+  }
+
   const target = game.nearby()
   $('prompt').hidden = !target
   if (target) {
@@ -701,11 +710,31 @@ function companionJournal(s) {
     }).join('') + btn('map', 'View map') + btn('pack', 'Backpack')
 }
 
+// Update the visible slots on purchase without replacing the controls under the pointer.
+function refreshGear() {
+  for (const [i, key] of game.slots.entries()) {
+    if (weapons[key]) $('hotbar').children[i].querySelector('img').src = icons[gearKey(game.s, key)]
+  }
+}
+
 // The preview stays beside the scrolling list so long inventories never hide the traveler.
 function gearPanel(body) {
   return '<div class="equipment"><aside id="preview">' +
-    '<canvas width="64" height="52" aria-label="Traveler preview"></canvas>' +
-    '<strong></strong><small></small></aside><div class="gear-list">' + body + '</div></div>'
+    '<canvas width="192" height="156" aria-label="Traveler preview"></canvas>' +
+    '<strong></strong><small></small><div class="finishes"></div></aside><div class="gear-list">' + body + '</div></div>'
+}
+
+// Keep the equipped look on the traveler and show the next finish alongside the current one.
+function compareFinishes(s, item, action) {
+  if (!weapons[item] && !defense[item]) return ''
+  const level = s.upgrades[item] || 0
+  const sample = (key, label) => '<span><img alt="" src="' + icons[key] + '">' + label + '</span>'
+  const current = sample(gearKey(s, item), '+' + level)
+  if (action === 'crown')
+    return current + ' → ' + sample(gearKey(s, item, level, true), '♛')
+  if (action.startsWith('upgrade-') && upgradePrices[level])
+    return current + ' → ' + sample(gearKey(s, item, level + 1), '+' + (level + 1))
+  return current
 }
 
 // Use the same stats and sprite as the game, including local upgrades and the selected tool.
@@ -720,8 +749,9 @@ function previewGear(button) {
   const slot = hand ? slots.indexOf(key) : s.slot
   const suit = defense[key] ? key : s.equipped
   const item = hand || defense[key] ? key : null
-  drawPreview(panel.querySelector('canvas'), s.player, suit, slot)
+  drawPreview(panel.querySelector('canvas'), s, suit, slot)
   panel.querySelector('strong').textContent = t(item ? names[item] : 'Equipped')
+  panel.querySelector('.finishes').innerHTML = compareFinishes(s, item, action)
   const stats = []
   if (suit) stats.push(protection(s, suit) + '% protection')
   if (weapons[slots[slot]]) stats.push(weaponDamage(s, slots[slot]) + ' damage')
@@ -964,7 +994,8 @@ function show(id, focus) {
             (game.slots[s.slot] === k ? ' • Held' : ' • Equip')))
           .join('') +
         Object.keys(defense).filter(k => bag[k])
-          .map(k => btn('wear-' + k, img(k) + names[k] + ' • ' + protection(s, k) + '% • ' +
+          .map(k => btn('wear-' + k, img(k) + names[k] + (s.upgrades[k] ? ' +' + s.upgrades[k] : '') +
+            ' • ' + protection(s, k) + '% • ' +
             (s.equipped === k ? 'Equipped' : 'Equip')))
           .join('') +
         (bag.berry ? btn('eat', 'Eat berries • +25 HP, +32 hunger') : '') +
@@ -1069,7 +1100,7 @@ function show(id, focus) {
   if (id === 'class') {
     for (const classId of Object.keys(classes)) {
       const canvas = $('panel').querySelector('[data-action="class-' + classId + '"] canvas')
-      drawPreview(canvas, {avatar: pendingAvatar, classId}, null, 3)
+      drawPreview(canvas, {player: {avatar: pendingAvatar, classId}}, null, 3)
     }
   }
   if (preview) previewGear($('panel').querySelector('.chosen'))
@@ -1152,6 +1183,7 @@ function action(id) {
       id.startsWith('cook-') ? game.cook(id.slice(5)) : game.upgrade(id.slice(8))
     if (done) {
       const top = $('panel').scrollTop
+      if (dialog === 'weaponsmith') refreshGear()
       show(dialog)
       const next = $('panel').querySelector('[data-action="' + id + '"]:enabled')
       if ((usingPad || dialog === 'training') && next) {
@@ -1159,7 +1191,8 @@ function action(id) {
         next.classList.add('pad-focus')
         if (!usingPad) next.focus()
       }
-      previewGear(next || $('panel').querySelector('[data-action="' + id + '"]'))
+      const selected = id === 'crown' ? 'upgrade-astralMail' : id
+      previewGear(next || $('panel').querySelector('[data-action="' + selected + '"]'))
       $('panel').scrollTop = top
       if (usingPad) $('panel').querySelector('.pad-focus')?.scrollIntoView({block: 'nearest'})
     }
