@@ -3,9 +3,12 @@ import {
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
   addWorkshops, villageFor, expandWorld, outpostFor, addHarvest
 } from './world.js'
+import {modes, difficulty, changePart, affordable} from './equipment.js'
+import {regional, materialTool, reinforcement, reinforcementCost, yieldBonus, sprintSavings} from './materials.js'
+import {visiblePatch, supplies, nightHunt, nearWater, fishMeals} from './survival.js'
 import {atHome, cottage, doorstep, houseNames, houseLevel} from './cottage.js'
 import {weatherEffects} from './weather.js'
-import {plants, fruitMeals, activeTonic, canBrew, harvestDay, nextDawn, picked} from './harvest.js'
+import {plants, fruitMeals, activeTonic, canBrew, harvestDay, nextDawn} from './harvest.js'
 import {mounts, services, potions, residents, stroll} from './towns.js'
 import {classes, profile, signatures, canCraftWeapon} from './classes.js'
 import {Party, companions} from './companions.js'
@@ -31,6 +34,7 @@ export function wandUnlocked(s) {
 }
 
 export const names = {
+  ...supplies,
   fist: 'Bare hands',
   axe: 'Stone axe',
   pick: 'Pickaxe',
@@ -102,6 +106,14 @@ const labels = {
 
 // New adventures and older slots start with the same travel inventory.
 function initTravel(state) {
+  // Normal preserves the original balance on saves from before difficulty selection.
+  if (!Object.hasOwn(modes, state.difficulty)) state.difficulty = 'normal'
+  state.kit ??= {}
+  state.player.worn ??= {}
+  state.storage ??= {}
+  state.hunts ??= {}
+  state.discovered ??= {}
+  for (const k of Object.keys(plants)) if (state.items[k]) state.discovered[k] = true
   state.potions ??= {}
   state.horses ??= []
   state.saddles ??= []
@@ -110,12 +122,13 @@ function initTravel(state) {
 }
 
 // Create the world and player state stored in a save.
-export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0, avatar = 'boy', classId = 'warrior') {
+export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0, avatar = 'boy', classId = 'warrior', difficulty = 'normal') {
   const role = profile({classId})
   const state = {
     seed,
     world,
     terrainVersion: 1,
+    difficulty,
     unlocked: Math.max(0, world),
     visited: {},
     equipped: null,
@@ -138,7 +151,7 @@ export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0, avat
 
 // Each level adds five points to the starting health bar.
 export const maxHP = p => profile(p).health + (p.level - 1) * 5 + (mealBonus(p)?.health || 0) +
-  (p.inns?.length || 0) * 5
+  (p.inns?.length || 0) * 5 + (p.worn?.helm || 0) * 4
 
 // The campaign clock stores elapsed minutes starting on day one.
 export const day = s => Math.floor(s.time / 1440) + 1
@@ -260,9 +273,17 @@ export class Game {
     return true
   }
 
+  // Removing a helmet can lower the health cap, but re-equipping never heals.
+  outfit(key, improve = false) {
+    if (!changePart(this, key, improve)) return false
+    this.s.player.hp = Math.min(this.s.player.hp, maxHP(this.s.player))
+    this.emit('save')
+    return true
+  }
+
   // Owned armor can be swapped without consuming more materials.
   equipArmor(key) {
-    if (!defense[key] || !this.s.items[key]) return false
+    if (key === null ? !this.s.equipped : !defense[key] || !this.s.items[key]) return false
     this.s.equipped = key
     this.emit('sound', 'equip')
     return true
@@ -325,7 +346,7 @@ export class Game {
     }
     for (const o of objects) {
       if ((!labels[o.type] && !services[o.type]) || o.depleted || o.opened) continue
-      if (o.type === 'forage' && picked(o, this.s.time)) continue
+      if (o.type === 'forage' && !visiblePatch(o, this.s)) continue
       if (o.type === 'portal' && this.s.stage === 1) continue
       const d = distance(o, p) - (solidRadius[o.type] || 3) * 0.65
       if (d < near) {
@@ -333,6 +354,7 @@ export class Game {
         near = d
       }
     }
+    if (!best && this.s.items.rod && nearWater(this.s)) return {type: 'fishing', x: p.x, y: p.y, size: 30}
     return best
   }
 
@@ -344,7 +366,12 @@ export class Game {
   // Describe the action available at this stage or for this resource variant.
   prompt(o) {
     if (o.type === 'cottage') return houseNames[houseLevel(this.s)]
-    if (o.type === 'forage') return 'Gather • ' + plants[o.skin]
+    if (o.type === 'merchant') return 'Traveling merchant'
+    if (o.type === 'fishing') return 'Fishing'
+    if (o.type === 'forage') {
+      const tool = materialTool(this.s.world, o.skin)
+      return (tool ? names[tool] : 'Gather') + ' • ' + (plants[o.skin] || supplies[o.skin])
+    }
     if (o.name && (o.type === 'neighbor' || services[o.type])) return 'Talk to ' + o.name
     if (services[o.type]) return services[o.type]
     if (o.type === 'keeper') return 'Talk to ' + keepers[this.s.world].name
@@ -369,7 +396,8 @@ export class Game {
     }
     const s = this.s, p = s.player, o = target, t = o.type
 
-    if (t === 'friend' || t === 'keeper' || t === 'neighbor' || services[t]) {
+    if (t === 'fishing' && nearWater(s)) return this.emit('panel', 'fishing')
+    if (t === 'merchant' || t === 'friend' || t === 'keeper' || t === 'neighbor' || services[t]) {
       if (this.nearby() === o) this.emit('panel', t)
       return
     }
@@ -377,10 +405,19 @@ export class Game {
 
     // Keep the patch in its home region. Its harvest day survives travel and reloads.
     if (t === 'forage') {
-      if (this.nearby() !== o || picked(o, s.time)) return
+      if (this.nearby() !== o || !visiblePatch(o, s)) return
+      const tool = materialTool(s.world, o.skin)
+      if (tool && !s.items[tool])
+        return this.message(tool === 'axe' ? 'Craft an axe first' : 'Craft a pickaxe first')
+      if (tool) s.slot = this.slots.indexOf(tool)
       o.harvest = harvestDay(s.time)
-      s.items[o.skin] = (s.items[o.skin] || 0) + 2
-      this.emit('loot', o, '+2 ' + plants[o.skin])
+      const qty = plants[o.skin] || tool ? 2 : 1
+      s.items[o.skin] = (s.items[o.skin] || 0) + qty
+      if (plants[o.skin]) {
+        s.discovered[o.skin] = true
+        s.items.seeds = (s.items.seeds || 0) + 1
+      }
+      this.emit('loot', o, '+' + qty + ' ' + (plants[o.skin] || supplies[o.skin]))
       this.emit('save')
       return
     }
@@ -471,6 +508,16 @@ export class Game {
 
     // AX-7 extracts extra ore. Sahara's training improves berry harvests.
     let n = ore ? (activeFriend(s) === 6 ? 3 : 2) : kind === 'crystal' ? 1 : kind === 'wood' ? 4 : 3
+    // Keep the basic drop for crafting and quests. Tools also recover a local material.
+    let extra = ''
+    if (tool && kind !== 'crystal' && s.items[tool]) {
+      n += (s.upgrades[tool] || 0) + yieldBonus(reinforcement(s, tool))
+      const key = regional[s.world]?.[tool === 'axe' ? 'wood' : 'stone']
+      if (key) {
+        s.items[key] = (s.items[key] || 0) + 1
+        extra = ' • +1 ' + names[key]
+      }
+    }
     if (t === 'bush') n += friendBonus(s, 1)
     s.items[kind] += n
     if (kind in s.gathered) s.gathered[kind] += n
@@ -480,7 +527,7 @@ export class Game {
       o.depleted = true
     else
       s.objects.splice(s.objects.indexOf(o), 1)
-    this.emit('loot', o, '+' + n + ' ' + names[kind])
+    this.emit('loot', o, '+' + n + ' ' + names[kind] + extra)
     this.gain(kind === 'crystal' ? 30 : 8)
   }
 
@@ -520,6 +567,20 @@ export class Game {
       this.s.recovery = 0
     }
     this.emit('sound', 'rest')
+    this.emit('save')
+    return true
+  }
+
+  // Poison caps cannot kill a traveler in a paused menu.
+  taste(key) {
+    const {items,player: p} = this.s
+    if (!['cap','toadstool'].includes(key) || !items[key]) return false
+    items[key]--
+    if (key === 'cap') {
+      p.hp = Math.min(maxHP(p),p.hp + 15)
+      p.food = Math.min(100,p.food + 15)
+    } else p.hp = Math.max(1,p.hp - 15)
+    this.emit('sound',key === 'cap' ? 'eat' : 'damage')
     this.emit('save')
     return true
   }
@@ -612,8 +673,11 @@ export class Game {
   // Regional recipes use two fruits. The original meals still use a drop and one berry.
   cook(key) {
     const s = this.s
-    if (this.nearby()?.type !== 'fire' || !Object.hasOwn(meals, key)) return false
-    if (fruitMeals[key]) {
+    if ((this.nearby()?.type !== 'fire' && !atHome(this)) || !Object.hasOwn(meals, key)) return false
+    if (fishMeals[key]) {
+      if (!s.items[key]) return false
+      s.items[key]--
+    } else if (fruitMeals[key]) {
       if (!(s.items[key] >= 2)) return false
       s.items[key] -= 2
     } else {
@@ -665,6 +729,21 @@ export class Game {
         price == null || price > s.coins) return false
     s.coins -= price
     s.upgrades[key] = level + 1
+    this.emit('sound', 'upgrade')
+    this.emit('save')
+    return true
+  }
+
+  // A better local pair can replace any earlier rank, but a return trip cannot downgrade gear.
+  reinforce(key) {
+    const s = this.s, suit = Object.hasOwn(defense, key)
+    if (!regional[s.world] || (!suit && !Object.hasOwn(weapons, key)) || !s.items[key] ||
+        reinforcement(s, key) >= s.world + 1 ||
+        this.nearby()?.type !== (suit ? 'armorer' : 'weaponsmith')) return false
+    const cost = reinforcementCost(s.world, suit)
+    if (!affordable(s, cost)) return false
+    for (const [k, amount] of Object.entries(cost)) s.items[k] -= amount
+    s.reinforcements[key] = s.world + 1
     this.emit('sound', 'upgrade')
     this.emit('save')
     return true
@@ -853,6 +932,10 @@ export class Game {
           (this.s.world === 0 ? ' • Cottage keys received' : ''))
         this.emit('save')
       } else {
+        if (e.hunter != null) {
+          this.s.items.moonstone = (this.s.items.moonstone || 0) + 1
+          this.message('+1 Moonstone')
+        }
         // Both common and elite creatures yield everything needed for one serving.
         const key = drops[e.skin || e.type]
         this.s.ingredients[key] = (this.s.ingredients[key] || 0) + 1
@@ -973,9 +1056,9 @@ export class Game {
   damage(amount) {
     if (this.invincible || activeAbility(this.s)?.immune) return
     const p = this.s.player
-    const reduction = protection(this.s, this.s.equipped) + (mealBonus(p)?.guard || 0)
+    const reduction = Math.min(92, protection(this.s, this.s.equipped) + (mealBonus(p)?.guard || 0))
     const guard = activeFriend(this.s) === 2 ? (80 - friendBonus(this.s, 2)) / 100 : 1
-    const dmg = Math.ceil(amount * guard * (100 - reduction) / 100 * (1 - (activeTonic(p)?.guard || 0)))
+    const dmg = Math.ceil(amount * difficulty(this.s).damage * guard * (100 - reduction) / 100 * (1 - (activeTonic(p)?.guard || 0)))
     p.hp -= dmg
     this.invincible = 0.6
     this.emit('damage', p, '−' + dmg)
@@ -993,6 +1076,8 @@ export class Game {
     const tonic = activeTonic(p)
     const ward = fitted(s, 'ward')
     const weather = weatherEffects(s, ward || tonic?.hazards)
+    if (s.world === 0 && weather.effect && s.garden && s.time < s.garden.ready) s.garden.watered = true
+    nightHunt(this)
     for (const k of ['cool', 'hitTime', 'invincible', 'dash', 'dashCool'])
       this[k] = Math.max(0, this[k] - dt)
 
@@ -1020,18 +1105,20 @@ export class Game {
     const region = realm(s.world)
     // The cave pauses hunger. Heat doubles it and frost increases the cost of sprinting.
     const hunger = s.world === -1 || tonic?.fed ? 0 : s.world === 1 && !ward ? 2 : 1
-    p.food = Math.max(0, p.food - dt * hunger * (weather.hunger || 1) * (fast ? 0.24 : 0.12))
+    p.food = Math.max(0, p.food - dt * hunger * difficulty(s).hunger * (weather.hunger || 1) * (fast ? 0.24 : 0.12))
     if (!p.food) p.hp -= dt * 1.6
-    if (fast && !tonic?.endurance)
-      p.energy = Math.max(0, p.energy - dt * (weather.sprint || 1) * (s.riding ? 8 : s.world === 2 && !ward ? 22 : 14))
-    else if (!this.cool && !this.dash)
-      p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (weather.recovery || 1) * (meal?.recovery || 1) * (tonic?.endurance ? 3 : 1))
+    if (fast && !tonic?.endurance) {
+      const savings = (p.worn.cape || 0) * 0.04 + sprintSavings(reinforcement(s, s.equipped)) / 100
+      const drain = s.riding ? 8 : s.world === 2 && !ward ? 22 : 14
+      p.energy = Math.max(0, p.energy - dt * (1 - savings) * (weather.sprint || 1) * drain)
+    } else if (!this.cool && !this.dash)
+      p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (1 + (p.worn.amulet || 0) * 0.05) * (weather.recovery || 1) * (meal?.recovery || 1) * (tonic?.endurance ? 3 : 1))
 
     if (this.dash)
       this.move(p, this.dx * dt * 240, this.dy * dt * 240)
     else if (length) {
       // Preserve partial stick travel and cap diagonal movement at full speed.
-      const boost = profile(p).speed * (tonic?.speed || 1) * (meal?.speed || 1) * (activeAbility(s)?.speed || 1)
+      const boost = profile(p).speed * (1 + (p.worn.boots || 0) * 0.02) * (tonic?.speed || 1) * (meal?.speed || 1) * (activeAbility(s)?.speed || 1)
       const pace = s.riding ? (fast ? 176 : 120) * (s.saddles.includes(s.world) ? 1.15 : 1) :
         fast ? 110 : 68
       const speed = pace * boost * (weather.speed || 1) * dt / Math.max(1, length)

@@ -1,5 +1,8 @@
 import {fruitMeals, activeTonic} from './harvest.js'
+import {fishMeals} from './survival.js'
+import {setRank, difficulty} from './equipment.js'
 import {signatures} from './classes.js'
+import {reinforcement} from './materials.js'
 
 // The first seven relics forge the suit. The last one empowers it after the final battle.
 export const relics = [
@@ -34,7 +37,7 @@ export const dishes = {
 }
 
 // Keep one set of benefits active even when the traveler changes worlds.
-export const meals = {...dishes, ...fruitMeals}
+export const meals = {...dishes, ...fruitMeals, ...fishMeals}
 export const mealBonus = p => meals[p.meal?.key]
 
 // Relics are recorded once, then shown as spent when the corresponding armor is crafted.
@@ -54,6 +57,7 @@ export function initRewards(s) {
   s.recovery ??= 0
   s.coins ??= 0
   s.upgrades ??= {}
+  s.reinforcements ??= {}
   s.ingredients ??= {}
   s.meals ??= {}
   if (!s.relics) {
@@ -68,17 +72,19 @@ export function initRewards(s) {
 export const forgeProgress = s => relics.slice(0, forgeCount).filter((_, i) => s.relics.includes(i)).length
 
 // Each purchased level belongs to the selected weapon, including the wand.
-export function weaponDamage(s, key, level = s.upgrades[key] || 0) {
+export function weaponDamage(s, key, level = s.upgrades[key] || 0, rank = reinforcement(s, key)) {
   const edge = weapons[key] && fitted(s, 'edge') ? fittings[s.world].power : 0
-  const bonus = edge + (activeTonic(s.player)?.power || 0) + (activeAbility(s)?.power || 0) + 5 * level +
-    (s.player.level - 1) * 3 + (mealBonus(s.player)?.power || 0)
-  return (weapons[key] ?? 10) + Math.round(bonus * (signatures[key]?.scaling || 1))
+  const kit = (s.player.worn?.gloves || 0) * 2 + (s.player.worn?.ring || 0) + setRank(s) * 2
+  const bonus = edge + kit + (activeTonic(s.player)?.power || 0) + (activeAbility(s)?.power || 0) + 5 * level +
+    (s.player.level - 1) * 3 + (mealBonus(s.player)?.power || 0) + 2 * rank
+  const damage = (weapons[key] ?? 10) + Math.round(bonus * (signatures[key]?.scaling || 1))
+  return Math.round(damage * difficulty(s).attack)
 }
 
 // Keep the displayed protection and the actual damage calculation in sync.
-export function protection(s, key) {
+export function protection(s, key, level = s.upgrades[key] || 0, rank = reinforcement(s, key)) {
   const crown = key === 'astralMail' && s.crowned ? 5 : 0
-  return (armor[key] || 0) + 3 * (s.upgrades[key] || 0) + crown
+  return Math.min(88, (armor[key] || 0) + 3 * level + rank + crown + (s.player.worn?.shield || 0))
 }
 
 // Regional fittings are permanent. Crossing a portal activates the matching pair.

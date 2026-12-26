@@ -531,3 +531,73 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
   .house-cost small{font-size:12px}
   .action[data-action="expand-house"] img{width:43px;height:43px}
 }
+
+/* The loadout puts armor on the left and accessories on the right. */
+#panel:has(.outfit){width:min(728px,95vw)}
+.outfit{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px}
+.outfit>div:not(.doll){display:grid;grid-template-rows:repeat(4,1fr);gap:7px;min-width:0}
+.tier0{--rarity:#85899e}
+.tier1{--rarity:#e5e8ed}
+.tier2{--rarity:#70dba3}
+.tier3{--rarity:#67bcff}
+.tier4{--rarity:#ce8bff}
+.tier5{--rarity:#ffb459}
+.tier6{--rarity:#ff7182}
+.action.gear-cell{justify-content:flex-start;text-align:left;border-left:3px solid var(--rarity);padding:9px;min-width:0;margin:0;font-size:16px}
+.gear-cell small,.piece-compare strong{display:block;color:var(--rarity)}
+.gear-cell small{font-weight:500;font-size:14px}
+.gear-cell.tier0 img{opacity:.52}
+.gear-cell img{width:39px;height:39px;object-fit:contain}
+.doll{background:radial-gradient(ellipse at center,#363852,#121625);display:grid;justify-items:center;align-content:space-around;min-width:0;border:1px solid #665877;border-radius:6px;padding:7px 0}
+.doll strong,.set-bonus{font-size:15px;text-align:center;color:#ffdd91}
+.doll div{display:flex;align-items:center;justify-content:center;gap:4px;font-size:15px}
+.doll div img{width:18px;height:18px}
+.doll canvas,.piece-compare canvas{width:100%;image-rendering:pixelated}
+.set-bonus{padding:9px;margin:6px 0;background:#211e32}
+.pack-links{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(93px,1fr));gap:5px;margin-bottom:12px}
+.stock-grid>div{background:#17192d;border:1px solid #4d5169;border-radius:4px;display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px;gap:4px}
+.stock-grid img{width:32px;height:32px;object-fit:contain}
+.stock-grid b{color:#ffdc91;font-size:15px}
+.stock-grid small{grid-column:span 2;font-size:14px;overflow-wrap:anywhere}
+.piece-compare{display:grid;grid-template-columns:1fr 1.36fr 1fr;align-items:center;gap:4px;margin-bottom:14px}
+.piece-compare>div{display:grid;justify-items:center;gap:4px;text-align:center;background:#141928;border-top:3px solid var(--rarity);padding:8px 2px;font-size:15px;overflow-wrap:anywhere}
+.piece-compare img{width:64px;height:64px;object-fit:contain}
+.trade .action{justify-content:flex-start;text-align:left}
+.trade b{display:flex;align-items:center;margin-left:auto;color:var(--gold);font-size:14px}
+.trade img,.trade b img{width:25px;height:25px}
+[data-action^="mode-"] strong{font-size:21px;color:#ffe099}
+[data-action^="mode-"] small{display:block;font-weight:400;margin:4px 0}
+#panel .action:disabled{opacity:.68}
+@media(max-width:550px){
+  .outfit{gap:4px;grid-template-columns:1fr 1.2fr 1fr}
+  .action.gear-cell{padding:4px 1px;flex-direction:column;text-align:center;font-size:13px;gap:2px;justify-content:center}
+  .gear-cell small{font-size:12px}
+  .gear-cell img{height:27px;width:27px}
+  .doll div{flex-wrap:wrap;font-size:12px;gap:2px}
+  .doll div img{width:13px;height:13px}
+  .piece-compare strong{font-size:13px}
+  .pack-links .action{font-size:15px}
+  .stock-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* The furniture itself is usable even on a narrow phone. */
+#panel:has(#room){width:min(780px,95vw)}
+#room{position:relative;aspect-ratio:3/2;background:url(../assets/backgrounds/room.png) center/cover;border-radius:6px;isolation:isolate}
+#room .action{position:absolute;top:28%;padding:5px 3px;margin:0;width:27%;min-height:44px;background:#151727ed;color:#ffe19b;border:1px solid #ffcb71;font-size:clamp(12px,2.4vw,17px)}
+#room .near{box-shadow:0 0 15px #ffc55c;border-color:#fff8bc}
+#room button:nth-child(1){left:7%}
+#room button:nth-child(2){left:36.5%}
+#room button:nth-child(3){left:66%}
+#room canvas{width:25%;transform:translate(-46%,-86%);position:absolute;pointer-events:none;image-rendering:pixelated}
+
+/* The bobber gives visual feedback even with the ambience muted. */
+.line,.line span{display:flex;align-items:center;justify-content:center;gap:12px}
+.line img{width:24px;height:24px}
+#float{height:142px;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:repeating-linear-gradient(175deg,transparent 0 11px,#5ec1dd22 11px 14px),linear-gradient(#356f86,#143752)}
+#float i{position:relative;width:24px;height:35px;border-radius:50%;border:3px solid #131c39;background:linear-gradient(#ff463b 48%,ivory 48%);animation:bobber 1.4s ease-in-out infinite alternate}
+#float i::before{content:'';position:absolute;bottom:95%;left:7px;width:3px;height:110px;background:#d6e7ee}
+#float.bite i{animation-duration:.18s;box-shadow:0 0 20px 6px #87e9fc}
+#float.bite+.action{color:#7dffc4}
+@keyframes bobber{from{transform:translateY(-5px)}to{transform:translateY(7px)}}
+#panel>aside#preview{position:static;width:100%;margin-bottom:10px}

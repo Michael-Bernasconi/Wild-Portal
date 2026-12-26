@@ -42,7 +42,9 @@ export function residents(s) {
   ]
   if (mounts[s.world] && !s.riding)
     people.push({type: 'stable', skin: 'horse' + s.world, offset: 113, size: 49})
-  return people.map((o, i) => ({...o, x: x + o.offset, y: y + [0, 0, 52, 60][i]}))
+  const actors = people.map((o, i) => ({...o, x: x + o.offset, y: y + [0, 0, 52, 60][i]}))
+  actors.push({type: 'merchant', name: 'Milo', skin: 'local1', x: x - 65, y: y + 93, offset: -65, size: 31})
+  return actors
 }
 
 // Walk short, separate routes. Pause near the player so prompts stay still.
@@ -53,8 +55,8 @@ export function stroll(s, people, dt) {
       o.moving = false
       continue
     }
-    const phase = s.time * 0.48 + i * 2
-    const next = town.x + o.offset + Math.sin(phase) * (i === 2 ? 40 : 18)
+    const phase = o.type === 'merchant' ? s.time * 0.095 : s.time * 0.48 + i * 2
+    const next = town.x + o.offset + Math.sin(phase) * (o.type === 'merchant' ? 61 : i === 2 ? 40 : 18)
     const step = clamp(next - o.x, -32 * dt, 32 * dt)
     o.moving = Math.abs(next - o.x) > 0.1
     if (o.moving) o.flip = step < 0

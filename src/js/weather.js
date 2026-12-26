@@ -113,3 +113,6 @@ export function drawWeather(g, s, t, w, h) {
   }
   g.restore()
 }
+
+// Storm-only plants follow the same clock as the forecast, including the fade in.
+export const forecastsActive = s => !!forecast(s)?.effect

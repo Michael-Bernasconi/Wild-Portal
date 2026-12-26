@@ -51,20 +51,23 @@ export function expandHouse(game) {
 // A planted cutting stays in the bed until collected, even while traveling.
 export function plantCrop(game, key) {
   const s = game.s
-  if (!atHome(game, 2) || s.garden || !Object.hasOwn(plants, key) || !s.items[key]) return false
-  s.items[key]--
+  if (!atHome(game, 2) || s.garden || !Object.hasOwn(plants, key)) return false
+  // Seeds can reproduce only plants the traveler has already discovered.
+  const seed = s.items.seeds && s.discovered[key]
+  if (!seed && !s.items[key]) return false
+  s.items[seed ? 'seeds' : key]--
   s.garden = {key, ready: nextDawn(s.time)}
   game.emit('sound', 'build')
   game.emit('save')
   return true
 }
 
-export const cropYield = s => houseLevel(s) === 3 ? 5 : 3
+export const cropYield = s => (houseLevel(s) === 3 ? 5 : 3) + (s.garden?.watered ? 1 : 0) + (s.garden?.fed ? 2 : 0)
 
 export function collectCrop(game) {
   const s = game.s
   if (!atHome(game, 2) || !s.garden || s.time < s.garden.ready) return false
-  s.items[s.garden.key] += cropYield(s)
+  s.items[s.garden.key] = (s.items[s.garden.key] || 0) + cropYield(s)
   delete s.garden
   game.emit('sound', 'pickup')
   game.emit('save')

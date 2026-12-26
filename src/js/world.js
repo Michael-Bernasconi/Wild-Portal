@@ -1,6 +1,7 @@
 import {worlds} from './realms.js'
 import {cottage, doorstep} from './cottage.js'
 import {flora} from './harvest.js'
+import {regional} from './materials.js'
 
 const innerLimit = 760
 export const limit = 1050
@@ -473,14 +474,27 @@ function addCottage(local) {
 // Place reusable patches near the clearing, ruins and outpost. The same pass
 // adds them to earlier saves without regenerating the surrounding world.
 export function addHarvest(local, index, seed) {
-  if (!flora[index] || local.objects.some(o => o.type === 'forage')) return
+  if (!flora[index]) return
+  const {wood, stone} = regional[index]
+  const present = new Set(local.objects.filter(o => o.type === 'forage').map(o => o.skin))
   const {fruitKey, herbKey} = flora[index], town = outpostFor(index)
   const rng = random(seed + 16417 * (index + 1))
   const sites = [origin, ...shrinesFor(index), town, town, town, town]
-  for (const [i, center] of sites.entries()) {
-    for (const skin of [herbKey, fruitKey]) {
+  // Keep the original fruit and flower placements when adding wild plants to an old save.
+  const patches = []
+  if (!present.has(herbKey))
+    sites.forEach(center => patches.push([center, [herbKey, fruitKey]]))
+  if (!present.has('bloom'))
+    sites.forEach((center, i) => patches.push([center, ['bloom', i % 2 ? 'toadstool' : 'cap']]))
+  // A harvested pile keeps its skin, so loading a save never refills it early.
+  const missing = [wood, stone].filter(key => !present.has(key))
+  if (missing.length) sites.slice(0, 5).forEach(center => patches.push([center, missing]))
+  for (const [i, [center, skins]] of patches.entries()) {
+    for (const skin of skins) {
       const start = center === town ? Math.PI * (i - 4) / 4 + 0.3 : rng() * Math.PI * 2
-      for (let j = 0; j < 360; j++) {
+      // Crowded ruins may need a wider search after all the plants have been placed.
+      const attempts = skin === wood || skin === stone ? 900 : 360
+      for (let j = 0; j < attempts; j++) {
         const angle = start + j * 2.4
         const radius = (center === town ? 114 : 78) + Math.floor(j / 18) * 11
         const x = Math.round(center.x + radius * Math.cos(angle))
@@ -490,7 +504,7 @@ export function addHarvest(local, index, seed) {
         if (local.objects.some(o => {
           if (Math.abs(o.x - x) > 85) return false
           if (o.type === 'cottage' && distance(doorstep, {x, y}) < 50) return true
-          const gap = Math.max(o.type === 'forage' ? 30 : 44, (solidRadius[o.type] || 0) + 22)
+          const gap = Math.max(o.type === 'forage' ? 33 : 44, (solidRadius[o.type] || 0) + 22)
           return distance(o, {x, y}) < gap ||
             (o.size > 46 && Math.abs(o.x - x) < o.size / 2 && o.y > y && o.y - y < o.size)
         })) continue

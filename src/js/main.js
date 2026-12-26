@@ -19,6 +19,13 @@ import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './art.js'
 import {Controller} from './gamepad.js'
 import {SaveSlots, summary} from './saves.js'
 import {t, localize, setLanguage, language} from './i18n.js'
+import {modes, parts, difficulty, affordable} from './equipment.js'
+import {reinforcement, reinforcementCost, yieldBonus, sprintSavings} from './materials.js'
+import {fishMeals, catches, transfer, tend, makeSupply, catchFish} from './survival.js'
+import {
+  loadout, materialGrid, partPanel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel, prices
+} from './fieldMenus.js'
+import {roomPanel, enterRoom, walkRoom} from './room.js'
 import {GameAudio} from './audio.js'
 
 // Look up the fixed interface elements defined in index.html.
@@ -26,8 +33,11 @@ const $ = id => document.getElementById(id)
 const world = $('world'), g = world.getContext('2d', {alpha: false})
 const attackIcon = $('touch').querySelector('[data-action="attack"] img')
 const saves = new SaveSlots()
-const selectionMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'confirm', 'training',
-  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest', 'cottage', 'garden']
+const titleMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'difficulty', 'confirm', 'invalid']
+const selectionMenus = [...titleMenus, 'training',
+  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest', 'cottage', 'garden',
+  'line', 'part', 'survival', 'fishing', 'merchant', 'room', 'storage', 'hearth']
+let pendingMode = 'normal'
 let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = null
 let lastSaveOK = true
 
@@ -80,7 +90,7 @@ function slotCard(record, i, fresh, preferred) {
   const guardians = bosses.map(i => t(worlds[i].guardian)).join(', ')
   const allies = friends.map(i => companions[i].name).join(', ')
   return head + img(world === -1 ? 'cave' : 'portal' + world) +
-    '<span class="save-details"><strong>' + realm(world).name + '</strong>' +
+    '<span class="save-details"><strong>' + realm(world).name + ' • ' + difficulty(s).name + '</strong>' +
     '<small>' + date + '</small><small>' + img(avatar + '-portrait') +
     (avatar === 'girl' ? 'Girl' : 'Boy') + ' • ' + profile(s.player).name + ' • Level ' + Number(s.player.level) + ' • Day ' + day(s) +
     '</small><span class="save-counts"><span title="' + guardians + '">' + img('boss') + 'Bosses defeated <b>' +
@@ -104,7 +114,7 @@ function slotMenu(fresh) {
 
 // Continue loads the saved traveler. A new traveler needs confirmation before replacing a save.
 function openSlot(index, classId = null) {
-  if (!Number.isInteger(index) || index < 0 || index > 2) return
+  if (!atTitle || !Number.isInteger(index) || index < 0 || index > 2) return
   const record = saves.read(index)
   const fresh = classId !== null
   if (fresh && record && dialog !== 'confirm') {
@@ -113,7 +123,7 @@ function openSlot(index, classId = null) {
   }
   if (!fresh && !record?.state) return
   try {
-    game = new Game(fresh ? newGame(undefined, -1, pendingAvatar, classId) : record.state, emit)
+    game = new Game(fresh ? newGame(undefined, -1, pendingAvatar, classId, pendingMode) : record.state, emit)
   } catch {
     return show('invalid')
   }
@@ -434,6 +444,8 @@ const row = (text, value) => '<div class="row">' + text + '<b>' + value + '</b><
 // Returning here keeps the current game in memory even if storage is unavailable.
 function showTitle() {
   atTitle = true
+  pendingSlot = pendingAvatar = pendingClass = null
+  pendingMode = 'normal'
   dialog = 'title'
   keys.clear()
   resetStick()
@@ -514,11 +526,15 @@ function mealList(s) {
 }
 
 // Show the local fruit recipe and any fruit the traveler brought from another world.
-function campMenu(s) {
+function campMenu(s, indoors = false) {
   const fruit = flora.filter((f, i) => i === s.world || s.items[f.fruitKey])
-  return btn('sleep', img('sun') + 'Sleep until dawn • 07:00') +
+  const fish = Object.keys(catches).filter(k => s.items[k])
+  return (indoors ? btn('room','Back') : btn('sleep', img('sun') + 'Sleep until dawn • 07:00') +
     btn('rest', 'Rest by the fire • Restore HP') +
-    (s.companion == null ? '' : btn('listen', img('friend' + s.companion) + bellQuestion)) + mealList(s) +
+    (s.companion == null ? '' : btn('listen', img('friend' + s.companion) + bellQuestion))) + mealList(s) +
+    (fish.length ? '<h3>Fish dishes</h3>' + fish.map(k =>
+      offer('cook-' + k,k,fishMeals[k].name,fishMeals[k].effect + ' • ' + catches[k] + ' ×' + s.items[k],
+        'Cook',true)).join('') : '') +
     '<h3>Fruit dishes</h3><p>Cook two fruits for 25 HP, 60 food and a three-minute bonus.</p>' +
     fruit.map(({fruitKey, fruit, meal}) => {
       const count = s.items[fruitKey] || 0
@@ -601,14 +617,18 @@ function houseDirections(s) {
 // Each cutting consumes one item now and returns a single harvest after dawn.
 function gardenPanel(s) {
   if (!s.garden) {
-    return '<p>Plant one fruit or herb. Harvest after 07:00.</p>' +
-      (Object.entries(plants).filter(([key]) => s.items[key]).map(([key, name]) =>
-        offer('plant-' + key, key, name + ' ×' + s.items[key], '1 → ' + cropYield(s), 'Plant', true)
+    return row(img('seeds') + 'Seeds',s.items.seeds || 0) +
+      '<p>Seeds are used first. Otherwise, plant one fruit or herb. Harvest at dawn.</p>' +
+      (Object.entries(plants).filter(([key]) => s.items[key] || (s.items.seeds && s.discovered[key])).map(([key, name]) =>
+        offer('plant-' + key, key, name + ' ×' + (s.items[key] || 0), (s.items.seeds && s.discovered[key] ? 'Seeds • ' : '') + '1 → ' + cropYield(s), 'Plant', true)
       ).join('') || '<p>Gather fruit or herbs first.</p>') + btn('cottage', 'Back')
   }
   const {key, ready} = s.garden
   return offer('pick-crop', key, plants[key] + ' ×' + cropYield(s),
-    s.time >= ready ? 'Ready to pick' : 'Growing until dawn', 'Harvest', s.time >= ready)
+    s.time >= ready ? 'Ready to pick' : 'Growing until dawn', 'Harvest', s.time >= ready) +
+    (s.time >= ready ? '' :
+      (!s.garden.watered ? btn('tend-water',img('can') + 'Water • +1') : '') +
+      (!s.garden.fed ? offer('tend-feed','compost','Fertilizer • +2','Survival','×' + (s.items.compost || 0),!!s.items.compost) : ''))
 }
 
 // Show all costs before an upgrade and preview the next exterior.
@@ -627,7 +647,7 @@ function cottagePanel(s) {
     return body + row(img('crystal') + names.crystal, crystals + ' / 3') +
       btn('map', 'View map') + btn('resume', 'Back')
   }
-  body += btn('home-sleep', img('sun') + 'Sleep until dawn • 07:00 • Checkpoint saved')
+  body += btn('room', img(houseArt(s)) + 'Enter home', true) + btn('home-sleep', img('sun') + 'Sleep until dawn • 07:00 • Checkpoint saved')
   if (level >= 2) {
     body += s.garden ? gardenPanel(s) : btn('garden', img('herb0') + 'Plant a cutting')
   }
@@ -643,6 +663,7 @@ function cottagePanel(s) {
       offer('expand-house', 'cottage' + (level + 3), houseNames[level + 1], detail[level + 1],
         'Upgrade', canExpand(s))
   }
+  body += hivePanel(s)
   body += '<h3>Guardian trophies</h3><div class="trophies">' +
     relics.map((_, i) => s.relics.includes(i) ? img('relic' + i) : '<span>·</span>').join('') + '</div>'
   if (level === 3) {
@@ -689,6 +710,32 @@ function townPanel(s, id) {
       owned ? 'Owned' : '25 gold', !owned && s.coins >= 25) + btn('resume', 'Back')
 }
 
+// Gold and material ranks stay separate when the player switches gear.
+function gearLabel(s, k) {
+  const rank = reinforcement(s, k)
+  return img(k) + names[k] + (s.upgrades[k] ? ' +' + s.upgrades[k] : '') +
+    (rank ? ' • Reinforcement ' + rank + '/' + worlds.length : '')
+}
+
+// The same pair pays for one item. Preview the actual class and difficulty bonuses.
+function reinforcementMenu(s, gear, arms) {
+  const cost = reinforcementCost(s.world, !arms), rank = s.world + 1
+  const stat = arms ? weaponDamage : protection
+  let body = '<h3>Regional reinforcement • Level ' + rank + '</h3>' +
+    '<p>Use local materials for one permanent upgrade. No gold required.</p>' +
+    '<p>Wood piles and mineral deposits return at dawn. Bring an axe and a pickaxe.</p>' + prices(s, cost)
+  for (const k of gear) {
+    const current = reinforcement(s, k), target = Math.max(current, rank)
+    const compare = fn => fn(current) + (target > current ? ' → ' + fn(target) : '')
+    let detail = compare(n => stat(s, k, undefined, n)) + (arms ? ' damage' : '% protection')
+    if (!arms) detail += '<br>Sprint savings • ' + compare(sprintSavings) + '%'
+    if (k === 'axe' || k === 'pick') detail += '<br>Extra yield • ' + compare(n => '+' + yieldBonus(n))
+    body += offer('reinforce-' + k, k, names[k] + ' • Level ' + current, detail,
+      current >= rank ? 'Reinforced' : 'Reinforce', current < rank && affordable(s, cost))
+  }
+  return body
+}
+
 // Preview the real damage or protection change before spending gold.
 function workshopMenu(s, id) {
   const arms = id === 'weaponsmith'
@@ -706,7 +753,7 @@ function workshopMenu(s, id) {
     const level = s.upgrades[k] || 0, cost = upgradePrices[level]
     const value = arms ? weaponDamage(s, k) : protection(s, k)
     const unit = arms ? ' damage' : '% protection'
-    const next = cost ? ' → ' + (arms ? weaponDamage(s, k, level + 1) : value + 3) : ''
+    const next = cost ? ' → ' + (arms ? weaponDamage(s, k, level + 1) : protection(s, k, level + 1)) : ''
     body += offer('upgrade-' + k, k, names[k] + ' +' + level, value + next + unit,
       cost ? cost + ' gold' : 'Max', cost != null && cost <= s.coins)
   }
@@ -714,6 +761,7 @@ function workshopMenu(s, id) {
     body += offer('crown', 'relic7', 'Crown Astral Mail', 'Requires the Astral Crown from the last guardian',
       '+5% defense', s.relics.includes(forgeCount))
   }
+  if (gear.length) body += reinforcementMenu(s, gear, arms)
   return body + btn('resume', 'Leave shop')
 }
 
@@ -914,6 +962,11 @@ function compareFinishes(s, item, action) {
   if (!weapons[item] && !defense[item]) return ''
   const level = s.upgrades[item] || 0
   const sample = (key, label) => '<span><img alt="" src="' + icons[key] + '">' + label + '</span>'
+  if (action.startsWith('reinforce-')) {
+    const rank = reinforcement(s, item), next = s.world + 1
+    const before = sample(gearKey(s, item), rank + '/' + worlds.length)
+    return rank >= next ? before : before + ' → ' + sample(gearKey(s, item, level, s.crowned, next), next + '/' + worlds.length)
+  }
   const current = sample(gearKey(s, item), '+' + level)
   if (action === 'crown')
     return current + ' → ' + sample(gearKey(s, item, level, true), '♛')
@@ -925,10 +978,19 @@ function compareFinishes(s, item, action) {
 // Use the same stats and sprite as the game, including local upgrades and the selected tool.
 function previewGear(button) {
   const panel = $('preview')
-  if (!panel) return
-  const s = game.s, action = button?.dataset.action || ''
+  const action = button?.dataset.action || ''
+  if (!panel) {
+    // The pack shares its central character with weapon and armor previews.
+    const doll = $('doll')
+    if (!doll || dialog !== 'pack') return
+    const key = action.replace(/^(hold|wear)-/, '')
+    const slot = game.slots.indexOf(key)
+    drawPreview(doll, game.s, defense[key] ? key : game.s.equipped, slot >= 0 ? slot : game.s.slot)
+    return
+  }
+  const s = game.s
   const key = button?.dataset.recipe || (['crown', 'forge'].includes(action) ? 'astralMail' :
-    action.replace(/^(wear|hold|upgrade)-/, ''))
+    action.replace(/^(wear|hold|upgrade|reinforce)-/, ''))
   const hand = weapons[key] || key === 'torch'
   const slots = game.slots
   const slot = hand ? slots.indexOf(key) : s.slot
@@ -954,6 +1016,8 @@ for (const event of ['pointerover', 'pointerdown', 'focusin']) {
 
 // Pause play and build the requested panel, optionally highlighting a recipe.
 function show(id, focus) {
+  // Only the title screen can start a character or open another save.
+  if (!atTitle && titleMenus.includes(id)) return
   keys.clear()
   resetStick()
   dialog = id
@@ -976,6 +1040,42 @@ function show(id, focus) {
     .join('')
 
   switch (id) {
+    case 'room':
+      title = houseNames[houseLevel(s)]
+      body = roomPanel()
+      break
+
+    case 'storage':
+    case 'merchant':
+      title = id === 'storage' ? 'Storage chest' : 'Traveling merchant'
+      body = goodsPanel(s,id === 'storage')
+      break
+
+    case 'hearth':
+      title = 'Cook'
+      body = campMenu(s,true)
+      break
+
+    case 'part':
+      title = parts[focus]?.[0] || 'Chest armor'
+      body = partPanel(s,focus)
+      break
+
+    case 'line':
+      title = 'Fishing'
+      body = '<div id="float"><i></i></div>' + btn('reel','Watch the float') + btn('resume','Back')
+      break
+
+    case 'fishing':
+      title = 'Fishing'
+      body = fishingPanel(s)
+      break
+
+    case 'survival':
+      title = 'Survival'
+      body = survivalPanel(s)
+      break
+
     case 'cottage':
       title = houseNames[houseLevel(s)]
       body = cottagePanel(s)
@@ -1109,7 +1209,7 @@ function show(id, focus) {
       body = btn('resume', 'Resume', true) +
         (s.world >= 0 ? btn('worlds', 'World travel') : '') +
         btn('audio', 'Audio settings') + btn('help', 'How to play') +
-        btn('save', 'Save game') + btn('title', 'Save & return to title') + btn('new', 'New Game')
+        btn('save', 'Save game') + btn('title', 'Save & return to title')
       break
 
     case 'audio':
@@ -1132,6 +1232,14 @@ function show(id, focus) {
         btn('boy', img('boy-front') + 'Boy') + btn('girl', img('girl-front') + 'Girl') +
         '</div><p class="traveler-note">Both travelers can choose any class.</p>' +
         btn('resume', 'Back')
+      break
+
+    case 'difficulty':
+      title = 'Choose difficulty'
+      body = Object.entries(modes).map(([key,mode]) =>
+        btn('mode-' + key,'<span><strong>' + mode.name + '</strong><small>' +
+          'Attack • ' + Math.round(mode.attack * 100) + '%</small><small>Damage taken and hunger • ' +
+          Math.round(mode.damage * 100) + '%</small></span>',key === 'normal')).join('') + btn('resume','Back')
       break
 
     case 'class':
@@ -1184,8 +1292,9 @@ function show(id, focus) {
 
     case 'pack':
       title = img('pack') + 'Backpack'
-      body = row('Class', profile(p).name) + row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
-        btn('harvest', img('herb' + Math.max(s.world, 0)) + 'Harvest • Eightfold elixir') +
+      body = loadout(s) + row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
+        '<div class="pack-links">' + btn('survival',img('rod') + 'Survival') +
+        btn('harvest', img('herb' + Math.max(s.world, 0)) + 'Harvest') + '</div>' + materialGrid(s) +
         (s.horses.includes(s.world) ? mountButton(s) : '') +
         (p.tonic ? row(activeTonic(p).name, Math.ceil(p.tonic) + 's') : '') + tonicList(s) +
         row(img('gold') + ' Gold', s.coins) + btn('relics', img('relic') + 'Guardian relics • ' +
@@ -1197,27 +1306,25 @@ function show(id, focus) {
         btn('companions', img('friend' + (s.companion ?? 0)) + 'Companions • ' +
           (companions[s.companion]?.name || 'Traveling solo')) +
         (p.meal ? row(mealBonus(p).name, mealBonus(p).effect) : '') + mealList(s) +
-        '<h3>Materials</h3>' + inventory.map(k => row(img(k) + names[k], bag[k])).join('') +
-        Object.keys(dishes).filter(k => s.ingredients[k])
-          .map(k => row(dishes[k].ingredient, s.ingredients[k])).join('') + '<h3>Gear</h3>' +
+        '<h3>Gear</h3>' +
         ['axe', 'pick', profile(p).weapon, 'torch', 'wand']
           .filter(k => bag[k])
-          .map(k => btn('hold-' + k, img(k) + names[k] + (s.upgrades[k] ? ' +' + s.upgrades[k] : '') +
+          .map(k => btn('hold-' + k, gearLabel(s, k) +
             (game.slots[s.slot] === k ? ' • Held' : ' • Equip')))
           .join('') +
         Object.keys(defense).filter(k => bag[k])
-          .map(k => btn('wear-' + k, img(k) + names[k] + (s.upgrades[k] ? ' +' + s.upgrades[k] : '') +
+          .map(k => btn('wear-' + k, gearLabel(s, k) +
             ' • ' + protection(s, k) + '% • ' +
             (s.equipped === k ? 'Equipped' : 'Equip')))
           .join('') +
         (bag.berry ? btn('eat', 'Eat berries • +25 HP, +32 hunger') : '') +
-        btn('craft', 'Crafting', true)
+        btn('craft', 'Crafting')
       break
 
     // Include ore in both the displayed cost and the affordability check.
     case 'craft':
       title = img('craft') + 'Crafting'
-      body = summonOption() + '<div class="materials">' +
+      body = summonOption() + btn('pack',img('helm') + 'Gear') + btn('survival',img('rod') + 'Survival') + '<div class="materials">' +
         inventory.slice(0, 4).map(k =>
           '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
         (s.relics.length && !bag.astralMail ?
@@ -1298,7 +1405,7 @@ function show(id, focus) {
     }
   }
 
-  const preview = ['pack', 'craft', 'weaponsmith', 'armorer'].includes(id)
+  const preview = ['craft', 'weaponsmith', 'armorer'].includes(id)
   if (preview) body = gearPanel(body)
   $('panel').classList.toggle('save-picker', id === 'newSlots' || id === 'loadSlots')
   $('panel').classList.toggle('story', id === 'story' || id === 'ending')
@@ -1318,7 +1425,19 @@ function show(id, focus) {
       drawPreview(canvas, {player: {avatar: pendingAvatar, classId}}, null, 3)
     }
   }
-  if (preview) previewGear($('panel').querySelector('.chosen'))
+  if (id === 'pack' || id === 'part') previewOutfit(s,focus)
+  if (id === 'room') enterRoom(s)
+  if (id === 'line') {
+    // Capture this cast only. Closing the menu cancels it without spending any bait.
+    const bobber = $('float')
+    setTimeout(() => {
+      if (dialog !== 'line' || !bobber.isConnected) return
+      bobber.classList.add('bite')
+      $('panel').querySelector('[data-action="reel"]').textContent = t('Reel in')
+      audio.play('pickup')
+    }, 850 + Math.random() * 1000)
+  }
+  if (preview || (id === 'part' && focus === 'body')) previewGear($('panel').querySelector('.chosen'))
   if (id === 'map') drawMap($('atlas'), s, true)
   if (usingPad || selectionMenus.includes(id)) {
     highlightChoice()
@@ -1367,7 +1486,6 @@ function action(id) {
   if (id.startsWith('slot-')) {
     const index = Number(id.slice(5))
     if (dialog === 'loadSlots') return openSlot(index)
-    // Keep the active adventure intact while browsing characters from the pause menu.
     if (dialog === 'newSlots') {
       pendingSlot = index
       show('hero')
@@ -1376,7 +1494,51 @@ function action(id) {
   }
   if (id.startsWith('class-')) {
     const classId = id.slice(6)
-    if (dialog === 'class' && Object.hasOwn(classes, classId)) openSlot(pendingSlot, classId)
+    if (dialog === 'class' && Object.hasOwn(classes, classId)) {
+      pendingClass = classId
+      show('difficulty')
+    }
+    return
+  }
+  if (id.startsWith('mode-')) {
+    if (dialog !== 'difficulty' || !Object.hasOwn(modes,id.slice(5))) return
+    pendingMode = id.slice(5)
+    return openSlot(pendingSlot,pendingClass)
+  }
+
+  // Rebuild only the active view and retain the scroll position for repeat trades.
+  const [verb,key] = id.split('-')
+  if (verb === 'part') return show('part',key)
+  if (verb === 'toggle' || (verb === 'improve' && key !== 'travel')) {
+    if (game.outfit(key,verb === 'improve')) show('part',key)
+    return
+  }
+  if (['store','take','sell','buy','make','tend'].includes(verb)) {
+    const top = $('panel').scrollTop
+    const ok = verb === 'make' ? makeSupply(game,key) :
+      verb === 'tend' ? tend(game,key) : transfer(game,verb,key)
+    if (ok) {
+      show(dialog)
+      $('panel').scrollTop = top
+      const next = $('panel').querySelector('[data-action="' + id + '"]:enabled')
+      if (next) {
+        $('panel').querySelector('.pad-focus')?.classList.remove('pad-focus')
+        next.classList.add('pad-focus')
+        next.focus({preventScroll:true})
+      }
+    }
+    return
+  }
+  if (verb === 'taste') {
+    if (game.taste(key)) close()
+    return
+  }
+  if (id === 'cast-line') {
+    show('line')
+    return
+  }
+  if (id === 'reel' && dialog === 'line') {
+    if ($('float').classList.contains('bite') && catchFish(game)) close()
     return
   }
   if (id.startsWith('memory-')) {
@@ -1392,10 +1554,12 @@ function action(id) {
   }
   if (id.startsWith('travel-')) return game.travel(Number(id.slice(7)))
   // Keep the active menu open after buying an upgrade or packing a meal.
-  if (id.startsWith('brew-') || id === 'improve-travel' || id.startsWith('train-') || id.startsWith('fit-') || id.startsWith('upgrade-') || id.startsWith('cook-') || id === 'crown') {
+  if (id.startsWith('brew-') || id === 'improve-travel' || id.startsWith('train-') || id.startsWith('fit-') ||
+      id.startsWith('upgrade-') || id.startsWith('reinforce-') || id.startsWith('cook-') || id === 'crown') {
     const done = id.startsWith('brew-') ? game.brew(id.slice(5)) :
       id === 'improve-travel' ? game.improveTravel() :
       id.startsWith('train-') ? game.train(id.slice(6)) :
+      id.startsWith('reinforce-') ? game.reinforce(id.slice(10)) :
       id.startsWith('fit-') ? game.buyFitting(id.slice(4)) : id === 'crown' ? game.crownArmor() :
       id.startsWith('cook-') ? game.cook(id.slice(5)) : game.upgrade(id.slice(8))
     if (done) {
@@ -1447,6 +1611,13 @@ function action(id) {
     game.select(game.slots.indexOf(item))
     close()
     toast(names[item] + ' equipped')
+    return
+  }
+  if (id === 'remove-armor') {
+    if (game.equipArmor(null)) {
+      save()
+      show('pack')
+    }
     return
   }
   if (id.startsWith('wear-')) {
@@ -1514,6 +1685,11 @@ function action(id) {
       break
 
     case 'resume':
+      if (dialog === 'line') return show('fishing')
+      if (dialog === 'difficulty') return show('class')
+      if (dialog === 'room') return show('cottage')
+      if (dialog === 'storage' || dialog === 'hearth') return show('room')
+      if (dialog === 'part' || dialog === 'survival') return show('pack')
       if (dialog === 'garden') return show('cottage')
       if (dialog === 'harvest') return show('pack')
       if (dialog === 'voice') return show(game.nearby()?.type === 'fire' ? 'fire' : 'friend')
@@ -1525,13 +1701,11 @@ function action(id) {
       }
       if (dialog === 'class') return show('hero')
       if (dialog === 'confirm' || dialog === 'hero') return show('newSlots')
-      if (!atTitle && dialog === 'newSlots') return show('settings')
       audio.play('back')
       close()
       break
 
     case 'new':
-      if (!atTitle) save()
       show('newSlots')
       break
 
@@ -1685,6 +1859,12 @@ addEventListener('keydown', e => {
     return
   }
   if (c === 'Escape' && dialog) return action('resume')
+  if (dialog === 'line' && c === 'KeyE') return action('reel')
+  if (dialog === 'room' && ['KeyW','KeyA','KeyS','KeyD','KeyE'].includes(c)) {
+    if (c === 'KeyE') action(walkRoom(keys,0))
+    else keys.add(c)
+    return
+  }
   if (selectionMenus.includes(dialog)) {
     if (c.startsWith('Arrow')) {
       highlightChoice(c === 'ArrowUp' || c === 'ArrowLeft' ? -1 : 1)
@@ -1750,7 +1930,7 @@ document.addEventListener('visibilitychange', () => {
   // Animation frames can stop as soon as the tab is hidden.
   audio.hidden = document.hidden
   audio.mix()
-  if (document.hidden && !dialog) show('settings')
+  if (document.hidden && !atTitle && !dialog) show('settings')
 })
 
 // Show shortcuts for the most recently used device.
@@ -1860,6 +2040,7 @@ function frame(timestamp) {
   const dt = Math.min(0.04, (timestamp - last) / 1000)
   last = timestamp
   pollController(timestamp, dt)
+  if (dialog === 'room' && keys.size) walkRoom(keys,dt)
   if (!dialog) {
     now += dt
     game.update(

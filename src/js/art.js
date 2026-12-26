@@ -5,7 +5,10 @@ import {terrain, islandMask, traceRoutes} from './terrain.js'
 import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, outpostFor, limit, clamp} from './world.js'
 import {companions, progress, questActors} from './companions.js'
 import {services} from './towns.js'
-import {activeTonic, flora, picked, potions} from './harvest.js'
+import {parts} from './equipment.js'
+import {regional, reinforcement} from './materials.js'
+import {visiblePatch, catches} from './survival.js'
+import {activeTonic, flora, potions} from './harvest.js'
 import {profile} from './classes.js'
 import {activeFriend, friendBonus} from './training.js'
 import {abilities, armor, fitted, weapons} from './rewards.js'
@@ -135,7 +138,10 @@ export async function loadArt() {
       friend4: [11, 460, 464, 401], friend5: [477, 522, 375, 337],
       friend6: [918, 473, 356, 361], friend7: [1340, 445, 433, 431]
     }),
+    load('kit', iconGrid(['helm','gloves','boots','shield','cape','ring','amulet','rod',
+      'trout','koi','toadstool','comb','hive','can','compost','bloom'])),
     load('harvest', iconGrid(flora.flatMap(f => [f.fruitKey, f.herbKey]))),
+    load('materials', iconGrid(regional.flatMap(m => [m.wood, m.stone]))),
     load('outposts', iconGrid(worlds.flatMap((_, i) =>
       ['alchemist' + i, outpostFor(i).service + i]))),
     // Trim each character to its boots to keep the feet on the same lane.
@@ -211,6 +217,29 @@ export async function loadArt() {
       'boy-portrait': [96, 18, 225, 230]
     })
   ])
+  // Local catches share two silhouettes, with distinct scales in every region.
+  for (const [i,key] of Object.keys(catches).entries()) {
+    const source = sprites[i % 2 ? 'koi' : 'trout']
+    const fish = document.createElement('canvas')
+    fish.width = source.width
+    fish.height = source.height
+    const ctx = fish.getContext('2d')
+    ctx.filter = 'hue-rotate(' + Math.floor(i / 2) * 80 + 'deg)'
+    ctx.drawImage(source,0,0)
+    sprites[key] = fish
+    icons[key] = fish.toDataURL()
+  }
+  for (const [key,base] of Object.entries({seeds: 'berry', moonstone: 'relic3'})) {
+    sprites[key] = sprites[base]
+    icons[key] = icons[base]
+  }
+  // A brown cap distinguishes the edible variety from the red poison cap.
+  const cap = sprites.cap = document.createElement('canvas')
+  cap.width = cap.height = 96
+  const capArt = cap.getContext('2d')
+  capArt.filter = 'sepia(1) saturate(1.7)'
+  capArt.drawImage(sprites.mushroom, 0, 0, 96, 96)
+  icons.cap = cap.toDataURL()
   sprites.wand = wandSprite()
   icons.wand = sprites.wand.toDataURL()
   for (const [key, recipe] of Object.entries(potions))
@@ -226,15 +255,34 @@ const round = Math.round
 
 // Build each finish only on first use. Saving, previewing and switching worlds
 // all read the same rank, with the original sprite reserved for plain items.
-export function gearKey(s, key, level = s?.upgrades?.[key] || 0, crowned = s?.crowned) {
+export function gearKey(s, key, level = s?.upgrades?.[key] || 0, crowned = s?.crowned, rank) {
+  // Color each accessory once per rarity, then share it between the doll and world.
+  if (Object.hasOwn(parts,key)) {
+    const rank = s?.player.worn?.[key]
+    if (!rank || rank === 1) return key
+    const id = key + '-' + rank
+    if (!sprites[id]) {
+      const c = document.createElement('canvas')
+      c.width = c.height = 112
+      const ctx = c.getContext('2d')
+      ctx.drawImage(sprites[key],0,0,112,112)
+      ctx.globalCompositeOperation = 'source-atop'
+      ctx.fillStyle = ['','','#44e08f55','#569aff66','#c253ff60','#ffa62572','#ff274467'][rank]
+      ctx.fillRect(0,0,112,112)
+      sprites[id] = c
+      icons[id] = c.toDataURL()
+    }
+    return id
+  }
   const suit = !!armor[key]
   if (!s || (!suit && !weapons[key])) return key
   const crown = key === 'astralMail' && crowned
   const accent = s.fittings && fitted(s, suit ? 'ward' : 'edge') ? worlds[s.world].gate.color : ''
-  if (!level && !crown && !accent) return key
-  const variant = key + '+' + level + (crown ? '-crown' : '') + accent
+  const inlay = worlds[(rank ?? reinforcement(s, key)) - 1]?.gate.color
+  if (!level && !crown && !accent && !inlay) return key
+  const variant = key + '+' + level + (crown ? '-crown' : '') + accent + (inlay ? '-rim' + inlay : '')
   if (!sprites[variant]) {
-    sprites[variant] = gearTexture(sprites[key], key, level, suit, accent, crown)
+    sprites[variant] = gearTexture(sprites[key], key, level, suit, accent, crown, inlay)
     icons[variant] = sprites[variant].toDataURL()
   }
   return variant
@@ -389,6 +437,9 @@ function character(g, game) {
   const dx = round(p.x), dy = round(p.y) - rise
   if (game.invincible && game.invincible % 0.16 < 0.08) g.globalAlpha = 0.45
   const pose = p.avatar + '-' + (p.face === 'left' ? 'right' : p.face)
+  // Blend equipment around the same pose used for the inventory and the room.
+  const worn = p.worn || {}
+  if (worn.cape) sprite(g, gearKey(game.s, 'cape'), dx - 4, dy, 22)
   sprite(g, pose, dx, dy, p.face === 'back' ? 23 : 25, p.face === 'left', round(walk))
   // Fit the chestplate to the front or side view before drawing the held tool.
   if (game.s.equipped) {
@@ -397,8 +448,18 @@ function character(g, game) {
     if (game.s.equipped === 'astralMail' && game.s.crowned)
       drawCrown(g, dx + (side ? (p.face === 'left' ? -3 : 3) : 0), dy - (side ? 34 : 37) + round(walk))
   }
+  if (worn.boots) sprite(g, gearKey(game.s, 'boots'), dx, dy + 1, 10, false, 4)
+  const dir = p.face === 'left' ? -1 : 1
+  if (worn.gloves) sprite(g, gearKey(game.s, 'gloves'), dx + 8 * dir, dy - 7, 6)
+  if (worn.shield) sprite(g, gearKey(game.s, 'shield'), dx - 9 * dir, dy - 4, 12, dir < 0)
+  if (worn.amulet) sprite(g, gearKey(game.s, 'amulet'), dx, dy - 10, 6)
+  if (worn.helm && !(game.s.equipped === 'astralMail' && game.s.crowned)) {
+    // Crop the visor above the eyes to preserve each traveler's expression.
+    const helmet = sprites[gearKey(game.s, 'helm')]
+    g.drawImage(helmet, 0, 0, helmet.width, helmet.height * 0.53, dx - 12, dy - 37, 24, 13)
+  }
+  if (worn.ring) sprite(g, gearKey(game.s,'ring'), dx + 8 * dir, dy - 7, 4)
   if (game.hitTime || slot) {
-    const dir = p.face === 'left' ? -1 : 1
     g.save()
     g.translate(dx + dir * 9, dy - 10)
     g.scale(dir, 1)
@@ -439,7 +500,7 @@ export function drawPreview(canvas, s, equipped, slot) {
   g.clearRect(0, 0, 64, 52)
   glow(g, 29, 26, 29, '#ffdb8044')
   ellipse(g, 29, 44, 16, 3, '#101420')
-  const player = {avatar: s.player.avatar, classId: s.player.classId, x: 29, y: 44, face: 'front'}
+  const player = {worn: s.player.worn, avatar: s.player.avatar, classId: s.player.classId, x: 29, y: 44, face: 'front'}
   character(g, {s: {...s, player, equipped, slot, riding: false}, walk: 0})
 }
 
@@ -479,6 +540,11 @@ function creature(g, e, t, index) {
   // Keep the shadow on the ground while the guardian jumps or lunges.
   const pose = boss ? guardianPose(e, index) : {x: 0, y: 0}
   g.translate(round(e.x + pose.x), round(e.y + pose.y - jump))
+  if (e.hunter != null) {
+    glow(g, 0, -18, 38, '#b766ffbd')
+    sprite(g,'moonstone',0,-44,12)
+    g.filter = 'hue-rotate(95deg)'
+  }
   if (boss) glow(g, 0, -28, 54, e.shield ? '#54dfff77' : '#fc65b688')
   if (e.flash > 0) g.globalAlpha = 0.5
   sprite(g, e.skin || e.type, 0, 0, w, e.flip, e.wind > 0 && !boss ? 3 : round(Math.sin(t * 4)))
@@ -569,6 +635,10 @@ function drawCottage(g, s, o, t) {
     glow(g, o.x + 42, o.y - 39, 18, '#ffe88199')
     sprite(g, s.garden.key, o.x + 42, o.y - 29 + Math.sin(t * 3) * 2, 22)
   }
+  if (s.hive) {
+    sprite(g, 'hive', o.x - 56, o.y + 8, 24)
+    if (s.time >= s.hive) sprite(g, 'comb', o.x - 56, o.y - 20, 15)
+  }
   // The occupied house gives off a small plume of chimney smoke.
   if (houseLevel(s)) {
     for (let j = 0; j < 4; j++) {
@@ -595,6 +665,7 @@ function drawCottage(g, s, o, t) {
 function drawResident(g, s, o, t) {
   const key = o.skin || 'keeper' + s.world
   sprite(g, key, o.x, o.y, o.size, o.flip, o.moving ? round(Math.sin(t * 11)) : 0)
+  if (o.type === 'merchant') return sprite(g,'gold',o.x,o.y - 46 + Math.sin(t*3)*2,15)
   if (o.type === 'stable' && !o.name) return
   if (Math.abs(s.player.x - o.x) < 22 && o.y - s.player.y > 10 && o.y - s.player.y < 82) return
   const y = round(o.y - o.size * sprites[key].height / sprites[key].width - 11 + Math.sin(t * 3))
@@ -677,7 +748,7 @@ export function paint(g, game, t, fx) {
   }
 
   const visible = o => o.x > x - 70 && o.x < x + w + 70 && o.y > y - 10 && o.y < y + h + 160
-  const scene = [...objects.filter(o => visible(o) && (o.type !== 'forage' || !picked(o, time))),
+  const scene = [...objects.filter(o => visible(o) && (o.type !== 'forage' || visiblePatch(o, game.s))),
     ...enemies.filter(visible), p]
 
   for (const o of game.party.actors) if (visible(o)) scene.push(o)
@@ -853,7 +924,7 @@ export function drawMap(canvas, s, full = false) {
       ellipse(g, x, y, 3, 3, o.type === 'copper' ? '#ffa337' : '#e5faff')
     }
     if (['fire', 'tent', 'cave'].includes(o.type)) sprite(g, o.type, x, y, 13)
-    if (o.type === 'forage' && !picked(o, s.time)) sprite(g, o.skin, x, y + 7, full ? 13 : 16)
+    if (o.type === 'forage' && visiblePatch(o, s)) sprite(g, o.skin, x, y + 7, full ? 13 : 16)
   }
   if (s.world === 0) sprite(g, 'summit', px(summit.x), py(summit.y), summit.size * scale)
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
@@ -871,6 +942,8 @@ export function drawMap(canvas, s, full = false) {
     if (o.type === 'chest' && !o.opened) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
     if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
   }
+  const town = outpostFor(s.world)
+  sprite(g, 'gold', px(town.x - 65), py(town.y + 93) + 6, 14)
   // Keep the quest markers visible after the nearby crystals are mined.
   for (const o of questActors(s)) {
     const x = px(o.x), y = py(o.y)

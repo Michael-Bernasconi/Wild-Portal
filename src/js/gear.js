@@ -95,7 +95,7 @@ export function drawCrown(g, x, y, scale = 1) {
 }
 
 // Work on a private canvas so a shop preview never changes a different save's gear.
-export function gearTexture(source, key, level, suit, accent, crowned) {
+export function gearTexture(source, key, level, suit, accent, crowned, inlay) {
   const canvas = document.createElement('canvas')
   const w = canvas.width = Math.max(64, source.width)
   const h = canvas.height = Math.round(w * source.height / source.width)
@@ -122,7 +122,8 @@ export function gearTexture(source, key, level, suit, accent, crowned) {
     }
   }
 
-  // A local fitting sets the gem color. The metal and socket size keep the permanent rank.
+  // The permanent inlay surrounds the gem so the current world's fitting stays visible.
+  if (inlay) jewel(g, x, y, unit * (0.25 + level * 0.025), inlay)
   jewel(g, x, y, unit * (0.117 + level * 0.025), color)
   if (level === 3 && !suit) {
     const [a, b] = tips[key]
