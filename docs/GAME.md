@@ -85,7 +85,7 @@ Open **Backpack → Companions** for the journal. **Map → World travel** takes
 | World | Companion | Side quest | Benefit |
 | --- | --- | --- | --- |
 | Wildlands | Fenrir | The Lost Pack | Bites enemies in close combat |
-| Amber Dunes | Sahara | A Map of Sand | Marks copper and iron on the map and highlights unopened chests |
+| Amber Dunes | Sahara | A Map of Sand | Marks copper, iron and unopened chests and reveals secret trails |
 | Amber Dunes | Lyra | The Silent Star | Casts magic bolts that scale with your level |
 | Frost Reach | Bjorn | A Winter Shelter | Reduces damage from hits by 20% |
 | Frost Reach | Elio | A Cure for Frost | Heals 10% of your maximum HP every 6 seconds |
@@ -135,6 +135,7 @@ Walk up to a chest and press **E**, Xbox **A** or tap **Open chest**. The suppli
 
 - **Echo Cave** has a chest northwest of the torch with three berries and two wood.
 - **Highcrest Peak** lies in the northeast corner of the Wildlands. Take the eastern branch of the north trail, line up with the rope ladder and walk up to the snow shelf. The chest contains four iron, two copper and three berries. Walk down the ladder to return.
+- **Worlds 2–8** each hide one chest. Look near the outpost for little stacks of pale stones. Follow them to find four pieces of local wood, four local stones and a moonstone. With **Sahara** active, the stones light up in sequence and a golden trail appears on both maps until you open the chest. You can follow the stones on your own.
 
 ## Survival
 
@@ -384,6 +385,12 @@ The weaponsmith stays near the Keeper and companions. From the ruins listed belo
 | Neon Foundry | Sun | Moon | North · Inn |
 | Starfall Isles | Sun | Moon | Southeast · Comet |
 
+### Village requests
+
+Look for the gold **!** near Milo in each outpost. Talk to the villager and choose **Accept request**. A **?** means you still need supplies. Open **Backpack → Story journal** to check your progress, then return to the same villager and choose **Deliver** for gold.
+
+Before the guardian falls, villagers need two local fruits or herbs. Once you win the fight, they ask for three pieces of local wood or stone to rebuild. You can still finish a delivery you accepted before the battle. Each request pays once.
+
 ### Inside a building
 
 Press **E** or Xbox **A** at a doorway. Walk with **WASD**, the arrow keys, the left stick or the D-pad. Approach the host for services or speak to a visitor for local stories that change after the gate opens. Press **E** or **A** to interact. On a touchscreen, tap the floor to move or tap a name to walk over and talk.
@@ -446,6 +453,23 @@ Each successive guardian has more HP, hits harder and recovers faster between me
 The blue bar shows the guardian's shield. Attacks drain it first, and any remaining damage carries over to the red health bar. The shield returns once at half health. At close range, leave the red circle before a slam or step behind the guardian when a red cone signals a sweep.
 
 At longer range, the Glacier Bear fires a single bolt, the Basalt Titan and the Alpha Unit fire three, and the Last Astral Stag fires five. Move sideways as soon as the red lines appear. The guardian has already aimed. After the fight, interact with the gate again to stabilize it.
+
+### Guardian attacks
+
+Watch the ground during the charge. Dashed borders warn of a strike one second ahead. Solid borders mark active danger. Each special attack can hit you and your companion once each.
+
+| Guardian | What to watch for |
+| --- | --- |
+| The Warden | Three patches of roots erupt in a row. Move toward or away from the Warden. |
+| The Sand King | Three whirlpools of sand slide along parallel tracks. Slip between the tracks. |
+| The Glacier Bear | Three cracks spread across the ice. Step into a gap before they break open. |
+| The Hollow Panther | A second slash crosses the first. Keep moving diagonally. |
+| The Basalt Titan | A ring of lava expands outward. Dodge through the rim into the safe center. |
+| The Rad Tusk | Three toxic pools grow together. Escape before the gaps close. |
+| The Alpha Unit | Twin lasers rotate clockwise. Move with the beams or get beyond their tips. |
+| The Last Astral Stag | Stars fall in a spiral. Watch for the next circle as each one fades. |
+
+### World routes
 
 | Order | World | Portal from spawn | Creatures | Survival tip |
 | --- | --- | --- | --- | --- |

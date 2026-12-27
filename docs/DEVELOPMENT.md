@@ -18,6 +18,7 @@ Wild-Portal/
 │   │   ├── main.js         Game loop, controls and menus
 │   │   ├── story.js        Prologue, Keepers, companion memories and ending
 │   │   ├── towns.js        Outpost residents, walking routes and horses
+│   │   ├── errands.js      Regional deliveries before and after each guardian
 │   │   ├── equipment.js    Difficulty settings, equipment bonuses and rank costs
 │   │   ├── fieldMenus.js   Loadout, inventory, fishing and trade menus
 │   │   ├── survival.js     Fishing, trading, storage, beekeeping and night hunts
@@ -38,8 +39,9 @@ Wild-Portal/
 │   │   ├── rewards.js      Relics, abilities, cooking bonuses and regional gear
 │   │   ├── gear.js         Equipment finishes, gemstone sockets and the Astral Crown
 │   │   ├── guardian.js     Boss attacks, guard formations and shield effects
+│   │   ├── signatures.js   Regional attack timing, warnings and hit detection
 │   │   ├── magic.js        Wand targeting, projectile collisions and volley warnings
-│   │   ├── treasure.js     Chest sprites and the summit ladder
+│   │   ├── treasure.js     Chest sprites, secret trails and the summit ladder
 │   │   ├── realms.js       Gates, river courses, trails, creatures and hazards
 │   │   ├── world.js        World generation, villages and landmarks
 │   │   ├── terrain.js      Terrain rendering
