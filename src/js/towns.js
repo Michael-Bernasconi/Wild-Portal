@@ -1,3 +1,4 @@
+import {villagers} from './errands.js'
 import {outpostFor, distance, clamp} from './world.js'
 
 // Each region has its own attendants and a neighbor with a story to tell.
@@ -45,6 +46,8 @@ export function residents(s) {
   // The alchemist patrols the new doorstep instead of crossing the whole map.
   Object.assign(actors[0], {x: houses[0].x, y: houses[0].y + 45})
   actors.push({type: 'merchant', name: 'Milo', skin: 'local1', x: x - 65, y: y + 93, offset: -65, size: 31})
+  const {name, skin} = villagers[s.world]
+  actors.push({type: 'villager', name, skin, x: x - 84, y: y + 34, offset: -84, size: 31})
   return actors
 }
 

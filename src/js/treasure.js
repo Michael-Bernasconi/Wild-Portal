@@ -107,3 +107,61 @@ export function drawAscent(g) {
   }
   g.restore()
 }
+
+// A pair of stones with a pale cap is visible to anyone on foot.
+// Sahara lights the caps in order, leading toward the unopened chest.
+export function drawTrail(g, path, time, guided) {
+  if (guided) {
+    g.save()
+    g.beginPath()
+    for (const point of path) g.lineTo(point.x, point.y)
+    g.lineWidth = 3
+    g.strokeStyle = '#7031137a'
+    g.stroke()
+    g.lineWidth = 2
+    g.strokeStyle = '#ffe476'
+    g.setLineDash([5, 6])
+    g.lineDashOffset = -time * 22
+    g.stroke()
+    g.restore()
+  }
+  let count = 0
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i]
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 35)
+    for (let j = 0; j < steps; j++) {
+      const x = Math.round(a.x + (b.x - a.x) * j / steps)
+      const y = Math.round(a.y + (b.y - a.y) * j / steps)
+      const bright = guided && (Math.floor(time * 6) - count++) % 5 === 0
+      if (bright) {
+        g.fillStyle = '#ffda5c66'
+        g.beginPath()
+        g.arc(x, y - 3, 10, 0, Math.PI * 2)
+        g.fill()
+      }
+      g.fillStyle = '#352739'
+      g.fillRect(x - 5, y - 2, 10, 4)
+      g.fillRect(x - 4, y - 6, 8, 4)
+      g.fillRect(x - 2, y - 9, 4, 3)
+      g.fillStyle = guided ? '#ffb52e' : '#aa9681'
+      g.fillRect(x - 4, y - 2, 7, 2)
+      g.fillStyle = guided ? '#fff897' : '#f6e1bc'
+      g.fillRect(x - 3, y - 5, 5, 2)
+      g.fillRect(x - 1, y - (bright ? 10 : 8), 2, 2)
+    }
+  }
+}
+
+// Only Sahara adds the hidden turns to the regional map and minimap.
+export function mapTrail(g, path, px, py) {
+  g.save()
+  g.beginPath()
+  for (const {x, y} of path) g.lineTo(px(x), py(y))
+  g.lineWidth = 3
+  g.strokeStyle = '#422632'
+  g.stroke()
+  g.setLineDash([4, 3])
+  g.strokeStyle = '#ffdc52'
+  g.stroke()
+  g.restore()
+}

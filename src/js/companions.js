@@ -14,7 +14,7 @@ export const companions = [
     thanks: 'Hear them howling? They found their way back! Now let me watch your back.'
   },
   {
-    name: 'Sahara', quest: 'A Map of Sand', perk: 'Marks copper, iron and unopened chests on your maps.',
+    name: 'Sahara', quest: 'A Map of Sand', perk: 'Marks copper, iron and chests. Follow the golden trail in worlds 2–8.',
     greeting: 'A sandstorm stole my map. I can find treasure by scent, but try finding an oasis with a nose full of sand!',
     search: 'I’ll copy the old maps at the ruins.', task: 'Copy the map', sites: [0, 1], icon: 'map',
     delivery: 'I’ll bring wood for new trail signs.', item: 'wood', cost: 8,

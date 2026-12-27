@@ -1,8 +1,10 @@
+import {errandMarker} from './errands.js'
+import {drawSignature, warning} from './signatures.js'
 import {houseArt, houseLevel} from './cottage.js'
 import {drawWeather} from './weather.js'
 import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
-import {river, width, gateFor, bridgesFor, eastWest, branchesFor, summit, peakTrail, laneY, outpostFor, limit, clamp} from './world.js'
+import {river, width, gateFor, bridgesFor, eastWest, branchesFor, summit, peakTrail, secretPath, laneY, outpostFor, limit, clamp} from './world.js'
 import {companions, progress, questActors} from './companions.js'
 import {services} from './towns.js'
 import {parts} from './equipment.js'
@@ -13,7 +15,7 @@ import {profile} from './classes.js'
 import {activeFriend, friendBonus} from './training.js'
 import {abilities, armor, fitted, weapons} from './rewards.js'
 import {gearTexture, drawCrown, crystalGlow} from './gear.js'
-import {drawAscent, drawChest} from './treasure.js'
+import {drawAscent, drawChest, drawTrail, mapTrail} from './treasure.js'
 import {warnGuardian, guardianPose, strikeEffect, barrier} from './guardian.js'
 import {drawBolt, drawVolley, wandSprite, chargeTime} from './magic.js'
 
@@ -553,8 +555,9 @@ function creature(g, e, t, index) {
   g.globalAlpha = 1
   if (boss) {
     barrier(g, e, t)
-    if (e.cast > 0) {
-      const r = 4 + 8 * (1 - e.cast / chargeTime)
+    if (e.cast > 0 || e.special?.time < warning) {
+      const charge = e.special ? e.special.time / warning : 1 - e.cast / chargeTime
+      const r = 4 + 8 * charge
       glow(g, 0, -32, 3 * r, gateFor(index).color)
       ellipse(g, 0, -32, r, r, '#fffada')
     }
@@ -598,6 +601,7 @@ function lighting(g, s, scene, x, y, w, h, t) {
     if (o.type === 'boss') {
       // The shield and attack glow reveal the danger zone even in Nightfall.
       glow(mask, o.x, o.y - 20, 112, '#fff')
+      if (o.special) glow(mask, o.x, o.y, 310, '#fff')
       if (o.wind > 0 || o.impact > 0 || o.cast > 0) glow(mask, o.x, o.y, 105, '#fff')
     }
     if (o.type === 'chest' && !o.opened) glow(mask, o.x, o.y - 12, 45, '#fff')
@@ -663,6 +667,17 @@ function drawCottage(g, s, o, t) {
   }
 }
 
+// Use the same symbol in the square and on both maps.
+function drawErrand(g, x, y, marker) {
+  ellipse(g, x, y, 8, 8, '#20192c')
+  g.strokeStyle = '#ffdb70'
+  g.stroke()
+  g.fillStyle = '#ffdb70'
+  g.font = 'bold 12px system-ui'
+  g.textAlign = 'center'
+  g.fillText(marker, x, y + 4)
+}
+
 // The blue speech bubble distinguishes story conversations from gold quest markers.
 function drawResident(g, s, o, t) {
   const key = o.skin || 'keeper' + s.world
@@ -671,6 +686,10 @@ function drawResident(g, s, o, t) {
   if (o.type === 'stable' && !o.name) return
   if (Math.abs(s.player.x - o.x) < 22 && o.y - s.player.y > 10 && o.y - s.player.y < 82) return
   const y = round(o.y - o.size * sprites[key].height / sprites[key].width - 11 + Math.sin(t * 3))
+  if (o.type === 'villager') {
+    const marker = errandMarker(s)
+    if (marker) return drawErrand(g, o.x, y, marker)
+  }
   g.fillStyle = '#14162b'
   g.fillRect(o.x - 11, y - 7, 22, 14)
   g.fillRect(o.x - 4, y + 6, 6, 4)
@@ -802,6 +821,10 @@ export function paint(g, game, t, fx) {
       23, Math.cos(t) > 0, round(Math.sin(t * 13) * 3))
   } else {
     terrain(g, x, y, w, h, t, index)
+    if (index > 0) {
+      const guided = activeFriend(game.s) === 1 && objects.some(o => o.secret && !o.opened)
+      drawTrail(g, secretPath(index), t, guided)
+    }
     // The peak can fill the view even when its base is outside the visible scene.
     if (index === 0 && x + w > summit.x - summit.size / 2 && y < summit.y + 10) {
       sprite(g, 'summit', summit.x, summit.y, summit.size)
@@ -823,6 +846,7 @@ export function paint(g, game, t, fx) {
   // Draw attack warnings under the traveler and the impact above both fighters.
   // A distant guardian can aim into the viewport from just beyond its edge.
   const boss = game.s.stage === 1 ? enemies.find(o => o.type === 'boss') : null
+  if (boss?.special) drawSignature(g, boss, index)
   if (boss?.wind > 0) warnGuardian(g, boss, index)
   if (boss?.cast > 0) drawVolley(g, boss, worlds[index])
   const sun = Math.sin((time % 1440 - 720) * Math.PI / 720)
@@ -1010,6 +1034,9 @@ export function drawMap(canvas, s, full = false) {
     if (['fire', 'tent', 'cave'].includes(o.type)) sprite(g, o.type, x, y, 13)
     if (o.type === 'forage' && visiblePatch(o, s)) sprite(g, o.skin, x, y + 7, full ? 13 : 16)
   }
+  const guided = activeFriend(s) === 1
+  if (guided && s.world > 0 && s.objects.some(o => o.secret && !o.opened))
+    mapTrail(g, secretPath(s.world), px, py)
   if (s.world === 0) sprite(g, 'summit', px(summit.x), py(summit.y), summit.size * scale)
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 
@@ -1021,13 +1048,15 @@ export function drawMap(canvas, s, full = false) {
     }
     if (o.type === 'weaponsmith' || o.type === 'armorer' || services[o.type])
       sprite(g, o.skin, px(o.x), py(o.y) + 3, full ? 27 : 21)
-    if (activeFriend(s) === 1 && o.type === 'chest' && !o.opened)
+    if (guided && o.type === 'chest' && !o.opened)
       ellipse(g, px(o.x), py(o.y) - 5, 11, 11, '#ffe26a')
-    if (o.type === 'chest' && !o.opened) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
+    if (o.type === 'chest' && !o.opened && (!o.secret || guided)) drawChest(g, {x: px(o.x), y: py(o.y)}, 0, true)
     if (o.type === 'crystal' && !o.depleted) sprite(g, 'crystal', px(o.x), py(o.y) + 8, 17)
   }
   const town = outpostFor(s.world)
   sprite(g, 'gold', px(town.x - 65), py(town.y + 93) + 6, 14)
+  const marker = errandMarker(s)
+  if (marker) drawErrand(g, px(town.x - 84), py(town.y + 34), marker)
   // Keep the quest markers visible after the nearby crystals are mined.
   for (const o of questActors(s)) {
     const x = px(o.x), y = py(o.y)

@@ -1,7 +1,9 @@
+import {errands} from './errands.js'
+import {updateSignature} from './signatures.js'
 import {
   makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
-  addWorkshops, businessesFor, expandWorld, outpostFor, addHarvest
+  addWorkshops, businessesFor, expandWorld, outpostFor, addSecretRoute, addHarvest
 } from './world.js'
 import {modes, difficulty, changePart, affordable} from './equipment.js'
 import {regional, materialTool, reinforcement, reinforcementCost, yieldBonus, sprintSavings} from './materials.js'
@@ -112,6 +114,7 @@ function initTravel(state) {
   state.player.worn ??= {}
   state.storage ??= {}
   state.hunts ??= {}
+  state.errands ??= {}
   state.discovered ??= {}
   for (const k of Object.keys(plants)) if (state.items[k]) state.discovered[k] = true
   state.potions ??= {}
@@ -225,6 +228,7 @@ export class Game {
       addChest(local.objects, Number(index))
       if (Number(index) >= 0) addWorkshops(local, Number(index))
       expandWorld(local, Number(index), state.seed)
+      addSecretRoute(local, Number(index))
       addHarvest(local, Number(index), state.seed)
       for (const e of local.enemies) if (e.type === 'boss') prepareGuardian(e, Number(index))
     }
@@ -372,7 +376,7 @@ export class Game {
       const tool = materialTool(this.s.world, o.skin)
       return (tool ? names[tool] : 'Gather') + ' • ' + (plants[o.skin] || supplies[o.skin])
     }
-    if (o.name && (o.type === 'neighbor' || services[o.type])) return 'Talk to ' + o.name
+    if (o.name && (o.type === 'neighbor' || o.type === 'villager' || services[o.type])) return 'Talk to ' + o.name
     if (services[o.type]) return services[o.type]
     if (o.type === 'keeper') return 'Talk to ' + keepers[this.s.world].name
     if (o.type === 'friend') return 'Talk to ' + companions[o.friendId].name
@@ -397,7 +401,7 @@ export class Game {
     const s = this.s, p = s.player, o = target, t = o.type
 
     if (t === 'fishing' && nearWater(s)) return this.emit('panel', 'fishing')
-    if (t === 'merchant' || t === 'friend' || t === 'keeper' || t === 'neighbor' || services[t]) {
+    if (t === 'merchant' || t === 'friend' || t === 'keeper' || t === 'neighbor' || t === 'villager' || services[t]) {
       if (this.nearby() === o) this.emit('panel', t)
       return
     }
@@ -428,11 +432,13 @@ export class Game {
     // Grant each stash once and save the open lid along with the new inventory.
     if (t === 'chest') {
       if (o.opened || this.nearby() !== o) return
-      const loot = s.world === -1 ? {berry: 3, wood: 2} : {iron: 4, copper: 2, berry: 3}
+      const materials = regional[s.world]
+      const loot = o.secret ? {[materials.wood]: 4, [materials.stone]: 4, moonstone: 1} :
+        s.world === -1 ? {berry: 3, wood: 2} : {iron: 4, copper: 2, berry: 3}
       o.opened = true
       o.flash = 0.45
       for (const [key, count] of Object.entries(loot)) {
-        s.items[key] += count
+        s.items[key] = (s.items[key] || 0) + count
         if (key in s.gathered) s.gathered[key] += count
       }
       this.emit('burst', o, 'chest')
@@ -581,6 +587,26 @@ export class Game {
       p.food = Math.min(100,p.food + 15)
     } else p.hp = Math.max(1,p.hp - 15)
     this.emit('sound',key === 'cap' ? 'eat' : 'damage')
+    this.emit('save')
+    return true
+  }
+
+  // Check proximity and inventory again before paying a one-time reward.
+  handleErrand(id, deliver) {
+    const s = this.s
+    if (this.nearby()?.type !== 'villager') return false
+    const job = errands(s).find(job => job.id === id)
+    if (!job || job.accepted !== deliver) return false
+    if (deliver) {
+      if (!job.ready) return false
+      s.items[job.key] -= job.count
+      s.coins += job.gold
+      s.errands[id] = 'done'
+      this.emit('sound', 'pickup')
+      this.message('+' + job.gold + ' gold')
+    } else {
+      s.errands[id] = 'active'
+    }
     this.emit('save')
     return true
   }
@@ -1159,7 +1185,7 @@ export class Game {
         e.frozen -= dt
         continue
       }
-      if (d > 350 && !e.cast) continue
+      if (d > 350 && !e.cast && !e.special) continue
       e.cool = Math.max(0, e.cool - dt)
       e.flash = Math.max(0, e.flash - dt)
       if (boss) {
@@ -1168,6 +1194,8 @@ export class Game {
       }
       const reach = boss ? 49 : wolf ? 23 : 18
       e.moving = false
+
+      if (boss && updateSignature(this, e, dt, d)) continue
 
       // Freeze the firing angle while charging so a sidestep avoids the entire volley.
       if (boss && region.volley && e.cast > 0) {
@@ -1250,7 +1278,11 @@ export class Game {
       for (const e of s.enemies) {
         Object.assign(e, e.home)
         e.wind = 0
-        if (e.type === 'boss') e.impact = e.cast = 0
+        if (e.type === 'boss') {
+          e.impact = e.cast = 0
+          delete e.special
+          e.specialDelay = 4
+        }
       }
       this.invincible = 3
       this.emit('panel', 'death')

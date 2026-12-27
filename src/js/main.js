@@ -1,3 +1,4 @@
+import {errands, villagers} from './errands.js'
 import {Game, newGame, maxHP, day, timeString, quest, recipes, names, defense, wandUnlocked} from './game.js'
 import {
   abilities, abilityCooldown, fitted, fittings, weapons, dishes, meals, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage
@@ -35,7 +36,7 @@ const attackIcon = $('touch').querySelector('[data-action="attack"] img')
 const saves = new SaveSlots()
 const titleMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'difficulty', 'confirm', 'invalid']
 const selectionMenus = [...titleMenus, 'training',
-  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest', 'cottage', 'garden',
+  'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'villager', 'fire', 'harvest', 'cottage', 'garden',
   'line', 'part', 'survival', 'fishing', 'merchant', 'storage', 'hearth']
 let pendingMode = 'normal'
 let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = null
@@ -697,8 +698,24 @@ function townPanel(s, id) {
   const i = s.world, town = towns[i]
   const speech = (icon, name, line) => '<div class="speaker">' + img(icon) +
     '<div><strong>' + name + '</strong><p>' + line + '</p></div></div>'
+  if (id === 'villager') {
+    const {name, skin} = villagers[i]
+    const jobs = errands(s).reverse()
+    let body = jobs.map(job => {
+      const action = (job.accepted ? 'deliver-' : 'accept-') + job.id
+      const item = (plants[job.key] || names[job.key]) + ' • ' + job.held + '/' + job.count
+      const line = job.previous ? 'I can still use those supplies you promised.' : job.line
+      return speech(skin, name, line) + offer(action, job.key, job.accepted ? 'Deliver' : 'Accept request',
+        item, '+' + job.gold + ' gold', !job.accepted || job.ready)
+    }).join('')
+    if (!jobs.length) body = speech(skin, name, s.stage >= 2 ?
+      'Thanks to you, the village feels like home again.' : 'Thank you! Come back when the guardian falls.')
+    if (i > 0 && !jobs.length && s.objects.some(o => o.secret && !o.opened))
+      body += '<p>See those little stacks of stones? Follow them. Sahara knows the way.</p>'
+    return body + btn('resume', 'Back')
+  }
   if (id === 'neighbor')
-    return speech(town.neighborSkin, town.neighbor, s.stage === 3 ? town.after : town.before) + btn('resume', 'Back')
+    return speech(town.neighborSkin, town.neighbor, s.stage >= 2 ? town.after : town.before) + btn('resume', 'Back')
   if (id === 'alchemist') {
     const {fruitKey, herbKey, fruit, herb} = flora[i]
     return speech('chemist' + i, town.alchemist, i === lastGate ?
@@ -880,6 +897,11 @@ function storyJournal(s) {
   for (const [i, keeper] of keepers.entries()) {
     if (i > s.unlocked) break
     const name = worlds[i].name
+    for (const job of errands(s, i).filter(job => job.accepted)) {
+      body += '<div class="journal-entry">' + img(job.key) + '<div><strong>' +
+        villagers[i].name + ' • ' + name + '</strong><small>' + (plants[job.key] || names[job.key]) +
+        ' • ' + job.held + '/' + job.count + ' • +' + job.gold + ' gold</small></div></div>'
+    }
     body += '<div class="journal-chapter">' + btn('memory-' + i, img('keeper' + i) +
       '<span>' + name + ' • ' + keeper.name + '</span>' + (restored(s, i) ? img('portal' + i) : '')) + '</div>'
   }
@@ -1098,11 +1120,12 @@ function show(id, focus) {
       body = gardenPanel(s)
       break
 
+    case 'villager':
     case 'neighbor':
     case 'alchemist':
     case 'stable':
     case 'inn':
-      title = id === 'neighbor' ? region.name : img(id + s.world) + services[id]
+      title = id === 'neighbor' || id === 'villager' ? region.name : img(id + s.world) + services[id]
       body = townPanel(s, id)
       break
 
@@ -1361,6 +1384,8 @@ function show(id, focus) {
       body = outlook(s) + '<canvas id="atlas" width="434" height="434"></canvas>' + houseDirections(s) +
         (s.world >= 0 ? townDirections(s.world) : '') + places +
         '<p>' + region.guide + '</p>' +
+        (s.world >= 0 && errands(s).length ?
+          '<p>Look for ' + villagers[s.world].name + ' near the merchant.</p>' : '') +
         (s.world >= 0 ? '<p>Talk to ' + keepers[s.world].name + ' near the weaponsmith</p>' +
           btn('journal', img('keeper' + s.world) + 'Story journal') +
           localFriends(s.world).map(i => btn('companions', img('friend' + i) + requestText(s, i))).join('') +
@@ -1494,6 +1519,11 @@ function adjustAudio(id) {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
+  if (dialog === 'villager' && /^(accept|deliver)-[0-9]+$/.test(id)) {
+    const [verb, key] = id.split('-')
+    game.handleErrand(Number(key), verb === 'deliver')
+    return show('villager')
+  }
   if (dialog === 'room') {
     if (id.startsWith('approach-')) return approach(Number(id.slice(9)))
     if (id === 'room-use') {

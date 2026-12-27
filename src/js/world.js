@@ -121,6 +121,20 @@ const allPaths = routes.map((paths, i) => [
 ])
 export const pathsFor = index => allPaths[index]
 
+// Small cairns lead away from the outpost. These bends deliberately stay
+// outside the public road network and the sky trail stays on the island.
+const secretPaths = [
+  [],
+  [[-112,-865],[-193,-900],[-260,-829],[-368,-853],[-404,-940]],
+  [[866,-99],[935,-12],[852,85],[883,169],[971,244]],
+  [[-866,-95],[-942,-30],[-900,64],[-982,132],[-910,238]],
+  [[866,102],[799,198],[918,246],[945,353],[835,430]],
+  [[-71,-864],[-2,-810],[42,-898],[166,-959],[241,-870]],
+  [[73,-858],[-18,-944],[-87,-862],[-201,-885],[-267,-973]],
+  [[663,745],[600,809],[659,880],[755,936],[860,899]]
+].map(path => path.map(([x, y]) => ({x, y})))
+export const secretPath = index => secretPaths[index]
+
 // Cache the segment vectors used during terrain generation.
 function pathSegments(path) {
   return path.slice(1).map((end, i) => {
@@ -335,7 +349,7 @@ function inArena(x, y, portal) {
 }
 
 // Search in widening rings so a saved camp or character stays near its original position.
-function moveToLand(point, local, index, center = point, offRoad = false) {
+function moveToLand(point, local, index, center = point, offRoad = false, reserved = []) {
   const building = point.type === 'tent' || point.type === 'fire'
   const angle = Math.atan2(point.y - center.y, point.x - center.x)
   for (let radius = center === point ? 16 : 111; radius < limit; radius += 16) {
@@ -346,6 +360,7 @@ function moveToLand(point, local, index, center = point, offRoad = false) {
       if (Math.max(Math.abs(x), Math.abs(y)) > limit - 30) continue
       if (!clearGround(x, y, index, building ? 26 : solidRadius[point.type] || 6)) continue
       if (offRoad && trail(x, y, index) < 35) continue
+      if (reserved.length && roadDistance(x, y, reserved) < 36) continue
       if (building && distance(gateFor(index), {x, y}) < 90) continue
       if (solidRadius[point.type] && ((local.checkpoint && distance(local.checkpoint, {x, y}) < 28) ||
           (local.player && distance(local.player, {x, y}) < 28))) continue
@@ -354,6 +369,27 @@ function moveToLand(point, local, index, center = point, offRoad = false) {
       Object.assign(point, {x, y})
       return
     }
+  }
+}
+
+// Clear only the narrow walking strip. Move ores and saved camps aside,
+// preserving their state. The opened chest itself marks a migrated map.
+export function addSecretRoute(local, index) {
+  const path = secretPath(index)
+  if (!path?.length || local.objects.some(o => o.type === 'chest')) return
+  const route = pathSegments(path)
+  const end = path.at(-1)
+  const moved = []
+  local.objects = local.objects.filter(o => {
+    const nearChest = distance(o, end) < 46 || (o.y > end.y && o.y - end.y < o.size && Math.abs(o.x - end.x) < 40)
+    if (!nearChest && roadDistance(o.x, o.y, route) > 26) return true
+    if (['iron', 'copper', 'tent', 'fire', 'forage'].includes(o.type)) moved.push(o)
+    return !['oak', 'elm', 'pine', 'rock', 'bush', 'mountain'].includes(o.type)
+  })
+  local.objects.push({type: 'chest', ...end, size: 34, secret: true, opened: false})
+  for (const o of moved) moveToLand(o, local, index, o, true, route)
+  for (const point of [local.player, local.checkpoint]) {
+    if (point && distance(point, end) < 17) moveToLand(point, local, index)
   }
 }
 
@@ -708,6 +744,7 @@ export function makeWorld(seed, index = 0) {
   const local = {objects, enemies}
   addWorkshops(local, index)
   expandWorld(local, index, seed)
+  addSecretRoute(local, index)
   addHarvest(local, index, seed)
   // Keep the new roads and the village safe while wildlife roams the outer woods.
   for (let i = 0; i < 36; i++) {
