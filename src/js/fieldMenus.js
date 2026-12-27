@@ -1,7 +1,7 @@
 import {names, defense, maxHP} from './game.js'
 import {icons, gearKey, drawPreview} from './art.js'
 import {parts, ranks, setRank, forgeCosts, affordable, difficulty} from './equipment.js'
-import {dishes, protection, weaponDamage} from './rewards.js'
+import {craftComparison, dishes, protection, weaponDamage} from './rewards.js'
 import {profile} from './classes.js'
 import {plants} from './harvest.js'
 import {catches, offers, salePrices, nearWater, rods, hiveCost, fertilizerCost} from './survival.js'
@@ -50,6 +50,18 @@ export function materialGrid(s) {
     '</b><small>' + name + '</small></div>').join('') + '</div>'
 }
 
+// A signed difference keeps weaker replacements visible before spending materials.
+export function comparisonLabel(s, key) {
+  return craftComparison(s, key).map(([label, before, after]) => {
+    const unit = label === 'Protection' ? '%' : ''
+    const delta = after - before
+    const signed = (delta > 0 ? '+' : '') + delta
+    const tone = delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''
+    return '<small class="comparison ' + tone + '"><span>' + label + '</span> ' +
+      before + unit + ' → ' + after + unit + ' (' + signed + ')</small>'
+  }).join('')
+}
+
 // Compare owned and next ranks without altering the equipped copy.
 export function partPanel(s,k) {
   if (k === 'body') {
@@ -70,7 +82,7 @@ export function partPanel(s,k) {
     '<canvas id="sample" width="192" height="156"></canvas>' + sample(Math.min(rank + 1,ranks.length)) +
     '</div>' + (rank ? button('toggle-' + k,(worn ? 'Unequip' : 'Equip') + ' • ' + ranks[rank-1] +
       ' • ' + value(rank)) : '') +
-    (cost ? prices(s,cost) + button('improve-' + k,(rank ? 'Upgrade' : 'Craft') +
+    (cost ? comparisonLabel(s,k) + prices(s,cost) + button('improve-' + k,(rank ? 'Upgrade' : 'Craft') +
       ' • ' + ranks[rank],affordable(s,cost)) : '') + button('pack','Backpack')
 }
 

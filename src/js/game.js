@@ -1,3 +1,4 @@
+import {defeatHints} from './guidance.js'
 import {errands} from './errands.js'
 import {updateSignature} from './signatures.js'
 import {
@@ -22,7 +23,7 @@ import {worlds, realm, activeHazard} from './realms.js'
 import {
   armor as defense, weapons, relics, forgeCount, forgeProgress, upgradePrices, grantReward,
   abilities, activeAbility, abilityCooldown, fitted, fittings,
-  initRewards, drops, dishes, meals, mealDuration, mealBonus, weaponDamage, protection
+  craftXP, levelCost, initRewards, drops, dishes, meals, mealDuration, mealBonus, weaponDamage, protection
 } from './rewards.js'
 
 export {defense}
@@ -115,6 +116,7 @@ function initTravel(state) {
   state.storage ??= {}
   state.hunts ??= {}
   state.errands ??= {}
+  state.hints ??= {}
   state.discovered ??= {}
   for (const k of Object.keys(plants)) if (state.items[k]) state.discovered[k] = true
   state.potions ??= {}
@@ -172,10 +174,10 @@ export function quest(s, usingPad = false) {
   const region = realm(s.world)
   const count = (label, n, m) => [label, Math.min(n, m) + '/' + m, n >= m]
   if (!s.items.pick) {
-    if (s.gathered.wood < 4 || s.gathered.stone < 3)
+    if (s.items.wood < 4 || s.items.stone < 3)
       return [
-        'First Steps', count('Gather wood', s.gathered.wood, 4),
-        count('Gather stone', s.gathered.stone, 3)
+        'First Steps', count('Gather wood', s.items.wood, 4),
+        count('Gather stone', s.items.stone, 3)
       ]
     return ['Tools of Survival', ['Craft a pickaxe', usingPad ? '↑' : 'C']]
   }
@@ -302,8 +304,8 @@ export class Game {
   gain(xp) {
     const p = this.s.player
     p.xp += xp
-    if (p.xp >= p.level * 45) {
-      p.xp -= p.level * 45
+    if (p.xp >= levelCost(p)) {
+      p.xp -= levelCost(p)
       p.level++
       p.hp = maxHP(p)
       this.emit('level', p.level)
@@ -852,7 +854,7 @@ export class Game {
     s.items.stone -= stone
     this.emit('sound', building ? 'build' : 'craft')
     this.message(names[key] + (building ? ' built' : ' equipped'))
-    this.gain(12)
+    this.gain(craftXP)
     return true
   }
 
@@ -981,7 +983,7 @@ export class Game {
       const target = advanceBolt(shot, dt, targets)
       if (target) {
         if (target === ally) this.party.damage(shot.damage)
-        else if (shot.hostile) this.damage(shot.damage)
+        else if (shot.hostile) this.damage(shot.damage, 'volley')
         else this.hitEnemy(target, shot.damage)
       }
       if (target || shot.remaining <= 0) this.bolts.splice(i, 1)
@@ -1079,12 +1081,13 @@ export class Game {
   }
 
   // Armor and dodge protection apply to creatures and terrain hazards alike.
-  damage(amount) {
+  damage(amount, cause = 'creature') {
     if (this.invincible || activeAbility(this.s)?.immune) return
     const p = this.s.player
     const reduction = Math.min(92, protection(this.s, this.s.equipped) + (mealBonus(p)?.guard || 0))
     const guard = activeFriend(this.s) === 2 ? (80 - friendBonus(this.s, 2)) / 100 : 1
     const dmg = Math.ceil(amount * difficulty(this.s).damage * guard * (100 - reduction) / 100 * (1 - (activeTonic(p)?.guard || 0)))
+    if (p.hp > 0 && p.hp <= dmg) this.defeatHint = defeatHints[cause]
     p.hp -= dmg
     this.invincible = 0.6
     this.emit('damage', p, '−' + dmg)
@@ -1132,7 +1135,10 @@ export class Game {
     // The cave pauses hunger. Heat doubles it and frost increases the cost of sprinting.
     const hunger = s.world === -1 || tonic?.fed ? 0 : s.world === 1 && !ward ? 2 : 1
     p.food = Math.max(0, p.food - dt * hunger * difficulty(s).hunger * (weather.hunger || 1) * (fast ? 0.24 : 0.12))
-    if (!p.food) p.hp -= dt * 1.6
+    if (!p.food) {
+      if (p.hp > 0 && p.hp <= dt * 1.6) this.defeatHint = defeatHints.hunger
+      p.hp -= dt * 1.6
+    }
     if (fast && !tonic?.endurance) {
       const savings = (p.worn.cape || 0) * 0.04 + sprintSavings(reinforcement(s, s.equipped)) / 100
       const drain = s.riding ? 8 : s.world === 2 && !ward ? 22 : 14
@@ -1160,7 +1166,7 @@ export class Game {
       // Test the center of the warning ring above the sprite's bottom anchor.
       if (!tonic?.hazards && region.hazard && o.type === region.hazard && !this.invincible &&
           distance({x: o.x, y: o.y - 15}, p) < 22 && activeHazard(o.type, s.time)) {
-        this.damage((12 + (s.world - 4) * 6) * (ward ? 0.25 : 1))
+        this.damage((12 + (s.world - 4) * 6) * (ward ? 0.25 : 1), o.type)
         if (!ward && o.type === 'acid') p.energy = Math.max(0, p.energy - 15)
       }
       if (o.flash > 0) o.flash -= dt
@@ -1219,7 +1225,8 @@ export class Game {
           }
           const amount = (boss ? 28 : wolf ? 15 : 9) + s.world * (boss ? 5 : 3)
           if (boss ? insideStrike(e, p) : d < reach + 5) {
-            this.damage(ward && !boss && s.world === 0 ? amount / 2 : amount)
+            const cause = !boss ? 'creature' : e.sweeping ? 'sweep' : e.shield > 0 ? 'shieldSlam' : 'slam'
+            this.damage(ward && !boss && s.world === 0 ? amount / 2 : amount, cause)
           }
           const ally = this.party.follower
           if (ally && (boss ? insideStrike(e, ally) : distance(e, ally) < reach + 5))
@@ -1285,7 +1292,8 @@ export class Game {
         }
       }
       this.invincible = 3
-      this.emit('panel', 'death')
+      this.emit('panel', 'death', this.defeatHint || defeatHints.creature)
+      this.defeatHint = null
     }
   }
 }

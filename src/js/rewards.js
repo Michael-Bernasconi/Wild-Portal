@@ -1,7 +1,7 @@
 import {fruitMeals, activeTonic} from './harvest.js'
 import {fishMeals} from './survival.js'
-import {setRank, difficulty} from './equipment.js'
-import {signatures} from './classes.js'
+import {parts, setRank, difficulty} from './equipment.js'
+import {profile, signatures} from './classes.js'
 import {reinforcement} from './materials.js'
 
 // The first seven relics forge the suit. The last one empowers it after the final battle.
@@ -85,6 +85,37 @@ export function weaponDamage(s, key, level = s.upgrades[key] || 0, rank = reinfo
 export function protection(s, key, level = s.upgrades[key] || 0, rank = reinforcement(s, key)) {
   const crown = key === 'astralMail' && s.crowned ? 5 : 0
   return Math.min(88, (armor[key] || 0) + 3 * level + rank + crown + (s.player.worn?.shield || 0))
+}
+
+// A regular recipe grants XP after equipping the result. A level gained here
+// affects the very first hit, while accessories and Astral Mail grant no XP.
+export const craftXP = 12
+export const levelCost = player => player.level * 45
+
+// Project a single craft without changing the save. Include set bonuses, the
+// current weapon, difficulty scaling, upgrades and any active combat buffs.
+export function projectedGear(s, key) {
+  const part = Object.hasOwn(parts, key)
+  if (!part && ((!weapons[key] && !armor[key]) || s.items[key])) return s
+  const player = {...s.player}
+  const next = {...s, player}
+  if (part) player.worn = {...player.worn, [key]: (s.kit[key] || 0) + 1}
+  else if (key !== 'astralMail' && player.xp + craftXP >= levelCost(player)) player.level++
+  if (armor[key]) next.equipped = key
+  return next
+}
+
+// Only list affected stats. Even a zero difference matters when protection is capped.
+export function craftComparison(s, key) {
+  const next = projectedGear(s, key)
+  if (next === s) return []
+  const held = profile(s.player).slots[s.slot]
+  const result = []
+  const attack = weaponDamage(s, held), newAttack = weaponDamage(next, weapons[key] ? key : held)
+  if (weapons[key] || newAttack !== attack) result.push(['Damage', attack, newAttack])
+  if (armor[key] || key === 'shield')
+    result.push(['Protection', protection(s, s.equipped), protection(next, next.equipped)])
+  return result
 }
 
 // Regional fittings are permanent. Crossing a portal activates the matching pair.

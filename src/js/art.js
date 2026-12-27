@@ -1060,6 +1060,12 @@ export function drawMap(canvas, s, full = false) {
   // Keep the quest markers visible after the nearby crystals are mined.
   for (const o of questActors(s)) {
     const x = px(o.x), y = py(o.y)
+    // Highlight the pinned markers, then the friend once the task is ready.
+    if (s.pinned != null && o.friendId === s.pinned &&
+        (o.type === 'objective' || progress(s, s.pinned)?.ready)) {
+      ellipse(g, x, y, 14, 14, '#12233e')
+      ellipse(g, x, y, 13, 13, '#59f2ed')
+    }
     if (o.type === 'keeper') {
       ellipse(g, x, y, 11, 11, '#8ff4ff')
       sprite(g, 'keeper' + s.world, x, y + 9, 15)

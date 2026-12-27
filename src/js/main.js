@@ -1,7 +1,8 @@
+import {firstTip, tips, pinnedTask} from './guidance.js'
 import {errands, villagers} from './errands.js'
 import {Game, newGame, maxHP, day, timeString, quest, recipes, names, defense, wandUnlocked} from './game.js'
 import {
-  abilities, abilityCooldown, fitted, fittings, weapons, dishes, meals, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage
+  abilities, abilityCooldown, fitted, fittings, weapons, dishes, meals, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage, projectedGear
 } from './rewards.js'
 import {worlds, realm} from './realms.js'
 import {classes, profile, canCraftWeapon} from './classes.js'
@@ -24,7 +25,7 @@ import {modes, parts, difficulty, affordable} from './equipment.js'
 import {reinforcement, reinforcementCost, yieldBonus, sprintSavings} from './materials.js'
 import {fishMeals, catches, transfer, tend, makeSupply, catchFish} from './survival.js'
 import {
-  loadout, materialGrid, partPanel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel, prices
+  loadout, materialGrid, partPanel, comparisonLabel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel, prices
 } from './fieldMenus.js'
 import {roomPanel, enterRoom, walkRoom, interior, startRoom, leaveRoom, isShop, loadRooms, approach} from './room.js'
 import {GameAudio} from './audio.js'
@@ -299,7 +300,38 @@ function setup() {
   $('hotbar').onpointerleave = () => $('tip').hidden = true
 }
 
+const touchInput = matchMedia('(pointer:coarse)')
 let previousQuest = ''
+
+// Tips never pause movement. The keyboard and Xbox shortcuts change with the input device.
+function showFirstTip(s) {
+  const panel = $('firstTip')
+  const step = firstTip(s)
+  if (panel.hidden !== !step) panel.hidden = !step
+  if (!step) return
+  const key = step === 'ruins' ? (usingPad ? 'View' : 'M') :
+    step === 'pick' || step === 'summon' ? (usingPad ? '↑' : 'C') : (usingPad ? 'A' : 'E')
+  const touch = !usingPad && touchInput.matches
+  const stamp = step + language + key + touch
+  if (panel.dataset.stamp === stamp) return
+  panel.dataset.stamp = stamp
+  panel.querySelector('kbd').textContent = key
+  panel.querySelector('kbd').hidden = touch && !['torch', 'gather'].includes(step)
+  panel.querySelector('span').textContent = t(touch && step === 'gather' ? tips.tap : tips[step])
+}
+
+// Keep one request visible across portals. Only point to targets in the current world.
+function pinnedObjective(s, task) {
+  if (!task) return ''
+  const {id, friend, ready, search, remaining, direction} = task
+  const title = ready ? 'Return to ' + friend.name : friend.name
+  const destination = task.world !== s.world ? worlds[task.world].name : ''
+  const detail = ready ? '' : search ? fieldTask(id, remaining) :
+    names[friend.item] + ' • ' + (task.goal - task.count) + ' left'
+  return '<button class="pinned" data-action="companions">' + img('friend' + id) +
+    '<span><strong>' + title + '</strong><small>' + [detail, destination].filter(Boolean).join(' • ') +
+    '</small></span><b>' + direction + '</b></button>'
+}
 
 // Refresh player stats and prompts each frame, with less frequent map updates.
 function hud() {
@@ -376,15 +408,11 @@ function hud() {
 
   // Rebuild the quest panel only when its objectives or counters change.
   const [title, ...rows] = quest(s, usingPad)
-  for (const i of localFriends(s.world)) {
-    const status = progress(s, i)
-    if (!status) continue
-    const friend = companions[i]
-    const task = status.search ? friend.task : 'Bring ' + names[friend.item].toLowerCase()
-    rows.push([status.ready ? 'Return to ' + friend.name : task,
-      status.ready ? '✓' : status.count + '/' + status.goal, status.ready])
-  }
-  const str = title + rows.join()
+  showFirstTip(s)
+  const pin = pinnedTask(s, game.party.actors)
+  // Compare small values only. Portrait data URLs are built into the panel on changes.
+  const stamp = pin ? [pin.id, pin.world, s.world, pin.search, pin.count, pin.remaining, pin.direction].join() : ''
+  const str = title + rows.join() + stamp
   if (str !== previousQuest) {
     previousQuest = str
     $('quest').innerHTML = '<h2>' + title + '</h2>' +
@@ -393,7 +421,7 @@ function hud() {
           ([text, count, done]) => '<div class="task ' + (done ? 'done' : '') + '">' +
             (text.startsWith('Gather') ? img(text.split(' ')[1]) : '') + text + '<b>' +
             (count || '') + '</b></div>')
-        .join('')
+        .join('') + pinnedObjective(s, pin)
     localize($('quest'))
   }
 
@@ -424,12 +452,14 @@ function hud() {
     const horizontal = (p.x - camera.x) / camera.w
     $('prompt').style.left = clamp(horizontal * 100, 19, 81) + '%'
     $('prompt').style.top = 'calc(' + offset * 100 + '% + 28px)'
-    const text = game.prompt(target)
+    // Sprinting to a ruin can leave too little energy for a single strike.
+    const resting = target.type === 'crystal' && s.items.pick && p.energy < 5
+    const text = resting ? 'Catch your breath' : game.prompt(target)
     if ($('prompt').dataset.label !== text) {
       $('prompt').dataset.label = text
       const crafting = target.type === 'portal' && s.stage === 0
       const key = crafting ? (usingPad ? '↑' : 'C') : (usingPad ? 'A' : 'E')
-      $('prompt').innerHTML = '<kbd>' + key + '</kbd> ' + t(text)
+      $('prompt').innerHTML = resting ? t(text) : '<kbd>' + key + '</kbd> ' + t(text)
     }
   }
 
@@ -829,6 +859,11 @@ function requestText(s, i) {
   return 'Bring ' + names[friend.item].toLowerCase() + ' • ' + status.count + '/' + status.goal
 }
 
+// The conversation and companion journal use the same pin control.
+function pinButton(s, i) {
+  return btn('pin-' + i, s.pinned === i ? 'Unpin task' : 'Pin task')
+}
+
 // The journal shows trained values even when a friend is at home or recovering.
 function perkText(s, i) {
   const perk = companions[i].perk, bonus = rank(s.bonds[i]) * friendSkills[i].step
@@ -865,6 +900,7 @@ function conversation(s, i, finished) {
       body += '<p>Look for the gold diamonds at ' + fieldTask(i, status.remaining) +
         '. Interact with each marker, then come back.</p>'
   }
+  if (status) body += pinButton(s, i)
   if (bond?.route !== 'search')
     body += offer('reply-search', friend.icon, friend.search, fieldTask(i, friend.sites), 'Explore', true)
   if (bond?.route !== 'delivery')
@@ -972,7 +1008,8 @@ function companionJournal(s) {
         '<small>' + (known ? requestText(s, i) : 'World locked') + '</small>' +
         (known ? '<small>' + perkText(s, i) + '</small>' : '') +
         (s.bonds[i]?.done ? '<small>' + friendSkills[i].name + ' • Rank ' + rank(s.bonds[i]) +
-          '/' + trainingPrices.length + '</small>' : '') + '</div></div>'
+          '/' + trainingPrices.length + '</small>' : '') +
+        (progress(s, i) ? pinButton(s, i) : '') + '</div></div>'
     }).join('') + btn('map', 'View map') + btn('pack', 'Backpack')
 }
 
@@ -1032,9 +1069,10 @@ function previewGear(button) {
   drawPreview(panel.querySelector('canvas'), s, suit, slot)
   panel.querySelector('strong').textContent = t(item ? names[item] : 'Equipped')
   panel.querySelector('.finishes').innerHTML = compareFinishes(s, item, action)
+  const projected = dialog === 'craft' && item ? projectedGear(s, item) : s
   const stats = []
-  if (suit) stats.push(protection(s, suit) + '% protection')
-  if (weapons[slots[slot]]) stats.push(weaponDamage(s, slots[slot]) + ' damage')
+  if (suit) stats.push(protection(projected, suit) + '% protection')
+  if (weapons[slots[slot]]) stats.push(weaponDamage(projected, slots[slot]) + ' damage')
   if (!item && !stats.length) stats.push(names[slots[slot]])
   panel.querySelector('small').textContent = stats.map(t).join('\n')
 }
@@ -1243,6 +1281,8 @@ function show(id, focus) {
       title = 'Game paused'
       body = btn('resume', 'Resume', true) +
         (s.world >= 0 ? btn('worlds', 'World travel') : '') +
+        btn('tip-toggle', 'First adventure tips • ' + (s.hints.off ? 'Off' : 'On')) +
+        (firstTip(s) ? btn('dismiss-tip', 'Dismiss tip') : '') +
         btn('audio', 'Audio settings') + btn('help', 'How to play') +
         btn('save', 'Save game') + btn('title', 'Save & return to title')
       break
@@ -1363,7 +1403,7 @@ function show(id, focus) {
         inventory.slice(0, 4).map(k =>
           '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
         (s.relics.length && !bag.astralMail ?
-          offer('forge', 'astralMail', 'Astral Mail', '70% protection • Seven guardian relics',
+          offer('forge', 'astralMail', 'Astral Mail', 'Seven guardian relics' + comparisonLabel(s, 'astralMail'),
             forgeProgress(s) + ' / ' + forgeCount, forgeProgress(s) === forgeCount) : '') +
         Object.entries(recipes)
           .filter(([k]) => canCraftWeapon(p, k) && (k !== 'wand' || wandUnlocked(s)))
@@ -1372,7 +1412,7 @@ function show(id, focus) {
             const price = w + img('wood') + ' ' + r + img('stone') + (ore ? ' ' + cost + img(ore) : '')
             return '<button class="recipe ' + (k === focus ? 'chosen' : '') + '" data-recipe="' +
               k + '">' + img(k) + '<div>' + names[k] + '<small>' + info +
-              '</small></div><b class="' + (ready ? 'ok' : '') + '">' +
+              '</small>' + comparisonLabel(s, k) + '</div><b class="' + (ready ? 'ok' : '') + '">' +
               (bag[k] ? 'Owned' : price) + '</b></button>'
           })
           .join('') +
@@ -1380,6 +1420,7 @@ function show(id, focus) {
       break
 
     case 'map':
+      if (firstTip(s) === 'ruins') s.hints.ruins = true
       title = img('map') + region.name
       body = outlook(s) + '<canvas id="atlas" width="434" height="434"></canvas>' + houseDirections(s) +
         (s.world >= 0 ? townDirections(s.world) : '') + places +
@@ -1414,7 +1455,7 @@ function show(id, focus) {
     case 'death':
       title = 'You fell in battle'
       body = '<p>You wake at your checkpoint. Your supplies and crystals are safe.</p>' +
-        btn('resume', 'Try again', true)
+        (focus ? '<p class="defeat-hint">' + focus + '</p>' : '') + btn('resume', 'Try again', true)
       break
 
     // Replaying the homecoming from an earlier world never moves the player or grants loot.
@@ -1519,6 +1560,28 @@ function adjustAudio(id) {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
+  if (id === 'dismiss-tip' || id === 'tip-toggle') {
+    const s = game.s, step = firstTip(s)
+    if (id === 'tip-toggle') s.hints = s.hints.off ? {} : {off: true}
+    else if (step) s.hints[step] = true
+    save()
+    if (dialog === 'settings') show('settings')
+    else showFirstTip(s)
+    return
+  }
+  if (id.startsWith('pin-') && (dialog === 'friend' || dialog === 'companions')) {
+    if (game.party.togglePin(Number(id.slice(4)))) {
+      show(dialog)
+      const control = $('panel').querySelector('[data-action="' + id + '"]')
+      if (usingPad) {
+        $('panel').querySelector('.pad-focus')?.classList.remove('pad-focus')
+        control?.classList.add('pad-focus')
+      }
+      control?.focus({preventScroll: true})
+      control?.scrollIntoView({block: 'nearest'})
+    }
+    return
+  }
   if (dialog === 'villager' && /^(accept|deliver)-[0-9]+$/.test(id)) {
     const [verb, key] = id.split('-')
     game.handleErrand(Number(key), verb === 'deliver')

@@ -96,7 +96,7 @@ export function updateSignature(game, boss, dt, range) {
   const damage = 26 + world * 4
   if (!cast.hit && touches(zones, boss, player)) {
     cast.hit = true
-    game.damage(damage)
+    game.damage(damage, 'special')
   }
   const ally = game.party.follower
   if (ally && !cast.hitAlly && activeFriend(game.s) != null && touches(zones, boss, ally)) {

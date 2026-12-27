@@ -611,3 +611,22 @@ button kbd{position:absolute;right:-5px;bottom:-6px}
 #float.bite+.action{color:#7dffc4}
 @keyframes bobber{from{transform:translateY(-5px)}to{transform:translateY(7px)}}
 #panel>aside#preview{position:static;width:100%;margin-bottom:10px}
+
+/* Hints stay clear of the quick slots and leave movement and combat active. */
+#firstTip{position:absolute;bottom:132px;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  gap:12px;width:min(462px,46%);padding:9px 10px 9px 15px;border:2px solid #b98d52;border-radius:7px;
+  background:#16192af7;box-shadow:0 3px 6px #10101d66;font-size:16px}
+#firstTip button{flex:none;width:36px;height:36px;color:var(--gold);font-size:24px;border-radius:4px;background:#303449;margin-left:auto}
+#hud:has(#tip:not([hidden])) #firstTip{display:none}
+@media(max-aspect-ratio:1/1){
+  #firstTip{bottom:274px;width:62%;left:63%;font-size:18px}
+}
+.pinned{display:flex;align-items:center;gap:8px;text-align:left;width:100%;margin-top:8px;padding-top:8px;border-top:1px solid #797283}
+.pinned img{width:34px;height:34px}
+.pinned strong,.pinned b{color:#81f1ed}
+.pinned small{display:block;font-weight:500;font-size:15px}
+.pinned b{margin-left:auto;font-size:22px}
+#panel .comparison{display:block;font-size:15px;font-weight:650;margin-top:4px;color:#e3def3}
+#panel .comparison.gain{color:#98ea85}
+#panel .comparison.loss{color:#ffac96}
+#panel .defeat-hint{border-left:3px solid var(--gold);background:#141629;padding:12px}

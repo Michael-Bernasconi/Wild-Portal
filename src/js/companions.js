@@ -208,6 +208,15 @@ export class Party {
     return true
   }
 
+  // The pin follows the quest across worlds, including a change of route.
+  togglePin(i) {
+    const {s} = this.game
+    if (!Number.isInteger(i) || !companions[i] || !progress(s, i)) return false
+    s.pinned = s.pinned === i ? null : i
+    this.game.emit('save')
+    return true
+  }
+
   // Check proximity again on every choice. Only a completed delivery consumes items.
   answer(choice) {
     const {s} = this.game, actor = this.game.nearby()
@@ -220,6 +229,7 @@ export class Party {
       if (!progress(s, i)?.ready) return false
       if (bond.route === 'delivery') s.items[friend.item] -= friend.cost
       bond.done = true
+      if (s.pinned === i) s.pinned = null
       this.game.emit('sound', 'crystal')
     } else if (choice === 'search' || choice === 'delivery') {
       s.bonds[i] = {route: choice, found: bond?.found || [], done: false}
