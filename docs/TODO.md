@@ -72,11 +72,11 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 
 ### 1. Polish the first adventure
 
-- [ ] Watch a new player reach the first guardian without the guide. Record where they get stuck or miss a control.
-- [ ] Add optional first-use prompts for taking the torch, crafting a pickaxe, finding ruins and summoning the guardian. Let experienced players dismiss them.
-- [ ] Let players pin a companion task beside the main objective. Show remaining supplies or unexplored markers and point back to the companion when ready.
-- [ ] Show the exact damage or protection change before crafting a replacement for equipped gear.
-- [ ] Add a checkpoint hint after defeat based on what caused it, such as a shielded slam, hunger or lava.
+- [ ] Watch a new player reach the first guardian without the guide. Record where they get stuck or miss a control in the [playtest notes](FIRST_PLAYTEST.md).
+- [x] Add optional first-use prompts for taking the torch, crafting a pickaxe, finding ruins and summoning the guardian. Let experienced players dismiss them.
+- [x] Let players pin a companion task beside the main objective. Show remaining supplies or unexplored markers and point back to the companion when ready.
+- [x] Show the exact damage or protection change before crafting a replacement for equipped gear.
+- [x] Add a checkpoint hint after defeat based on what caused it, such as a shielded slam, hunger or lava.
 
 ### 2. Give each world its own story
 

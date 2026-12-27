@@ -19,6 +19,8 @@ Advance through the four illustrated scenes with **Enter**, **Space** or Xbox **
 3. Craft a pickaxe from four wood and three stone. Orange veins yield copper and silver veins yield iron. Each deposit gives two units.
 4. Pick berries, fruit and herbs. A campfire lets you cook, rest or sleep until dawn. Sleeping in a shelter also sets your checkpoint.
 
+Tips appear above the quick slots during your first adventure. Use **×** to dismiss one, or open **Pause → First adventure tips** to turn them off for this save. Turning them back on restores the tip for your current step. If **Catch your breath** appears at a crystal, stop sprinting briefly before mining.
+
 ## The bell by the lake
 
 Follow the trail southeast of the Wildlands clearing. Look for the blue speech bubble near the weaponsmith and press **E** or Xbox **A** to ask Mira who left the torch. Each world has a Keeper who remembers a different part of the morning the road broke. Visit again after restoring the gate to hear what has changed.
@@ -77,6 +79,8 @@ Each friend offers an optional side quest. Choose how to help or select **Maybe 
 - To try the other plan, talk to your friend again. Completed field tasks stay recorded. You only need to finish one plan.
 
 ![Two ways to help Fenrir reunite his pack](screenshots/companion-dialogue.png)
+
+Choose **Pin task** in a companion's conversation or in **Backpack → Companions**. One task fits below the main objective. It lists missing supplies or the remaining ruins. The arrow points to the nearest search marker, then back to the companion when ready. A turquoise ring marks the target on both maps. In another world, the task shows the companion's home region. Select **Unpin task** to clear it without losing progress.
 
 Choose **Travel with me** to invite your new friend, or **Wait for me here** to keep your current companion. One friend travels with you through portals and returns with you at checkpoints. To switch, visit the other companion's home world and speak to them by the weaponsmith. You can also invite any recruited friend from the level 3 lodge in the Wildlands. Your previous companion returns home. Completed quests stay complete.
 
@@ -138,6 +142,8 @@ Walk up to a chest and press **E**, Xbox **A** or tap **Open chest**. The suppli
 - **Worlds 2–8** each hide one chest. Look near the outpost for little stacks of pale stones. Follow them to find four pieces of local wood, four local stones and a moonstone. With **Sahara** active, the stones light up in sequence and a golden trail appears on both maps until you open the chest. You can follow the stones on your own.
 
 ## Survival
+
+After defeat, you return to your checkpoint with your supplies and crystals. The hint on the retry screen reflects the last hit, whether it came from a guardian, a creature, hunger or a terrain hazard.
 
 Press **B** or Xbox **Y** and open **Survival**. You can also reach this menu through Crafting.
 
@@ -204,6 +210,8 @@ Every regular enemy drops one ingredient and one berry. Cook these together for 
 | Astral tart | Starfruit | Star rays, winged stags | +60 maximum HP and +12 attack damage |
 
 ## Gear
+
+Before crafting, compare the current value on the left with the new value on the right. **Damage** compares a single hit with the item in your hand. **Protection** compares equipment before and after the change. A change from 40% to 50% adds 10 percentage points. The comparison includes upgrades, set bonuses and any level gained from crafting.
 
 Open the backpack with **B** or Xbox **Y**. The materials grid shows your supplies. Eight equipment slots surround your traveler. Select a piece to compare its bonus with the next rank and check the materials needed. You can remove a piece without losing upgrades.
 
