@@ -46,6 +46,9 @@ Wild-Portal/
 │   │   ├── realms.js       Gates, river courses, trails, creatures and hazards
 │   │   ├── world.js        World generation, villages and landmarks
 │   │   ├── terrain.js      Terrain rendering
+│   │   ├── wildlands.js    Mountain ranges, surf and coastal map markers
+│   │   ├── animation.js    Strides, hops and flight for creatures and villagers
+│   │   ├── traveler.js     Traveler poses and wearable equipment
 │   │   └── art.js          Sprites, effects and maps
 │   └── assets/
 │       ├── backgrounds/    Title, prologue, cave and homecoming artwork

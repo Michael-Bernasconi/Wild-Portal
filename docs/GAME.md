@@ -380,6 +380,8 @@ The local armorer’s protection or an active Fen elixir cancels weather penalti
 
 The closer 2.5D camera keeps the traveler in focus while distant buildings recede and trees cast shadows across the trails. Press **M** or Xbox **View** for a wider view. The map and trail marker list each building separately.
 
+Mountains mark the northern, eastern and western edges of the Wildlands. Look for the ladder at Highcrest in the northeast. Follow the river south to reach a sandy beach where you can fish from the shore.
+
 The weaponsmith stays near the Keeper and companions. From the ruins listed below, follow the outer trail to the armorer or alchemist. Milo trades in the square near the inn or stable. In Starfall Isles, two extra causeways lead to the remote houses.
 
 | World | Armorer trail | Alchemist trail | Inn or stable from spawn |

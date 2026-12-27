@@ -2,6 +2,20 @@
 
 The built-in ImageGen tool generated the transparent [PNG sprite sheets](../src/assets/sprites/) with the prompts below. The game draws terrain, lighting, particles, bridges and maps in Canvas. Menus and in-game text use the system sans serif font. The logo and world names use Pixelify Sans Bold from Fontsource under the [SIL Open Font License](../src/assets/fonts/pixel-license.txt).
 
+## Character animation
+
+The travelers use the heads from the original sheets. Canvas draws the tunic, backpack, boots, gloves and cloak around moving joints. Each boot replaces the shoe on its foot. The weapon and shield follow the wrists, and the helmet leaves the eyes clear. The backpack preview, interiors and outdoor scenes share this drawing code.
+
+Walking and running use the distance each character travels. Villagers and ground companions shift their weight as their feet alternate. Flying companions bank as they move, while frogs and slimes crouch and hop.
+
+![Eight frames each of walking, sprinting in copper mail and walking with a sword](screenshots/traveler-stride.png)
+
+## Wildlands scenery
+
+The mountain ranges reuse the Highcrest and rock sprites. The beach, surf and map follow the same coastline as the movement and fishing checks.
+
+![A warrior below the northern mountains and a mage running along the southern shore](screenshots/wildlands-borders.png)
+
 ## forest.png
 
 Make a transparent production sprite atlas for a premium gorgeous 16-bit pixel art fantasy SNES top-down adventure. Square image with exactly 3 columns by 3 rows. 9 separate isolated sprites on transparent alpha, each entirely contained in its own equal square cell, centered, ample transparent padding, no overlap between sprites. No labels, typography, UI, borders, ground tiles, or grid lines. Very consistent chunky beautiful hand-drawn pixel art with crisp stepped edges, clear dark navy outlines, limited palette with strong contrast, lit from upper left, rich color clusters and dappled sun highlights. Designed to read at 64x64 px per sprite. Three-quarter overhead RPG perspective looking slightly down, no horizon. Row one left to right: majestic leafy green round oak tree with lush clusters of lime highlights on green leaves going into deep teal shadows, thick brown trunk and exposed roots visible. Tall lush layered pine with spruce green boughs and teal shadows, visible trunk. Another big rounded forest tree with rich emerald green and jade foliage clusters, gnarled trunk with roots. Row two left to right: cluster of chunky blue grey boulders with moss. The centerpiece: a very impressive ancient magical portal, upright perfectly circular stone ring of cracked dark slate stone blocks etched with glowing purple runes, mossy vines climbing it, standing on stone steps, vivid bright lavender and hot purple swirling vortex inside going into a deep indigo center with tiny white stars. Ancient broken stone obelisk with climbing vines, glowing purple diamond rune carved in top. Row three left to right: lush round berry bush with juicy vibrant red berries. Large glowing cyan crystal cluster on rock. A wooden direction sign pointing right on a wooden post with a little grass at foot. Keep all sprites iconic and clear, generous empty space between, all exactly in cell centers. True pixel art, NOT vector or painting. No backgrounds.
