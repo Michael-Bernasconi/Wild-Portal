@@ -1,8 +1,9 @@
+import {advanceStride} from './animation.js'
 import {defeatHints} from './guidance.js'
 import {errands} from './errands.js'
 import {updateSignature} from './signatures.js'
 import {
-  makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
+  makeWorld, gateFor, guardianHome, updatePortal, updateGeography, updateWildlands, water, onMountain,
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
   addWorkshops, businessesFor, expandWorld, outpostFor, addSecretRoute, addHarvest
 } from './world.js'
@@ -132,7 +133,7 @@ export function newGame(seed = Math.random() * 4294967296 >>> 0, world = 0, avat
   const state = {
     seed,
     world,
-    terrainVersion: 1,
+    terrainVersion: 2,
     difficulty,
     unlocked: Math.max(0, world),
     visited: {},
@@ -227,6 +228,7 @@ export class Game {
       if (local !== state && local.stage > 0) local.crystals = 0
       updatePortal(local, Number(index))
       if (!state.terrainVersion) updateGeography(local, Number(index))
+      if (Number(index) === 0 && (state.terrainVersion || 0) < 2) updateWildlands(local)
       addChest(local.objects, Number(index))
       if (Number(index) >= 0) addWorkshops(local, Number(index))
       expandWorld(local, Number(index), state.seed)
@@ -234,7 +236,7 @@ export class Game {
       addHarvest(local, Number(index), state.seed)
       for (const e of local.enemies) if (e.type === 'boss') prepareGuardian(e, Number(index))
     }
-    state.terrainVersion ??= 1
+    state.terrainVersion = Math.max(2, state.terrainVersion || 0)
 
     this.s = state
     this.emit = emit
@@ -1146,6 +1148,7 @@ export class Game {
     } else if (!this.cool && !this.dash)
       p.energy = Math.min(profile(p).stamina, p.energy + dt * 18 * (1 + (p.worn.amulet || 0) * 0.05) * (weather.recovery || 1) * (meal?.recovery || 1) * (tonic?.endurance ? 3 : 1))
 
+    const startX = p.x, startY = p.y
     if (this.dash)
       this.move(p, this.dx * dt * 240, this.dy * dt * 240)
     else if (length) {
@@ -1156,9 +1159,10 @@ export class Game {
       const speed = pace * boost * (weather.speed || 1) * dt / Math.max(1, length)
       this.move(p, x * speed, y * speed)
       p.face = x ? (x > 0 ? 'right' : 'left') : y > 0 ? 'front' : 'back'
-      this.walk += dt * (fast ? 17 : 12)
-    } else
-      this.walk = 0
+    }
+    const moved = Math.hypot(p.x - startX, p.y - startY)
+    this.running = !!(fast || this.dash) && moved > 0.001
+    this.walk = advanceStride(this.walk, moved, s.riding ? 51 : this.running ? 40 : 32)
 
     if (s.world === -1 && p.y < -94) return this.travel(0)
 
@@ -1246,7 +1250,6 @@ export class Game {
           const speed = (boss ? 34 : wolf ? 49 : 25) * (1 + s.world * 0.06) * dt / d
           const a = (p.x - e.x) * speed, b = (p.y - e.y) * speed
           e.flip = wolf || s.world > 0 ? a > 0 : a < 0
-          e.moving = true
           // Flying creatures can pursue the player across water and open sky.
           const flies = e.skin === 'starRay' || e.skin === 'shadowBat'
           if (s.world === 0 && Math.hypot(e.x + a - cottage.x, (e.y + b - cottage.y) * 1.45) < 53)
@@ -1256,6 +1259,8 @@ export class Game {
           if (!onMountain(e.x + a, e.y + b, s.world) && (flies || !water(e.x + a, e.y + b, s.world))) {
             e.x += a
             e.y += b
+            e.moving = true
+            e.stride = advanceStride(e.stride, Math.hypot(a, b), boss ? 46 : 26)
           }
         } else if (!e.cool) {
           // Start the warning sound and the visible attack radius together.

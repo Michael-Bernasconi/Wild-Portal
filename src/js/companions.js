@@ -1,3 +1,4 @@
+import {advanceStride} from './animation.js'
 import {atHome} from './cottage.js'
 import {distance, shrinesFor, villageFor, water, solidRadius} from './world.js'
 import {bolt} from './magic.js'
@@ -270,6 +271,7 @@ export class Party {
     if (Math.abs(next.x - f.x) > 0.5) f.flip = next.x > f.x
     f.x += (next.x - f.x) * step
     f.y += (next.y - f.y) * step
+    f.stride = advanceStride(f.stride, step * d, 30)
     f.moving = true
   }
 

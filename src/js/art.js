@@ -1,3 +1,5 @@
+import {drawWildlands, mapWildlands} from './wildlands.js'
+import {drawActor} from './animation.js'
 import {errandMarker} from './errands.js'
 import {drawSignature, warning} from './signatures.js'
 import {houseArt, houseLevel} from './cottage.js'
@@ -14,7 +16,8 @@ import {activeTonic, flora, potions} from './harvest.js'
 import {profile} from './classes.js'
 import {activeFriend, friendBonus} from './training.js'
 import {abilities, armor, fitted, weapons} from './rewards.js'
-import {gearTexture, drawCrown, crystalGlow} from './gear.js'
+import {gearTexture} from './gear.js'
+import {drawTraveler} from './traveler.js'
 import {drawAscent, drawChest, drawTrail, mapTrail} from './treasure.js'
 import {warnGuardian, guardianPose, strikeEffect, barrier} from './guardian.js'
 import {drawBolt, drawVolley, wandSprite, chargeTime} from './magic.js'
@@ -41,8 +44,9 @@ async function load(file, defs) {
     for (let i = 3; i < raw.data.length; i += 4) raw.data[i] = raw.data[i] > 133 ? 255 : 0
     g.putImageData(raw, 0, 0)
     const result = document.createElement('canvas')
-    // Keep fine roof tiles and window trim when the player approaches a house.
-    const scale = ['villages', 'outposts', 'cottage'].includes(file) ? 0.84 : 0.4
+    // Keep faces and costume details sharp at close range and in interiors.
+    const actor = /^(boy-|girl-|friend|keeper|local|chemist|horse)/.test(key)
+    const scale = ['villages', 'outposts', 'cottage'].includes(file) ? 0.84 : actor ? 0.58 : 0.4
     result.width = Math.round(w * scale)
     result.height = Math.round(h * scale)
     const ctx = result.getContext('2d')
@@ -373,8 +377,15 @@ function drawObject(g, o, p, t, time, index) {
     return
   }
   if (o.flash > 0) g.translate(Math.sin(t * 60) * 2, 0)
-  if (p.y < y && p.y > y - w && Math.abs(p.x - x) < w * 0.45) g.globalAlpha = 0.48
-  sprite(g, k === 'portal' ? 'portal' + index : o.skin || k, x, y, w)
+  const key = k === 'portal' ? 'portal' + index : o.skin || k
+  // Tall trees can hide the player even when their trunks are far away.
+  // Fade by projected height and leave enough contrast under overlapping trees.
+  if (p.y < y) {
+    const height = w * sprites[key].height / sprites[key].width
+    const overlap = Math.min(w * 0.54 + 10 - Math.abs(p.x - x), height * 1.24 - (y - p.y))
+    if (overlap > 0) g.globalAlpha = 1 - 0.81 * Math.min(1, overlap / 16)
+  }
+  sprite(g, key, x, y, w)
   if (k === 'torch') glow(g, x, y - 21, 21, '#ffb338cc')
   g.globalAlpha = 1
   if (o.damaged) {
@@ -433,66 +444,12 @@ function drawMount(g, game, stride) {
   return lift
 }
 
-// Combine the facing direction, walking cycle and equipped item in one pose.
-export function character(g, game) {
-  const {player: p, slot} = game.s
-  const walk = Math.sin(game.walk)
-  const rise = game.s.riding ? 19 + drawMount(g, game, walk) : round(Math.abs(walk) * 3)
-  const dx = round(p.x), dy = round(p.y) - rise
-  if (game.invincible && game.invincible % 0.16 < 0.08) g.globalAlpha = 0.45
-  const pose = p.avatar + '-' + (p.face === 'left' ? 'right' : p.face)
-  // Blend equipment around the same pose used for the inventory and the room.
-  const worn = p.worn || {}
-  if (worn.cape) sprite(g, gearKey(game.s, 'cape'), dx - 4, dy, 22)
-  sprite(g, pose, dx, dy, p.face === 'back' ? 23 : 25, p.face === 'left', round(walk))
-  // Fit the chestplate to the front or side view before drawing the held tool.
-  if (game.s.equipped) {
-    const side = p.face === 'left' || p.face === 'right'
-    sprite(g, gearKey(game.s, game.s.equipped), dx, dy - 4, side ? 12 : 15, p.face === 'left', 2)
-    if (game.s.equipped === 'astralMail' && game.s.crowned)
-      drawCrown(g, dx + (side ? (p.face === 'left' ? -3 : 3) : 0), dy - (side ? 34 : 37) + round(walk))
-  }
-  if (worn.boots) sprite(g, gearKey(game.s, 'boots'), dx, dy + 1, 10, false, 4)
-  const dir = p.face === 'left' ? -1 : 1
-  if (worn.gloves) sprite(g, gearKey(game.s, 'gloves'), dx + 8 * dir, dy - 7, 6)
-  if (worn.shield) sprite(g, gearKey(game.s, 'shield'), dx - 9 * dir, dy - 4, 12, dir < 0)
-  if (worn.amulet) sprite(g, gearKey(game.s, 'amulet'), dx, dy - 10, 6)
-  if (worn.helm && !(game.s.equipped === 'astralMail' && game.s.crowned)) {
-    // Crop the visor above the eyes to preserve each traveler's expression.
-    const helmet = sprites[gearKey(game.s, 'helm')]
-    g.drawImage(helmet, 0, 0, helmet.width, helmet.height * 0.53, dx - 12, dy - 37, 24, 13)
-  }
-  if (worn.ring) sprite(g, gearKey(game.s,'ring'), dx + 8 * dir, dy - 7, 4)
-  if (game.hitTime || slot) {
-    g.save()
-    g.translate(dx + dir * 9, dy - 10)
-    g.scale(dir, 1)
-    // Point the crystal along the shot instead of drawing a melee swing.
-    const key = profile(p).slots[slot]
-    const texture = gearKey(game.s, key)
-    if (key === 'wand' || key === 'staff') {
-      const angle = game.castAngle ?? 0
-      g.rotate(game.hitTime ? Math.atan2(Math.sin(angle), dir * Math.cos(angle)) + Math.PI / 2 : 0.42)
-      sprite(g, texture, 0, 4, key === 'staff' ? 12 : 13)
-      glow(g, 0, -17, game.hitTime ? 18 : 8, crystalGlow(key, game.s.upgrades?.[key]))
-      g.restore()
-      return
-    }
-    const torch = key === 'torch'
-    // Keep the upright hammer and dagger clear of the traveler's face at rest.
-    const restAngle = key === 'hammer' || key === 'dagger' ? 0.25 : torch ? 0.18 : -0.5
-    g.rotate(game.hitTime ? 1.9 - game.hitTime * 14 : restAngle)
-    sprite(g, texture, 5, 4, torch ? 10 : key === 'dagger' ? 9 : slot ? 18 : 11)
-    if (torch) glow(g, 5, -12, 12, '#ffc45caa')
-    g.restore()
-    if (game.hitTime) {
-      g.strokeStyle = '#fffdcdcc'
-      g.lineWidth = 2
-      g.beginPath()
-      g.arc(dx, dy - 10, 23, dir > 0 ? -1 : 2, dir > 0 ? 1 : 4.2)
-      g.stroke()
-    }
-  }
+// Keep the mount, traveler and inventory preview on the same foot anchor.
+const travelerArt = {sprites, gearKey, glow}
+
+export function character(g, game, time = 0) {
+  const lift = game.s.riding ? 19 + drawMount(g, game, Math.sin(game.walk)) : 0
+  drawTraveler(g, game, travelerArt, time, lift)
 }
 
 // Preview the same character layers used in play without equipping or spending anything.
@@ -536,14 +493,14 @@ function drawAbility(g, game, t) {
 function creature(g, e, t, index) {
   const boss = e.type === 'boss', wolf = e.type === 'wolf'
   const w = boss ? 70 : wolf ? 42 : e.skin && e.skin !== 'slime' ? 31 : 22
-  const jump = e.moving && !(e.frozen > 0) ? round(Math.abs(Math.sin(t * 10)) * 4) : 0
+  const phase = e.moving && !(e.frozen > 0) ? e.stride : 0
   if (e.wind > 0 && !boss) {
     ellipse(g, e.x, e.y, wolf ? 28 : 23, wolf ? 28 : 23, '#dd2a3666')
     mote(g, e.x, e.y - w, '#ffb595', 1)
   }
   // Keep the shadow on the ground while the guardian jumps or lunges.
   const pose = boss ? guardianPose(e, index) : {x: 0, y: 0}
-  g.translate(round(e.x + pose.x), round(e.y + pose.y - jump))
+  g.translate(round(e.x + pose.x), round(e.y + pose.y))
   if (e.hunter != null) {
     glow(g, 0, -18, 38, '#b766ffbd')
     sprite(g,'moonstone',0,-44,12)
@@ -551,7 +508,8 @@ function creature(g, e, t, index) {
   }
   if (boss) glow(g, 0, -28, 54, e.shield ? '#54dfff77' : '#fc65b688')
   if (e.flash > 0) g.globalAlpha = 0.5
-  sprite(g, e.skin || e.type, 0, 0, w, e.flip, e.wind > 0 && !boss ? 3 : round(Math.sin(t * 4)))
+  const key = e.skin || e.type
+  drawActor(g, sprites[key], key, 0, 0, w, e.flip, phase, e.frozen > 0 ? 0 : t, e.wind > 0 && !boss)
   g.globalAlpha = 1
   if (boss) {
     barrier(g, e, t)
@@ -681,7 +639,7 @@ function drawErrand(g, x, y, marker) {
 // The blue speech bubble distinguishes story conversations from gold quest markers.
 function drawResident(g, s, o, t) {
   const key = o.skin || 'keeper' + s.world
-  sprite(g, key, o.x, o.y, o.size, o.flip, o.moving ? round(Math.sin(t * 11)) : 0)
+  drawActor(g, sprites[key], key, o.x, o.y, o.size, o.flip, o.moving ? o.stride : 0, t)
   if (o.type === 'merchant') return sprite(g,'gold',o.x,o.y - 46 + Math.sin(t*3)*2,15)
   if (o.type === 'stable' && !o.name) return
   if (Math.abs(s.player.x - o.x) < 22 && o.y - s.player.y > 10 && o.y - s.player.y < 82) return
@@ -708,8 +666,7 @@ function drawFriend(g, s, o, t) {
   // Recovering companions stay beside the traveler while their abilities are paused.
   if (following && activeFriend(s) == null) g.globalAlpha = 0.4
   else if (following && o.flash > 0 && o.flash % 0.2 < 0.1) g.globalAlpha = 0.6
-  const hop = o.moving ? Math.abs(Math.sin(t * 12)) * 4 : 0
-  let x = o.x, y = o.y - (friend.flying ? 10 + bob * 3 : hop)
+  let x = o.x, y = o.y - (friend.flying ? 10 + bob * 3 : 0)
   if (task) {
     glow(g, x, o.y - 8, 24, '#ffd357bb')
     sprite(g, friend.icon, x, o.y + bob * 2, o.size)
@@ -722,7 +679,9 @@ function drawFriend(g, s, o, t) {
       }
       glow(g, x, y - 10, 22, friend.shot || (friend.heal ? '#65ffc4' : i === 5 ? '#91ff53' : '#ffde8a'))
     }
-    sprite(g, 'friend' + i, x, y, o.size, following ? o.flip : s.player.x > x, round(bob))
+    const key = 'friend' + i
+    drawActor(g, sprites[key], key, x, y, o.size, following ? o.flip : s.player.x > x,
+      o.moving ? o.stride : 0, t + i)
   }
   if (following) return
   const bond = s.bonds[i]
@@ -817,10 +776,11 @@ export function paint(g, game, t, fx) {
     g.fillStyle = '#070916'
     g.fillRect(x, y, w, h)
     g.drawImage(caveArt, -310, -174, 620, 349)
-    sprite(g, 'caveBat', -119 + Math.sin(t) * 42, -81 + Math.cos(t * 2) * 9,
-      23, Math.cos(t) > 0, round(Math.sin(t * 13) * 3))
+    drawActor(g, sprites.caveBat, 'caveBat', -119 + Math.sin(t) * 42, -81 + Math.cos(t * 2) * 9,
+      23, Math.cos(t) > 0, t * 5, t)
   } else {
     terrain(g, x, y, w, h, t, index)
+    if (index === 0) drawWildlands(g, sprites, x, y, w, h, t)
     if (index > 0) {
       const guided = activeFriend(game.s) === 1 && objects.some(o => o.secret && !o.opened)
       drawTrail(g, secretPath(index), t, guided)
@@ -860,10 +820,21 @@ export function paint(g, game, t, fx) {
         services[o.type] || (o.type === 'cottage' && houseLevel(game.s)))) doorstep(g, o, t, index)
   }
 
-  // Keep the traveler visible during lunges that overlap their position.
-  if (boss && boss.y > p.y && Math.abs(boss.x - p.x) < 44 && boss.y - p.y < 70) {
-    scene.splice(scene.indexOf(p), 1)
-    scene.splice(scene.indexOf(boss) + 1, 0, p)
+  // A follower on a narrow trail or a villager in conversation can stand
+  // directly over the traveler. Keep the outfit visible during these overlaps.
+  const traveler = scene.indexOf(p)
+  let front = traveler
+  for (let i = traveler + 1; i < scene.length; i++) {
+    const o = scene[i], dy = o.y - p.y
+    if (dy >= 70) break
+    const dx = Math.abs(o.x - p.x)
+    if (o === boss && dx < 44) front = i
+    else if (dx < 19 && dy < 35 &&
+      (o.type === 'keeper' || o.type === 'friend' || o.type === 'follower' || game.people.includes(o))) front = i
+  }
+  if (front > traveler) {
+    scene.splice(traveler, 1)
+    scene.splice(front, 0, p)
   }
   for (const o of scene) {
     g.save()
@@ -873,7 +844,7 @@ export function paint(g, game, t, fx) {
     g.scale(depth, depth / tilt)
     g.translate(-o.x, -o.y)
     if (o === p)
-      character(g, game)
+      character(g, game, t)
     else if (o.type === 'keeper' || game.people.includes(o))
       drawResident(g, game.s, o, t)
     else if (o.type === 'friend' || o.type === 'objective' || o.type === 'follower')
@@ -1037,6 +1008,7 @@ export function drawMap(canvas, s, full = false) {
   const guided = activeFriend(s) === 1
   if (guided && s.world > 0 && s.objects.some(o => o.secret && !o.opened))
     mapTrail(g, secretPath(s.world), px, py)
+  if (s.world === 0) mapWildlands(g, px, py, scale)
   if (s.world === 0) sprite(g, 'summit', px(summit.x), py(summit.y), summit.size * scale)
   for (const o of s.enemies) ellipse(g, px(o.x), py(o.y), 2, 2, '#d53138')
 

@@ -1,3 +1,4 @@
+import {advanceStride, drawActor} from './animation.js'
 import {character, sprite, sprites} from './art.js'
 import {towns, services} from './towns.js'
 import {houseLevel, houseNames} from './cottage.js'
@@ -102,9 +103,10 @@ function drawRoom(s) {
     g.ellipse(0, -1, 15, 3.5, 0, 0, Math.PI * 2)
     g.fill()
     if (actor === player) {
-      character(g, {s: {...s, player: {...player, x: 0, y: 0}, riding: false, slot: 0}, walk})
+      character(g, {s: {...s, player: {...player, x: 0, y: 0}, riding: false, slot: 0}, walk}, time)
     } else {
-      sprite(g, actor.skin, 0, 0, 29, actor.x > player.x, Math.round(Math.sin(time * 3)))
+      drawActor(g, sprites[actor.skin], actor.skin, 0, 0, 29, actor.stride ? actor.flip : actor.x > player.x,
+        actor.stride, time)
     }
     g.restore()
   }
@@ -125,8 +127,12 @@ export function walkRoom(s, dt, dx, dy, pad = false) {
   room.time += dt
   if (dx || dy) room.goal = null
   for (const a of room.targets) {
-    if (!a.skin || distance(a,p) < 105) continue
-    a.x = a.base + Math.sin(room.time * 0.8 + a.base) * 18
+    if (!a.skin) continue
+    const goal = a.base + Math.sin(room.time * 0.8 + a.base) * 18
+    const step = distance(a,p) < 105 ? 0 : clamp(goal - a.x, -22 * dt, 22 * dt)
+    a.x += step
+    a.flip = step < 0
+    a.stride = advanceStride(a.stride, Math.abs(step), 31)
   }
   const goal = room.goal
   if (goal) {
@@ -138,6 +144,7 @@ export function walkRoom(s, dt, dx, dy, pad = false) {
       if (goal.id) return goal.id
     }
   }
+  const startX = p.x, startY = p.y
   const speed = 191 * dt / Math.max(1, Math.hypot(dx,dy))
   const x = clamp(p.x + dx * speed, 81, 546)
   const y = clamp(p.y + dy * speed, 251, Math.abs(x - 313) < 32 ? 409 : 370)
@@ -146,7 +153,7 @@ export function walkRoom(s, dt, dx, dy, pad = false) {
   if (free(p.x,y)) p.y = y
   if (p.y > 398) return 'resume'
   if (dx || dy) p.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'front' : 'back')
-  room.walk = dx || dy ? room.walk + dt * 12 : 0
+  room.walk = advanceStride(room.walk, Math.hypot(p.x - startX, p.y - startY), 86)
   room.near = room.targets.filter(a => distance(p,a) < (a.id === 'resume' ? 52 : 94))
     .sort((a,b) => distance(p,a) - distance(p,b))[0]
   const label = room.near && (room.near.skin ? 'Talk to ' : '') + room.near.label

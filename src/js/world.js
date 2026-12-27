@@ -6,6 +6,10 @@ import {regional} from './materials.js'
 const innerLimit = 760
 export const limit = 1050
 
+// The Wildlands end in three rocky ridges and a gently curving southern beach.
+export const ridgeLimit = limit - 18
+export const coastY = x => Math.round(limit - 44 + 12 * Math.sin(x / 62) + 4 * Math.sin(x / 19))
+
 // The original clearing keeps its winding paths and portal position.
 export const gate = worlds[0].gate
 
@@ -198,7 +202,8 @@ export function bankDistance(x, y, index = 0) {
   if (!worlds[index]?.river) return Infinity
   const horizontal = eastWest(index)
   const t = horizontal ? x : y
-  return Math.abs((horizontal ? y : x) - river(t, index)) - width(t, index)
+  const bank = Math.abs((horizontal ? y : x) - river(t, index)) - width(t, index)
+  return index === 0 && y > 850 ? Math.min(bank, coastY(x) - y) : bank
 }
 
 // Match the walkable strip on each deck to the direction of the crossing.
@@ -244,6 +249,7 @@ export function peakTrail(x) {
 // Follow the rounded foothills and the diagonal western ridge up to the north edge.
 export function onMountain(x, y, index = 0, margin = 0) {
   if (index !== 0) return false
+  if (Math.max(Math.abs(x), -y) + margin >= ridgeLimit) return true
   const radius = summit.size * 0.49
   const dy = y - (summit.y - 80)
   if (dy < 0) {
@@ -485,6 +491,25 @@ export function updatePortal(local, index) {
   }
 }
 
+// Retire the tree wall from older saves. Keep camps, ore and picked resources
+// intact, relocating only the objects or spawn points now on rock or at sea.
+export function updateWildlands(local) {
+  const rim = o => Math.min(ridgeLimit - Math.max(Math.abs(o.x), -o.y), coastY(o.x) - o.y)
+  const moved = []
+  local.objects = local.objects.filter(o => {
+    const gap = rim(o)
+    if (gap > 48) return true
+    if (['oak', 'elm', 'pine', 'rock', 'mountain', 'bush'].includes(o.type)) return false
+    if (gap < Math.max(12, o.size / 2)) moved.push(o)
+    return true
+  })
+  for (const o of moved) moveToLand(o, local, 0)
+  for (const point of [local.player, local.checkpoint, ...local.enemies.flatMap(e => [e, e.home])]) {
+    if (point && rim(point) < 6 && (water(point.x, point.y) || onMountain(point.x, point.y, 0, 4)))
+      moveToLand(point, local, 0)
+  }
+}
+
 // Extend a saved region once. Retire the old perimeter, but keep mined nodes,
 // camps, shrine progress and anything the player left on the inner roads.
 export function expandWorld(local, index, seed) {
@@ -510,6 +535,7 @@ export function expandWorld(local, index, seed) {
     for (let y = -limit - 50; y <= limit + 50; y += 50) {
       const u = x + Math.floor(rng() * 18), v = y + Math.floor(rng() * 18)
       const edge = Math.max(Math.abs(u), Math.abs(v))
+      if (index === 0 && (Math.max(Math.abs(u), -v) >= ridgeLimit - 48 || v >= coastY(u) - 48)) continue
       if (villages[index].shops.some(h => Math.abs(u - h.x) < 85 && Math.abs(v - h.y) < 110)) continue
       if (edge < innerLimit + 25 || (Math.abs(u - town.x) < 190 && Math.abs(v - town.y) < 145) ||
           !clearGround(u, v, index, 22) || trail(u, v, index) < 28) continue

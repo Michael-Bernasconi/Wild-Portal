@@ -1,3 +1,4 @@
+import {advanceStride} from './animation.js'
 import {villagers} from './errands.js'
 import {outpostFor, distance, clamp} from './world.js'
 
@@ -65,6 +66,7 @@ export function stroll(s, people, dt) {
     const step = clamp(next - o.x, -32 * dt, 32 * dt)
     o.moving = Math.abs(next - o.x) > 0.1
     if (o.moving) o.flip = step < 0
+    o.stride = advanceStride(o.stride, Math.abs(step), 22)
     o.x += step
   }
 }

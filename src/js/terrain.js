@@ -1,10 +1,12 @@
 import {worlds} from './realms.js'
 import {
   shrinesFor, routesFor, pathsFor, branchesFor, islands, river, width, trail, bridgesFor, eastWest,
-  bankDistance, gateFor, random, clamp, outpostFor
+  coastY, limit, bankDistance, gateFor, random, clamp, outpostFor
 } from './world.js'
 
 const tile = 224
+// Only the southernmost tiles need a coastline sample for each column.
+const beachStart = limit - 120
 const grass =
   ['#287440', '#368643', '#479b44', '#5eaf47', '#74bc48', '#88c74d', '#9bd152', '#add95b']
 const sand = ['#c28d50', '#d99f59', '#e6b365', '#efc075', '#f6cc82']
@@ -165,13 +167,23 @@ function chunk(cx, cy, index) {
     cache.set(key, c)
     return c
   }
+  const shore = oy + tile > beachStart ? Array.from({length: tile}, (_, i) => coastY(ox + i)) : null
   for (let j = 0; j < tile; j++) {
     const y = oy + j, bank = river(y), r = width(y)
     for (let i = 0; i < tile; i++) {
       const x = ox + i, small = noise(x, y, 4), fine = rng()
       const d = Math.abs(x - bank) - r + small * 2 + fine * 0.9
       let col
-      if (d < 3) {
+      // Merge the river mouth into shallow turquoise water, then deeper blue.
+      const beach = shore ? y - shore[i] : -Infinity
+      if (beach >= 0) {
+        const depth = beach + noise(x / 2, y, 13) * 14 + fine * 2
+        col = depth < 13 ? '#7ee7ce' : depth < 24 ? '#39d6c9' : depth < 40 ? '#19b6c4' :
+          depth < 60 ? '#1098bc' : depth < 96 ? '#0e82b0' : '#12649b'
+      } else if (beach > -43 - small * 9 && d > 1) {
+        const shade = Math.min(4, Math.floor(fine * 1.4 + small * 2.2 + 1))
+        col = beach > -7 ? '#d29856' : beach > -14 ? '#edb76b' : sand[shade]
+      } else if (d < 3) {
         const depth = d + noise(x, y * 2, 8) * 4
         col = d > 1.5 ? '#75953b' :
           d > 0       ? '#976337' :
@@ -201,6 +213,11 @@ function chunk(cx, cy, index) {
   for (let i = 0; i < 1480; i++) {
     const x = rng() * tile | 0, y = rng() * tile | 0, X = x + ox, Y = y + oy,
           d = Math.abs(X - river(Y)) - width(Y)
+    if (shore && Y > shore[x] - 46) {
+      if (Y >= shore[x]) rect('#9fffea55', x, y, 4, 1)
+      else if (d > 1) rect(rng() < 0.5 ? '#be8247' : '#fff1aa', x, y, 2, 1)
+      continue
+    }
     const p = trail(X, Y)
     if (d < -7) {
       rect(rng() < 0.5 ? '#77f1df99' : '#006fa733', x, y, 1 + (rng() * 5 | 0), 1)
@@ -227,7 +244,7 @@ function chunk(cx, cy, index) {
   for (let i = 0; i < 92; i++) {
     const x = rng() * tile | 0, y = rng() * tile | 0, X = x + ox, Y = y + oy
     const d = Math.abs(X - river(Y)) - width(Y)
-    if (d < 1 || trail(X, Y) < 17) continue
+    if ((shore && Y > shore[x] - 46) || d < 1 || trail(X, Y) < 17) continue
     if (d < 8) {
       for (let j = 0; j < 6; j++) {
         const h = 3 + Math.floor(rng() * 8)
