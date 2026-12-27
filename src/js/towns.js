@@ -1,7 +1,6 @@
 import {outpostFor, distance, clamp} from './world.js'
 
-// The shopkeeper, host and passerby all live in the same square. Only the
-// passerby has no inventory or quest, so stopping to chat is always optional.
+// Each region has its own attendants and a neighbor with a story to tell.
 export const towns = [
   ['Fern', 'Pip', 'Ada', 'I bake two loaves every morning. Fenrir has yet to explain where the second one goes.',
     'Your grandmother sent me her recipe. The secret is a spoonful of honey.'],
@@ -34,15 +33,17 @@ export {potions} from './harvest.js'
 export function residents(s) {
   const town = towns[s.world]
   if (!town) return []
-  const {x, y, service} = outpostFor(s.world)
+  const {x, y, service, houses} = outpostFor(s.world)
   const people = [
-    {type: 'alchemist', skin: 'chemist' + s.world, name: town.alchemist, offset: -84, size: 29},
+    {type: 'alchemist', skin: 'chemist' + s.world, name: town.alchemist, offset: 0, size: 29},
     {type: service, skin: town.hostSkin, name: town.host, offset: 84, size: 29},
     {type: 'neighbor', skin: town.neighborSkin, name: town.neighbor, offset: 0, size: 30}
   ]
   if (mounts[s.world] && !s.riding)
     people.push({type: 'stable', skin: 'horse' + s.world, offset: 113, size: 49})
   const actors = people.map((o, i) => ({...o, x: x + o.offset, y: y + [0, 0, 52, 60][i]}))
+  // The alchemist patrols the new doorstep instead of crossing the whole map.
+  Object.assign(actors[0], {x: houses[0].x, y: houses[0].y + 45})
   actors.push({type: 'merchant', name: 'Milo', skin: 'local1', x: x - 65, y: y + 93, offset: -65, size: 31})
   return actors
 }
@@ -56,7 +57,8 @@ export function stroll(s, people, dt) {
       continue
     }
     const phase = o.type === 'merchant' ? s.time * 0.095 : s.time * 0.48 + i * 2
-    const next = town.x + o.offset + Math.sin(phase) * (o.type === 'merchant' ? 61 : i === 2 ? 40 : 18)
+    const base = o.type === 'alchemist' ? town.houses[0].x : town.x
+    const next = base + o.offset + Math.sin(phase) * (o.type === 'merchant' ? 61 : i === 2 ? 40 : 18)
     const step = clamp(next - o.x, -32 * dt, 32 * dt)
     o.moving = Math.abs(next - o.x) > 0.1
     if (o.moving) o.flip = step < 0

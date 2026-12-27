@@ -1,41 +1,159 @@
-import {drawPreview} from './art.js'
+import {character, sprite, sprites} from './art.js'
+import {towns, services} from './towns.js'
+import {houseLevel, houseNames} from './cottage.js'
+import {companions} from './companions.js'
+import {clamp, distance} from './world.js'
+import {t} from './i18n.js'
 
-// Coordinates live only while the room is open. The adventure stays on the doorstep.
-const stations = ['home-sleep', 'storage', 'hearth']
-let x, y
-
-export function roomPanel() {
-  const labels = ['Bed','Storage chest','Cook']
-  return '<div id="room">' + stations.map((key,i) => '<button class="action" data-action="' +
-    key + '">' + labels[i] + '</button>').join('') +
-    '<canvas width="192" height="156"></canvas></div>' +
-    '<button class="action" data-action="cottage">Leave room</button>'
+// Room coordinates are transient. Saving indoors keeps the actual world and doorway.
+const rooms = ['weaponsmith', 'armorer', 'alchemist', 'inn', 'stable', 'cottage']
+const sheet = new Image()
+sheet.src = new URL('../assets/backgrounds/interiors.png', import.meta.url)
+export const loadRooms = () => sheet.decode()
+export const isShop = id => rooms.includes(id) && id !== 'cottage'
+export let interior = null
+export function leaveRoom() {
+  interior = null
 }
 
-function place() {
-  const canvas = document.querySelector('#room canvas')
-  canvas.style.left = x + '%'
-  canvas.style.top = y + '%'
-  const closest = y > 84 ? 'cottage' : stations[x < 35 ? 0 : x < 65 ? 1 : 2]
-  for (const button of document.querySelectorAll('#room button'))
-    button.classList.toggle('near', button.dataset.action === closest)
-  return closest
+// The service ID still goes through the normal door, inventory and currency checks.
+export function startRoom(s, type) {
+  const town = towns[s.world], home = type === 'cottage'
+  const title = home ? houseNames[houseLevel(s)] : services[type] ||
+    (type === 'armorer' ? 'Armorer' : 'Weaponsmith')
+  const host = {
+    weaponsmith: ['local3', 'Weaponsmith'],
+    armorer: ['local1', 'Armorer'],
+    alchemist: ['chemist' + s.world, town.alchemist],
+    stable: [town.hostSkin, town.host],
+    inn: [town.hostSkin, town.host]
+  }[type]
+  const targets = home ? [
+    {id: 'home-sleep', label: 'Bed', x: 132, y: 244},
+    {id: 'storage', label: 'Storage chest', x: 313, y: 223},
+    {id: 'hearth', label: 'Cook', x: 466, y: 224}
+  ] : [
+    {id: type, label: host[1], skin: host[0], x: 254, y: 258},
+    {id: 'neighbor', label: town.neighbor, skin: town.neighborSkin === host[0] ? 'local2' : town.neighborSkin,
+      x: 480, y: 309}
+  ]
+  if (home && s.companion != null) {
+    targets.push({id: 'listen', label: companions[s.companion].name,
+      skin: 'friend' + s.companion, x: 174, y: 344})
+  }
+  for (const actor of targets) actor.base = actor.x
+  targets.push({id: 'resume', label: 'Leave room', x: 313, y: 404})
+  interior = {title, type, targets, cell: rooms.indexOf(type), time: 0, walk: 0,
+    player: {...s.player, x: 313, y: 336, face: 'back'}}
+}
+
+// Labels are also touch targets. Tapping one walks to the person or furniture first.
+export function roomPanel() {
+  return '<div id="room"><canvas width="1254" height="836"></canvas>' +
+    interior.targets.map((a,i) => '<button class="room-target" data-action="approach-' +
+      i + '">' + a.label + '</button>').join('') +
+    '</div><div class="room-controls"><span>Walk with WASD, the left stick or a tap.</span>' +
+    '<button class="action" data-action="room-use"></button></div>'
+}
+
+export function approach(index) {
+  const target = interior.targets[index]
+  if (target) interior.goal = target
 }
 
 export function enterRoom(s) {
-  x = 50
-  y = 81
-  drawPreview(document.querySelector('#room canvas'),s,s.equipped,0)
-  place()
+  const room = document.getElementById('room')
+  const canvas = room.querySelector('canvas')
+  interior.g = canvas.getContext('2d')
+  interior.buttons = room.querySelectorAll('button')
+  interior.use = document.querySelector('[data-action="room-use"]')
+  canvas.onpointerdown = e => {
+    const box = canvas.getBoundingClientRect()
+    const point = {x: (e.clientX - box.left) * 627 / box.width, y: (e.clientY - box.top) * 418 / box.height}
+    interior.goal = interior.targets.find(a => Math.abs(a.x - point.x) < 46 &&
+      point.y > a.y - 90 && point.y < a.y + 12) ||
+      {x: clamp(point.x, 81, 546), y: clamp(point.y, 251, 370)}
+  }
+  walkRoom(s, 0, 0, 0)
 }
 
-// WASD moves the traveler. The same three actions are direct touch and controller targets.
-export function walkRoom(keys,dt) {
-  const dx = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
-  const dy = Number(keys.has('KeyS')) - Number(keys.has('KeyW'))
-  if (dx || dy) {
-    x = Math.max(12, Math.min(88, x + dx * 54 * dt))
-    y = Math.max(63, Math.min(94, y + dy * 81 * dt))
+// Draw occupants from back to front, scaling both feet and shadows with distance.
+function drawRoom(s) {
+  const {g, cell, player, targets, time, walk, type} = interior
+  g.setTransform(2, 0, 0, 2, 0, 0)
+  g.imageSmoothingEnabled = false
+  g.drawImage(sheet, cell % 2 * 627, Math.floor(cell / 2) * 418, 627, 418, 0, 0, 627, 418)
+  // Firelight or cauldron light falls on the floor beneath the back wall.
+  const light = [[304,174],[316,100],[123,186],[415,180],[242,113],[461,165]][cell]
+  const glow = g.createRadialGradient(...light, 0, ...light, 152 + 5 * Math.sin(time * 6))
+  glow.addColorStop(0, cell === 2 ? '#40fff559' : cell === 1 ? '#75baff40' : '#ffae384a')
+  glow.addColorStop(1, '#ffc36300')
+  g.fillStyle = glow
+  g.fillRect(0, 0, 627, 418)
+  if (type === 'stable') sprite(g, 'horse' + s.world, 408, 221, 110, true)
+  const actors = targets.filter(a => a.skin).concat(player).sort((a,b) => a.y - b.y)
+  for (const actor of actors) {
+    const scale = 2.15 + (actor.y - 240) / 320
+    g.save()
+    g.translate(actor.x, actor.y)
+    g.scale(scale, scale)
+    g.fillStyle = '#100a2099'
+    g.beginPath()
+    g.ellipse(0, -1, 15, 3.5, 0, 0, Math.PI * 2)
+    g.fill()
+    if (actor === player) {
+      character(g, {s: {...s, player: {...player, x: 0, y: 0}, riding: false, slot: 0}, walk})
+    } else {
+      sprite(g, actor.skin, 0, 0, 29, actor.x > player.x, Math.round(Math.sin(time * 3)))
+    }
+    g.restore()
   }
-  return place()
+  for (const [i,a] of targets.entries()) {
+    const b = interior.buttons[i]
+    const height = a.skin ? 29 * sprites[a.skin].height / sprites[a.skin].width *
+      (2.15 + (a.y - 240) / 320) + 9 : a.id === 'resume' ? 0 : 35
+    b.style.left = (a.base ?? a.x) / 6.27 + '%'
+    b.style.top = (a.y - height) / 4.18 + '%'
+    b.classList.toggle('near', interior.near === a)
+  }
+}
+
+// A short approach radius lets people pause for conversation. The bottom
+// threshold remains open while the furniture and side walls block movement.
+export function walkRoom(s, dt, dx, dy, pad = false) {
+  const room = interior, p = room.player
+  room.time += dt
+  if (dx || dy) room.goal = null
+  for (const a of room.targets) {
+    if (!a.skin || distance(a,p) < 105) continue
+    a.x = a.base + Math.sin(room.time * 0.8 + a.base) * 18
+  }
+  const goal = room.goal
+  if (goal) {
+    dx = goal.x - p.x
+    dy = goal.y - p.y
+    if (Math.hypot(dx,dy) < (goal.id ? 78 : 6)) {
+      room.goal = null
+      dx = dy = 0
+      if (goal.id) return goal.id
+    }
+  }
+  const speed = 191 * dt / Math.max(1, Math.hypot(dx,dy))
+  const x = clamp(p.x + dx * speed, 81, 546)
+  const y = clamp(p.y + dy * speed, 251, Math.abs(x - 313) < 32 ? 409 : 370)
+  const free = (x,y) => !room.targets.some(a => a.skin && Math.hypot(a.x - x, (a.y - y) * 1.6) < 44)
+  if (free(x,p.y)) p.x = x
+  if (free(p.x,y)) p.y = y
+  if (p.y > 398) return 'resume'
+  if (dx || dy) p.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'front' : 'back')
+  room.walk = dx || dy ? room.walk + dt * 12 : 0
+  room.near = room.targets.filter(a => distance(p,a) < (a.id === 'resume' ? 52 : 94))
+    .sort((a,b) => distance(p,a) - distance(p,b))[0]
+  const label = room.near && (room.near.skin ? 'Talk to ' : '') + room.near.label
+  const prompt = label ? (pad ? 'A' : 'E') + ' · ' + t(label) : t('Move closer to interact')
+  if (room.use.textContent !== prompt) {
+    room.use.disabled = !label
+    room.use.textContent = prompt
+  }
+  drawRoom(s)
 }

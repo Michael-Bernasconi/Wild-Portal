@@ -1,6 +1,6 @@
 import {nextDawn, plants} from './harvest.js'
 
-// The front step faces the road between the armorer and the alchemist.
+// The front step faces the road between the weaponsmith and the inn.
 export const cottage = {type: 'cottage', x: 496, y: 310, size: 133}
 export const doorstep = {x: cottage.x, y: cottage.y + 43}
 export const houseNames = ['Construction site', 'Woodland cottage', 'Garden cottage', 'Travelers’ lodge']

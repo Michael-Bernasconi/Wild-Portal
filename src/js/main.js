@@ -14,7 +14,7 @@ import {
 } from './cottage.js'
 import {activeTonic, canBrew, flora, finalCost, plants} from './harvest.js'
 import {mounts, services, potions, towns} from './towns.js'
-import {villageFor, outpostFor, shrinesFor, clamp} from './world.js'
+import {villageFor, businessesFor, outpostFor, shrinesFor, clamp} from './world.js'
 import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './art.js'
 import {Controller} from './gamepad.js'
 import {SaveSlots, summary} from './saves.js'
@@ -25,7 +25,7 @@ import {fishMeals, catches, transfer, tend, makeSupply, catchFish} from './survi
 import {
   loadout, materialGrid, partPanel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel, prices
 } from './fieldMenus.js'
-import {roomPanel, enterRoom, walkRoom} from './room.js'
+import {roomPanel, enterRoom, walkRoom, interior, startRoom, leaveRoom, isShop, loadRooms, approach} from './room.js'
 import {GameAudio} from './audio.js'
 
 // Look up the fixed interface elements defined in index.html.
@@ -36,7 +36,7 @@ const saves = new SaveSlots()
 const titleMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'difficulty', 'confirm', 'invalid']
 const selectionMenus = [...titleMenus, 'training',
   'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'fire', 'harvest', 'cottage', 'garden',
-  'line', 'part', 'survival', 'fishing', 'merchant', 'room', 'storage', 'hearth']
+  'line', 'part', 'survival', 'fishing', 'merchant', 'storage', 'hearth']
 let pendingMode = 'normal'
 let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = null
 let lastSaveOK = true
@@ -173,6 +173,10 @@ function toast(text) {
 function emit(type, data, extra) {
   if (type === 'save') return save()
   if (type === 'sound') return audio.play(data)
+  if (type === 'panel' && isShop(data)) {
+    startRoom(game.s, data)
+    return show('room')
+  }
   if (type === 'panel') return show(data, extra)
 
   // A world change clears local effects and saves the new location without replaying the story.
@@ -181,7 +185,7 @@ function emit(type, data, extra) {
     const region = realm(game.s.world)
     // Give the first conversation a signpost without adding a required quest.
     if (game.s.world === 0 && !game.s.stage && !game.s.tales?.includes('keeper0'))
-      return toast(region.name + ' • Talk to ' + keepers[0].name + ' near the workshops')
+      return toast(region.name + ' • Talk to ' + keepers[0].name + ' near the weaponsmith')
     toast(game.s.world === 2 && !game.s.items.wand ? region.name + ' • Magic wand available in Crafting' : region.name)
     return
   }
@@ -266,9 +270,10 @@ function resize() {
   const scale =
     clamp(Math.min(innerWidth / (portrait ? 610 : 1040), innerHeight / 620), 0.48, 1.15)
   document.documentElement.style.setProperty('--scale', Math.min(1, scale))
-  const zoom = portrait ? innerWidth / 370 : Math.min(innerWidth / 620, innerHeight / 348)
-  world.width = Math.round(innerWidth / zoom)
-  world.height = Math.round(innerHeight / zoom)
+  // Keep the HUD independent of the closer camera and render two pixels per world unit.
+  const zoom = portrait ? innerWidth / 330 : Math.min(innerWidth / 540, innerHeight / 304)
+  world.width = 2 * Math.round(innerWidth / zoom)
+  world.height = 2 * Math.round(innerHeight / zoom)
 }
 
 // Build the meters and attach quick slot hints once the sprite sheets are ready.
@@ -414,8 +419,8 @@ function hud() {
     // Keep the prompt near the traveler as the camera shifts in the cave or at the peak.
     // Place the label below both speakers when a resident stands in the foreground.
     const feet = game.people.includes(target) ? Math.max(p.y, target.y) : p.y
-    const offset = (feet - camera.y) / world.height
-    const horizontal = s.world === -1 ? (p.x - camera.x) / world.width : 0.5
+    const offset = (feet - camera.y) / camera.h
+    const horizontal = (p.x - camera.x) / camera.w
     $('prompt').style.left = clamp(horizontal * 100, 19, 81) + '%'
     $('prompt').style.top = 'calc(' + offset * 100 + '% + 28px)'
     const text = game.prompt(target)
@@ -487,6 +492,7 @@ function enterWorld(intro = null, scene = 'story') {
 // Clear held keys before returning control to the player.
 function close() {
   if (atTitle) return showTitle()
+  leaveRoom()
   $('overlay').hidden = true
   $('hud').inert = false
   dialog = ''
@@ -590,11 +596,16 @@ function tonicList(s, buying = false) {
   }).join('')
 }
 
-// Display local directions on both the full map and the trail marker.
+// Show each building separately. Compass bearings use the actual doorstep,
+// so directions on the trail marker and the map agree in every region.
 function townDirections(index) {
-  const {service, hint} = outpostFor(index)
-  return row(img('alchemist' + index) + 'Alchemist • ' + services[service] + img(service + index),
-    hint + ' of spawn')
+  const {service} = outpostFor(index)
+  const directions = ['East','Southeast','South','Southwest','West','Northwest','North','Northeast']
+  const names = {weaponsmith: 'Weaponsmith', armorer: 'Armorer', alchemist: 'Alchemist', [service]: services[service]}
+  return businessesFor(index).map(o => {
+    const bearing = Math.round(Math.atan2(o.y + 40, o.x) * 4 / Math.PI)
+    return row(img(o.skin) + names[o.type], directions[(bearing + 8) % 8] + ' of spawn')
+  }).join('')
 }
 
 // Display the next change on the map, including the protection actually in use.
@@ -611,7 +622,7 @@ function outlook(s) {
 // Keep the directions available on the trail sign and after claiming the keys.
 function houseDirections(s) {
   if (s.world !== 0) return ''
-  return row(img(houseArt(s)) + houseNames[houseLevel(s)], 'East of the armorer')
+  return row(img(houseArt(s)) + houseNames[houseLevel(s)], 'East of the weaponsmith')
 }
 
 // Each cutting consumes one item now and returns a single harvest after dawn.
@@ -794,9 +805,9 @@ function fieldTask(index, sites) {
 function requestText(s, i) {
   const friend = companions[i], status = progress(s, i)
   if (s.companion === i) return 'Traveling with you'
-  if (s.bonds[i]?.done) return 'Waiting between the workshops'
-  if (!status) return 'Meet ' + friend.name + ' between the workshops'
-  if (status.ready) return 'Return to ' + friend.name + ' at the workshops'
+  if (s.bonds[i]?.done) return 'Waiting by the weaponsmith'
+  if (!status) return 'Meet ' + friend.name + ' by the weaponsmith'
+  if (status.ready) return 'Return to ' + friend.name + ' by the weaponsmith'
   if (status.search) return friend.task + ' • ' + fieldTask(i, status.remaining)
   return 'Bring ' + names[friend.item].toLowerCase() + ' • ' + status.count + '/' + status.goal
 }
@@ -863,7 +874,7 @@ function exchange(s, question, icon, name, answer) {
 
 // Restored gates unlock their entries even in saves from before the journal existed.
 function storyJournal(s) {
-  let body = '<p>Each restored gate adds a page. Look for the Keepers near the workshops.</p>' +
+  let body = '<p>Each restored gate adds a page. Look for the Keepers near the weaponsmith.</p>' +
     btn('opening', img(s.player.avatar + '-portrait') + 'Read the opening')
   if (restored(s, lastGate)) body += btn('replay', img('portal7') + 'Return to the lake')
   for (const [i, keeper] of keepers.entries()) {
@@ -881,7 +892,7 @@ function memoryPage(s, i) {
   let body = open ? '<p class="gate-memory">' + keeper.memory + '</p>' : ''
   if (open || s.tales?.includes('keeper' + i))
     body += exchange(s, keeper.question, 'keeper' + i, keeper.name, keeper.answer)
-  else body += '<p>Talk to ' + keeper.name + ' near the workshops</p>'
+  else body += '<p>Talk to ' + keeper.name + ' near the weaponsmith</p>'
   if (open && s.tales?.includes('return' + i))
     body += exchange(s, returnQuestion, 'keeper' + i, keeper.name, keeper.after)
   for (const id of localFriends(i)) {
@@ -930,7 +941,7 @@ function trainingMenu(s) {
 // Show saved ranks even when a friend is waiting in their home village.
 function companionJournal(s) {
   return btn('training', 'Training') +
-    '<p>Travel with one companion at a time. To switch, visit a friend in their home world and talk to them between the two workshops.</p>' +
+    '<p>Travel with one companion at a time. To switch, visit a friend in their home world and talk to them by the weaponsmith.</p>' +
     (houseLevel(s) === 3 ? '<p>You can also invite friends at your lodge in the Wildlands.</p>' : '') +
     companions.map((friend, i) => {
       const known = homeWorld(i) <= s.unlocked, active = i === s.companion
@@ -1041,7 +1052,8 @@ function show(id, focus) {
 
   switch (id) {
     case 'room':
-      title = houseNames[houseLevel(s)]
+      if (!interior) startRoom(s, 'cottage')
+      title = interior.title + ' • ' + region.name
       body = roomPanel()
       break
 
@@ -1269,7 +1281,7 @@ function show(id, focus) {
         '<p>Take the torch in Echo Cave and look for the chest before heading north. Mine copper and iron with a pickaxe. Change armor in the backpack.</p>' +
         '<p>Bring three crystals to a portal, open Crafting and choose Summon Boss. Break the blue shield and dodge the red attack zones. The shield returns once at half health. Defeat the guardian and stabilize the gate to unlock the next world.</p>' +
         '<p>Follow the map to the alchemist. Worlds 2, 4, 6 and 8 have stables. The other worlds have inns.</p>' +
-        '<p>Meet companions by the workshops. Help them to recruit them. Look for Lyra in Amber Dunes and Elio in Frost Reach.</p>' +
+        '<p>Meet companions by the weaponsmith. Help them to recruit them. Look for Lyra in Amber Dunes and Elio in Frost Reach.</p>' +
         '<p>Cook creature drops at a campfire. Each guardian brings four or five guards and unlocks a power. Choose it under Backpack → Abilities. Find both shops on the map. Spend gold on local protection and weapon bonuses. Collect seven relics to forge Astral Mail for the final battle.</p>' +
         [
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Ride / Dismount', 'R'], ['Dodge', 'Q'],
@@ -1349,8 +1361,7 @@ function show(id, focus) {
       body = outlook(s) + '<canvas id="atlas" width="434" height="434"></canvas>' + houseDirections(s) +
         (s.world >= 0 ? townDirections(s.world) : '') + places +
         '<p>' + region.guide + '</p>' +
-        (s.world >= 0 ? row('Workshops', villageFor(s.world).hint + ' of spawn') +
-          '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
+        (s.world >= 0 ? '<p>Talk to ' + keepers[s.world].name + ' near the weaponsmith</p>' +
           btn('journal', img('keeper' + s.world) + 'Story journal') +
           localFriends(s.world).map(i => btn('companions', img('friend' + i) + requestText(s, i))).join('') +
           '<p>Crossed swords mark the weaponsmith. Look for a shield above the armorer’s door.</p>' : '') +
@@ -1362,7 +1373,7 @@ function show(id, focus) {
       title = 'Trail marker'
       body =
         '<p>' + region.guide + '</p>' +
-        '<p>Talk to ' + keepers[s.world].name + ' near the workshops</p>' +
+        '<p>Talk to ' + keepers[s.world].name + ' near the weaponsmith</p>' +
         localFriends(s.world).map(i => '<p>' + requestText(s, i) + ' • ' +
           villageFor(s.world).hint + ' of spawn.</p>').join('') +
         houseDirections(s) + townDirections(s.world) + places + btn('map', 'View map', true)
@@ -1390,7 +1401,7 @@ function show(id, focus) {
       body = next
         ? '<p class="gate-memory">' + keepers[index].memory + '</p><p>The rift closes. Through the gate you see ' +
           next.name + '.</p><p>' + next.guide + '</p>' +
-          (index === 0 ? '<p class="perk">The villagers gave you a home. Follow the road east from the armorer.</p>' +
+          (index === 0 ? '<p class="perk">The villagers gave you a home. Follow the road east from the weaponsmith.</p>' +
             houseDirections(s) : '') +
           btn('travel-' + (index + 1), 'Enter ' + next.name, true)
         : homePage(s)
@@ -1439,7 +1450,7 @@ function show(id, focus) {
   }
   if (preview || (id === 'part' && focus === 'body')) previewGear($('panel').querySelector('.chosen'))
   if (id === 'map') drawMap($('atlas'), s, true)
-  if (usingPad || selectionMenus.includes(id)) {
+  if (id !== 'room' && (usingPad || selectionMenus.includes(id))) {
     highlightChoice()
     if (!usingPad) $('panel').querySelector('.pad-focus')?.focus()
   }
@@ -1483,6 +1494,14 @@ function adjustAudio(id) {
 
 // Route button presses and keyboard shortcuts through the same actions.
 function action(id) {
+  if (dialog === 'room') {
+    if (id.startsWith('approach-')) return approach(Number(id.slice(9)))
+    if (id === 'room-use') {
+      if (!interior.near) return
+      interior.goal = null
+      id = interior.near.id
+    }
+  }
   if (id.startsWith('slot-')) {
     const index = Number(id.slice(5))
     if (dialog === 'loadSlots') return openSlot(index)
@@ -1652,7 +1671,7 @@ function action(id) {
       break
 
     case 'listen': {
-      const i = dialog === 'fire' ? game.s.companion : game.nearby()?.friendId
+      const i = dialog === 'fire' || dialog === 'room' ? game.s.companion : game.nearby()?.friendId
       if (voices[i]) show('voice', i)
       break
     }
@@ -1687,8 +1706,12 @@ function action(id) {
     case 'resume':
       if (dialog === 'line') return show('fishing')
       if (dialog === 'difficulty') return show('class')
-      if (dialog === 'room') return show('cottage')
-      if (dialog === 'storage' || dialog === 'hearth') return show('room')
+      if (dialog === 'room') {
+        const home = interior.type === 'cottage'
+        leaveRoom()
+        return home ? show('cottage') : close()
+      }
+      if (interior) return show('room')
       if (dialog === 'part' || dialog === 'survival') return show('pack')
       if (dialog === 'garden') return show('cottage')
       if (dialog === 'harvest') return show('pack')
@@ -1813,10 +1836,14 @@ document.addEventListener('click', e => {
 world.addEventListener('pointerdown', e => {
   if (!camera || dialog) return
   const pos = {
-    x: e.clientX * world.width / innerWidth + camera.x,
-    y: e.clientY * world.height / innerHeight + camera.y
+    x: e.clientX * camera.w / innerWidth + camera.x,
+    y: e.clientY * camera.h / innerHeight + camera.y
   }
   const o = game.nearby()
+  // An attendant standing on the step shares the building's entire touch target.
+  const door = o && game.people.includes(o) && isShop(o.type) && game.s.objects.find(a => a.type === o.type)
+  if (door && Math.abs(pos.x - door.x) < door.size / 2 && pos.y > door.y - door.size && pos.y < door.y + 10)
+    return game.interact(o)
   if (
     o && Math.abs(pos.x - o.x) < o.size * 0.55 + 6 && pos.y > o.y - o.size - 10 && pos.y < o.y + 9)
     game.interact(o)
@@ -1860,8 +1887,11 @@ addEventListener('keydown', e => {
   }
   if (c === 'Escape' && dialog) return action('resume')
   if (dialog === 'line' && c === 'KeyE') return action('reel')
-  if (dialog === 'room' && ['KeyW','KeyA','KeyS','KeyD','KeyE'].includes(c)) {
-    if (c === 'KeyE') action(walkRoom(keys,0))
+  if (dialog === 'room') {
+    if (['KeyE','Enter','Space'].includes(c)) {
+      e.preventDefault()
+      action('room-use')
+    }
     else keys.add(c)
     return
   }
@@ -2016,6 +2046,10 @@ function pollController(timestamp, dt) {
 
   if (dialog) {
     if (pad.command === 'resume') return action('resume')
+    if (dialog === 'room') {
+      if (pad.command === 'confirmChoice') action('room-use')
+      return
+    }
     if (pad.command === 'confirmChoice') {
       const selected = $('panel').querySelector('.pad-focus')
       if (selected) selected.click()
@@ -2040,7 +2074,10 @@ function frame(timestamp) {
   const dt = Math.min(0.04, (timestamp - last) / 1000)
   last = timestamp
   pollController(timestamp, dt)
-  if (dialog === 'room' && keys.size) walkRoom(keys,dt)
+  if (dialog === 'room') {
+    const target = walkRoom(game.s, dt, ...movement(), usingPad)
+    if (target) action(target)
+  }
   if (!dialog) {
     now += dt
     game.update(
@@ -2076,7 +2113,7 @@ function frame(timestamp) {
 
 // Wait for both sprites and text metrics before drawing the first frame.
 $('loading').textContent = t('Loading Wild Portal…')
-await Promise.all([loadArt(), document.fonts.load('700 34px Pixel'), $('titleArt').decode()])
+await Promise.all([loadArt(), loadRooms(), document.fonts.load('700 34px Pixel'), $('titleArt').decode()])
 setup()
 applyLanguage(language)
 resize()

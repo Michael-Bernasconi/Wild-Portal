@@ -55,14 +55,30 @@ const routes = worlds.map((region, index) => {
 // Return the paths in gate, Sun, Star and Moon order.
 export const routesFor = index => routes[index]
 
-// Each village sits on the spawn side of its river. The sky shops share the central island.
+// The two trails lead from ruins to the armorer and the alchemist respectively.
+const branches = [
+  [[[-546,39],[-658,163],[-693,353],[-810,353]], [[30,-504],[148,-632],[154,-844]]],
+  [[[330,420],[480,580],[606,690],[743,690]], [[-475,-280],[-546,-226],[-674,-374],[-830,-530]]],
+  [[[-600,230],[-720,388],[-707,623],[-827,623]], [[140,-585],[332,-713],[536,-816]]],
+  [[[-460,-480],[-535,-668],[-700,-809]], [[30,600],[310,761],[554,843]]],
+  [[[-570,360],[-700,510],[-696,680],[-812,680]], [[360,-500],[559,-619],[769,-720]]],
+  [[[260,570],[517,663],[734,737]], [[-510,-390],[-667,-628],[-875,-713]]],
+  [[[-640,39],[-731,181],[-750,401],[-870,401]], [[520,480],[695,480],[838,480]]],
+  [[[-585,430],[-898,508]], [[640,-55],[794,-492]]]
+].map(paths => paths.map(path => path.map(([x,y]) => ({x,y}))))
+export const branchesFor = index => branches[index]
+
+// Keep the meeting place for friends and the Keeper next to the weaponsmith.
 const villages = [
   [184, 314, 'Southeast'], [-71, -157, 'North'], [148, -138, 'Northeast'],
   [-71, -134, 'North'], [-326, -154, 'Northwest'], [-267, -169, 'Northwest'],
   [91, -124, 'Northeast'], [-71, -109, 'North']
 ].map(([x, y, hint], index) => {
-  const shops = ['weaponsmith', 'armorer'].map((type, i) =>
-    ({type, skin: type + index, x: x + i * 142, y, size: 126}))
+  const step = branches[index][0].at(-1)
+  const shops = [
+    {type: 'weaponsmith', skin: 'weaponsmith' + index, x, y, size: 126},
+    {type: 'armorer', skin: 'armorer' + index, x: step.x, y: step.y - 39, size: 126}
+  ]
   const lane = y + 39
   const path = [origin, {x: 0, y: lane}, {x, y: lane}, {x: x + 142, y: lane}]
   return {shops, path, hint}
@@ -73,7 +89,7 @@ export const villageFor = index => villages[index]
 export const workshops = villages[0].shops
 export const laneY = workshops[0].y + 39
 
-// Branch off a dry road, then widen into a lane between the two new doors.
+// The inn or stable shares a square with the merchant.
 const outposts = [
   ['Southeast', [326, laneY], [868, laneY]],
   ['North', [0, -118], [0, -865]],
@@ -85,17 +101,23 @@ const outposts = [
   ['Southeast', [0, 0], [775, 745]]
 ].map(([hint, [a, b], [x, y]], index) => {
   const service = index % 2 ? 'stable' : 'inn'
-  const houses = ['alchemist', service].map((type, i) =>
-    ({type, skin: type + index, x: x + (i ? 84 : -84), y: y - 45, size: 133}))
-  // The sky causeway turns south just before the alchemist's roof.
+  const step = branches[index][1].at(-1)
+  const houses = [
+    {type: 'alchemist', skin: 'alchemist' + index, x: step.x, y: step.y - 45, size: 133},
+    {type: service, skin: service + index, x: x + 84, y: y - 45, size: 133}
+  ]
+  // The sky causeway turns south at the edge of the island.
   const path = [{x: a, y: b}, {x, y}]
   if (index === 7) path.splice(1, 0, {x, y: y - 150})
   const lane = [{x: x - 112, y}, {x: x + 112, y}]
   return {x, y, service, hint, houses, path, lane}
 })
 export const outpostFor = index => outposts[index]
+// Camps and creatures must leave every entrance unobstructed, including remote doors.
+const businesses = villages.map(({shops}, i) => [...shops, ...outposts[i].houses])
+export const businessesFor = index => businesses[index]
 const allPaths = routes.map((paths, i) => [
-  ...paths, ...(i ? [villages[i].path] : []), outposts[i].path, outposts[i].lane
+  ...paths, ...(i ? [villages[i].path] : []), outposts[i].path, outposts[i].lane, ...branches[i]
 ])
 export const pathsFor = index => allPaths[index]
 
@@ -124,6 +146,7 @@ export const islands = [
   {...origin, radius: 218}, {...routesFor(7)[1][1], radius: 96},
   {...gateFor(7), radius: 154}, {x: 775, y: 745, radius: 236},
   {x: 390, y: 299, radius: 95},
+  ...branches[7].map(path => ({...path.at(-1), radius: 148})),
   ...shrinesFor(7).map(site => ({...site, radius: 152}))
 ]
 
@@ -236,7 +259,7 @@ export function trail(x, y, index = 0) {
     x - (Math.sin(y / 62) * 32 + Math.sin(y / 24) * 6 + clamp((y - 115) / 300, 0, 1) * 101))
   const portal = Math.abs(y + Math.sin(x / 70) * 21 + Math.cos(x / 30) * 4)
   return Math.min(
-    lane, peak, x < 8 ? west : 999, y < -6 ? north : 999, y > 0 ? south : 999,
+    roadDistance(x, y, segments[0]), lane, peak, x < 8 ? west : 999, y < -6 ? north : 999, y > 0 ? south : 999,
     x > -10 && x < 119 ? portal : 999, Math.hypot(x, y) * 0.62,
     Math.hypot(x - gate.x, (y - gate.y) * 1.45) * 0.38)
 }
@@ -312,7 +335,7 @@ function inArena(x, y, portal) {
 }
 
 // Search in widening rings so a saved camp or character stays near its original position.
-function moveToLand(point, local, index, center = point) {
+function moveToLand(point, local, index, center = point, offRoad = false) {
   const building = point.type === 'tent' || point.type === 'fire'
   const angle = Math.atan2(point.y - center.y, point.x - center.x)
   for (let radius = center === point ? 16 : 111; radius < limit; radius += 16) {
@@ -322,6 +345,7 @@ function moveToLand(point, local, index, center = point) {
       const y = Math.round(center.y + radius * Math.sin(a))
       if (Math.max(Math.abs(x), Math.abs(y)) > limit - 30) continue
       if (!clearGround(x, y, index, building ? 26 : solidRadius[point.type] || 6)) continue
+      if (offRoad && trail(x, y, index) < 35) continue
       if (building && distance(gateFor(index), {x, y}) < 90) continue
       if (solidRadius[point.type] && ((local.checkpoint && distance(local.checkpoint, {x, y}) < 28) ||
           (local.player && distance(local.player, {x, y}) < 28))) continue
@@ -333,24 +357,33 @@ function moveToLand(point, local, index, center = point) {
   }
 }
 
-// Clear the shop fronts on new and old maps without deleting camps or trapping a saved player.
-export function addWorkshops(local, index = 0) {
-  const {shops} = villageFor(index)
-  const existing = local.objects.filter(o => shops.some(h => h.type === o.type))
-  for (const shop of existing) shop.skin = shop.type + index
-  if (existing.length === shops.length) return
-
-  const inVillage = o => o.x > shops[0].x - 72 && o.x < shops[1].x + 74 &&
-    o.y > shops[0].y - 97 && o.y < shops[0].y + 107
-  const camps = local.objects.filter(o => inVillage(o) && (o.type === 'tent' || o.type === 'fire'))
-  local.objects = local.objects.filter(o => !inVillage(o))
-  local.objects.push(...shops.map(shop => ({...shop})), ...camps)
-  for (const camp of camps) {
-    if (shops.some(shop => distance(shop, camp) < 80)) moveToLand(camp, local, index)
+// Update old and new maps once. Preserve player property and resource state
+// when a new road or a doorway conflicts with an existing object.
+function placeHouses(local, index, houses, road) {
+  const existing = local.objects.filter(o => houses.some(h => h.type === o.type))
+  if (existing.length === houses.length && houses.every(h =>
+    existing.some(o => o.type === h.type && o.x === h.x && o.y === h.y))) {
+    for (const o of existing) o.skin = o.type + index
+    return
   }
+  const route = pathSegments(road)
+  const moved = []
+  local.objects = local.objects.filter(o => {
+    if (existing.includes(o)) return false
+    const front = houses.some(h => Math.abs(o.x - h.x) < 84 && o.y > h.y - 98 && o.y < h.y + 110)
+    if (!front && roadDistance(o.x, o.y, route) > 30) return true
+    if (['tent','fire','forage','iron','copper'].includes(o.type)) moved.push(o)
+    return !['oak','elm','pine','rock','bush','mountain','mushroom'].includes(o.type)
+  })
+  local.objects.push(...houses.map(h => ({...h})))
+  for (const o of moved) moveToLand(o, local, index, o, true)
   for (const point of [local.player, local.checkpoint, ...local.enemies.flatMap(e => [e, e.home])]) {
-    if (point && shops.some(shop => distance(shop, point) < 50)) moveToLand(point, local, index)
+    if (point && houses.some(h => Math.hypot(point.x - h.x, (point.y - h.y) * 1.45) < 54)) moveToLand(point, local, index)
   }
+}
+
+export function addWorkshops(local, index = 0) {
+  placeHouses(local, index, villages[index].shops, branches[index][0])
 }
 
 // Clear newly occupied terrain once, keeping the player's buildings and shrine progress.
@@ -421,7 +454,11 @@ export function updatePortal(local, index) {
 export function expandWorld(local, index, seed) {
   if (index === 0) addCottage(local)
   const town = outposts[index]
-  if (!town || local.objects.some(o => o.type === 'alchemist')) return
+  if (!town) return
+  if (local.objects.some(o => o.type === town.service)) {
+    placeHouses(local, index, town.houses, branches[index][1])
+    return
+  }
   const rng = random(seed + 43571 * (index + 1))
   const region = worlds[index]
   const road = pathSegments(town.path)
@@ -430,7 +467,6 @@ export function expandWorld(local, index, seed) {
     if (!['mountain', 'oak', 'elm', 'pine', 'rock'].includes(o.type) || o.depleted) return true
     return roadDistance(o.x, o.y, road) > 27
   })
-  local.objects.push(...town.houses.map(h => ({...h})))
 
   // Jitter a sparse grid in the new outer band. Reserve the square for residents.
   const trees = region.scenery || ['oak', 'pine']
@@ -438,6 +474,7 @@ export function expandWorld(local, index, seed) {
     for (let y = -limit - 50; y <= limit + 50; y += 50) {
       const u = x + Math.floor(rng() * 18), v = y + Math.floor(rng() * 18)
       const edge = Math.max(Math.abs(u), Math.abs(v))
+      if (villages[index].shops.some(h => Math.abs(u - h.x) < 85 && Math.abs(v - h.y) < 110)) continue
       if (edge < innerLimit + 25 || (Math.abs(u - town.x) < 190 && Math.abs(v - town.y) < 145) ||
           !clearGround(u, v, index, 22) || trail(u, v, index) < 28) continue
       const roll = rng()
@@ -449,6 +486,7 @@ export function expandWorld(local, index, seed) {
       local.objects.push({type, skin, x: u, y: v, size: tree ? 64 + Math.floor(25 * rng()) : 31})
     }
   }
+  placeHouses(local, index, town.houses, branches[index][1])
 }
 
 // Reserve the whole building footprint from the first day. Move saved camps

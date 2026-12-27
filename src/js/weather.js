@@ -45,6 +45,7 @@ export function drawWeather(g, s, t, w, h) {
   const i = s.world, strength = sky.strength * (s.stage === 1 ? 0.6 : 1)
   g.save()
   g.resetTransform()
+  g.scale(g.canvas.width / w, g.canvas.height / h)
   g.fillStyle = sky.tint
   g.globalAlpha = strength * (i === 3 ? 0.09 : 0.16)
   g.fillRect(0, 0, w, h)

@@ -3,9 +3,9 @@ export default `
 Companions|Compagni|Compagnons|Gefährten|Compañeros
 Traveling solo|In solitaria|En solo|Allein unterwegs|En solitario
 Traveling with you|Viaggia con te|Vous accompagne|Mit dir unterwegs|Viaja contigo
-Waiting between the workshops|Ti aspetta tra le botteghe|Attend entre les ateliers|Wartet zwischen den Werkstätten|Espera entre los talleres
-Meet {0} between the workshops|Incontra {0} tra le botteghe|Retrouvez {0} entre les ateliers|Triff {0} zwischen den Werkstätten|Busca a {0} entre los talleres
-Return to {0} at the workshops|Torna da {0} alle botteghe|Retournez voir {0} aux ateliers|Kehre zu {0} bei den Werkstätten zurück|Vuelve con {0} a los talleres
+Waiting by the weaponsmith|Ti aspetta vicino al fabbro|Attend près du forgeron|Wartet beim Waffenschmied|Espera junto al herrero
+Meet {0} by the weaponsmith|Incontra {0} vicino al fabbro|Retrouvez {0} près du forgeron|Triff {0} beim Waffenschmied|Busca a {0} junto al herrero
+Return to {0} by the weaponsmith|Torna da {0} vicino al fabbro|Retournez voir {0} chez le forgeron|Kehre zu {0} beim Waffenschmied zurück|Vuelve con {0} junto al herrero
 Return to {0}|Torna da {0}|Retournez voir {0}|Zurück zu {0}|Vuelve con {0}
 Talk to {0}|Parla con {0}|Parler à {0}|Mit {0} sprechen|Hablar con {0}
 {0} joined you|{0} ora viaggia con te|{0} vous rejoint|{0} begleitet dich|{0} se ha unido a ti
@@ -24,7 +24,7 @@ Deliver|Consegna|Livrer|Liefern|Entregar
 I’ll be back|Tornerò|Je reviendrai|Ich komme wieder|Volveré
 Maybe later|Magari più tardi|Plus tard|Später|Quizá luego
 World locked|Mondo bloccato|Monde verrouillé|Welt gesperrt|Mundo bloqueado
-Travel with one companion at a time. To switch, visit a friend in their home world and talk to them between the two workshops.|Puoi viaggiare con un solo compagno. Per cambiarlo, torna nel mondo di un amico e parlagli tra le due botteghe.|Un seul compagnon peut vous suivre. Pour changer, retournez dans le monde d’un ami et parlez-lui entre les deux ateliers.|Du kannst einen Gefährten mitnehmen. Zum Wechseln besuche einen Freund in seiner Heimatwelt und sprich zwischen den Werkstätten mit ihm.|Solo puedes viajar con un compañero. Para cambiar, vuelve al mundo de un amigo y habla con él entre los talleres.
+Travel with one companion at a time. To switch, visit a friend in their home world and talk to them by the weaponsmith.|Puoi viaggiare con un solo compagno. Per cambiarlo, torna nel mondo di un amico e parlagli vicino al fabbro.|Un seul compagnon peut vous suivre. Pour changer, retournez dans le monde d’un ami et parlez-lui près du forgeron.|Du kannst einen Gefährten mitnehmen. Zum Wechseln besuche einen Freund in seiner Heimatwelt und sprich beim Waffenschmied mit ihm.|Solo puedes viajar con un compañero. Para cambiar, vuelve al mundo de un amigo y habla con él junto al herrero.
 The Lost Pack|Il branco perduto|La meute perdue|Das verlorene Rudel|La manada perdida
 Bites enemies that get close to you.|Morde i nemici che ti si avvicinano.|Mord les ennemis qui s’approchent.|Beißt Feinde in deiner Nähe.|Muerde a los enemigos que se acercan.
 The flood washed away our scent trail. My pack is still out there. Can you help me lead them home?|L’alluvione ha cancellato le nostre tracce. Il mio branco è ancora là fuori. Mi aiuti a riportarlo a casa?|La crue a effacé nos traces. Ma meute est encore dehors. Tu m’aides à la ramener ?|Die Flut hat unsere Fährte verwischt. Mein Rudel ist noch draußen. Hilfst du mir, es heimzuführen?|La inundación borró nuestro rastro. Mi manada sigue ahí fuera. ¿Me ayudas a llevarla a casa?

@@ -71,6 +71,7 @@ The merchant buys surplus goods at the gold marker. Upgrade your axe and pickaxe
 Storm blooms appear during weather events. Hunt a rare beast at a ruin after 20:00 for a moonstone.|I fiori della tempesta compaiono durante gli eventi meteo. Dopo le 20:00 cerca una bestia rara alle rovine per ottenere una pietra di luna.|Les fleurs d’orage apparaissent pendant les événements météo. Chasse une bête rare aux ruines après 20:00 pour obtenir une pierre de lune.|Sturmblüten erscheinen bei Wetterereignissen. Jage ab 20:00 Uhr ein seltenes Tier an einer Ruine für einen Mondstein.|Las flores de tormenta aparecen durante eventos climáticos. Caza una bestia rara en las ruinas después de las 20:00 para obtener una piedra lunar.
 Enter home|Entra in casa|Entrer dans la maison|Haus betreten|Entrar en casa
 Leave room|Esci dalla stanza|Quitter la pièce|Zimmer verlassen|Salir de la habitación
+Walk with WASD, the left stick or a tap.|Muoviti con WASD, la levetta sinistra o un tocco.|Utilise WASD, le stick gauche ou touche le sol.|Gehe mit WASD, dem linken Stick oder durch Antippen.|Muévete con WASD, el stick izquierdo o un toque.
 Bed|Letto|Lit|Bett|Cama
 Storage chest|Baule|Coffre|Truhe|Cofre
 Store all|Deposita tutto|Tout déposer|Alles lagern|Guardar todo

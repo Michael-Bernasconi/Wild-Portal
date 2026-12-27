@@ -123,12 +123,12 @@ function clearSpot(s, point, actors) {
 // never stored among harvested resources or duplicated in archived worlds.
 export function questActors(s) {
   if (s.world < 0) return []
-  const [left, right] = villageFor(s.world).shops
+  const [left] = villageFor(s.world).shops
   const actors = []
   for (const friendId of localFriends(s.world)) {
     if (s.companion === friendId) continue
     const human = companions[friendId].home != null
-    const x = (left.x + right.x) / 2 + (human ? 48 : 0)
+    const x = left.x + 71 + (human ? 48 : 0)
     const y = left.y + (human ? 76 : 44)
     actors.push(clearSpot(s, {type: 'friend', friendId, x, y, size: human ? 29 : 37}, actors))
     for (const site of progress(s, friendId)?.remaining ?? []) {

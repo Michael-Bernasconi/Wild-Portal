@@ -2,7 +2,7 @@ import {houseArt, houseLevel} from './cottage.js'
 import {drawWeather} from './weather.js'
 import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
-import {river, width, gateFor, bridgesFor, eastWest, summit, peakTrail, laneY, outpostFor, limit, clamp} from './world.js'
+import {river, width, gateFor, bridgesFor, eastWest, branchesFor, summit, peakTrail, laneY, outpostFor, limit, clamp} from './world.js'
 import {companions, progress, questActors} from './companions.js'
 import {services} from './towns.js'
 import {parts} from './equipment.js'
@@ -39,8 +39,10 @@ async function load(file, defs) {
     for (let i = 3; i < raw.data.length; i += 4) raw.data[i] = raw.data[i] > 133 ? 255 : 0
     g.putImageData(raw, 0, 0)
     const result = document.createElement('canvas')
-    result.width = Math.round(w * 0.4)
-    result.height = Math.round(h * 0.4)
+    // Keep fine roof tiles and window trim when the player approaches a house.
+    const scale = ['villages', 'outposts', 'cottage'].includes(file) ? 0.84 : 0.4
+    result.width = Math.round(w * scale)
+    result.height = Math.round(h * scale)
     const ctx = result.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(c, 0, 0, result.width, result.height)
@@ -430,7 +432,7 @@ function drawMount(g, game, stride) {
 }
 
 // Combine the facing direction, walking cycle and equipped item in one pose.
-function character(g, game) {
+export function character(g, game) {
   const {player: p, slot} = game.s
   const walk = Math.sin(game.walk)
   const rise = game.s.riding ? 19 + drawMount(g, game, walk) : round(Math.abs(walk) * 3)
@@ -716,21 +718,81 @@ function drawFriend(g, s, o, t) {
   g.fillText(symbol, x, h + 4)
 }
 
-// Draw the visible scene in depth order and return the camera origin for pointer input.
+// Cache the cutout once. Shear it onto the ground as the sun moves across the sky.
+const silhouettes = new Map()
+function castShadow(g, o, s, sun) {
+  const key = o.type === 'cottage' ? houseArt(s) : o.skin || o.type
+  const source = sprites[key]
+  if (!source || o.size < 36 || o.depleted || o.opened || o.max || o.type === 'mountain') return
+  if (!silhouettes.has(key)) {
+    const shape = document.createElement('canvas')
+    shape.width = source.width
+    shape.height = source.height
+    const ctx = shape.getContext('2d')
+    ctx.drawImage(source, 0, 0)
+    ctx.globalCompositeOperation = 'source-in'
+    ctx.fillStyle = '#100f30'
+    ctx.fillRect(0, 0, shape.width, shape.height)
+    silhouettes.set(key, shape)
+  }
+  const h = o.size * source.height / source.width
+  g.save()
+  g.translate(o.x, o.y - 2)
+  g.transform(1, 0, sun * 0.44, -0.24, 0, 0)
+  g.globalAlpha = 0.23
+  g.drawImage(silhouettes.get(key), -o.size / 2, -h, o.size, h)
+  g.restore()
+}
+
+// Paving and a lantern connect each front step to its road, even after dark.
+function doorstep(g, o, t, index) {
+  g.save()
+  g.translate(o.x, o.y)
+  for (let i = 0; i < 6; i++) {
+    const x = i % 2 ? -13 : -15, y = 6 * i - 1
+    g.fillStyle = '#30253d95'
+    g.fillRect(x, y, 28, 6)
+    g.fillStyle = i % 2 ? '#a49484' : '#908683'
+    g.fillRect(x, y, 28, 4)
+    g.fillStyle = '#efdcbe'
+    g.fillRect(x, y, 28, 1)
+    g.fillStyle = '#584960'
+    g.fillRect(x + (i % 2 ? 11 : 17), y, 1, 4)
+  }
+  g.translate(-24, 23)
+  ellipse(g, 1, 0, 7, 3, '#20163466')
+  g.fillStyle = '#302237'
+  g.fillRect(-2, -18, 5, 18)
+  g.fillRect(-5, -24, 11, 11)
+  g.fillRect(-3, -26, 7, 2)
+  g.fillStyle = '#ba7d44'
+  g.fillRect(-1, -13, 2, 12)
+  g.fillStyle = '#ffdb83'
+  g.fillRect(-3, -22, 7, 7)
+  g.fillStyle = '#ffffcf'
+  g.fillRect(-2, -20, 3, 5)
+  glow(g, 0, -18, 19 + Math.sin(t * 4 + index), '#ffba4277')
+  g.restore()
+}
+
+// Project the ground at a shallower angle than upright characters and buildings.
+// The returned bounds also convert pointer and HUD coordinates back to world space.
 export function paint(g, game, t, fx) {
   const {player: p, objects, enemies, time} = game.s
-  const w = g.canvas.width, h = g.canvas.height
   const index = game.s.world, cave = index === -1, palette = realm(index).colors
+  const w = g.canvas.width / 2, h = round(g.canvas.height / (cave ? 2 : 1.74))
+  const tilt = g.canvas.height / (2 * h)
   // Follow the player horizontally only when the cave is wider than the screen.
-  const x = round((cave && w >= 620 ? 0 : p.x) - w / 2)
+  const x = round((cave ? clamp(p.x, Math.min(0, w / 2 - 310), Math.max(0, 310 - w / 2)) : p.x) - w / 2)
   // Ease the view upward near the foothills while keeping the traveler above the hotbar.
   const approach = index === 0 ?
     clamp(1 - Math.hypot((p.x - summit.x) * 0.5, p.y - summit.y) / 210, 0, 1) : 0
   const peakY = summit.y - summit.size * 2 / 3
   const lift = approach * clamp(p.y - peakY - h / 2 + 10, 0, h * 0.3)
-  const y = round((cave ? 0 : p.y - 13 - lift) - h / 2)
+  const y = round((cave ? clamp(p.y, Math.min(0, h / 2 - 174), Math.max(0, 174 - h / 2)) : p.y - 13 - lift) - h / 2)
   g.imageSmoothingEnabled = false
   g.save()
+  g.scale(2, 2 * tilt)
   g.translate(-x, -y)
   if (cave) {
     g.fillStyle = '#070916'
@@ -763,11 +825,15 @@ export function paint(g, game, t, fx) {
   const boss = game.s.stage === 1 ? enemies.find(o => o.type === 'boss') : null
   if (boss?.wind > 0) warnGuardian(g, boss, index)
   if (boss?.cast > 0) drawVolley(g, boss, worlds[index])
+  const sun = Math.sin((time % 1440 - 720) * Math.PI / 720)
   for (const o of scene) {
     if (o.type === 'exit' || o.type === 'meteor') continue
+    if (!cave) castShadow(g, o, game.s, sun)
     const size = o === p && game.s.riding ? 47 : o.size || (o.type === 'boss' ? 50 : 23)
     ellipse(g, o.x + size * 0.06, o.y - 2, size * 0.47, size * 0.128, '#163d3080')
     ellipse(g, o.x, o.y - 2, size * 0.29, size * 0.09, '#10263277')
+    if (!game.people.includes(o) && (o.type === 'weaponsmith' || o.type === 'armorer' ||
+        services[o.type] || (o.type === 'cottage' && houseLevel(game.s)))) doorstep(g, o, t, index)
   }
 
   // Keep the traveler visible during lunges that overlap their position.
@@ -777,6 +843,11 @@ export function paint(g, game, t, fx) {
   }
   for (const o of scene) {
     g.save()
+    // Scale around the feet, keeping collisions, shadows and the path in register.
+    const depth = cave ? 1 : 1 + clamp((o.y - p.y) / h, -0.5, 0.5) * 0.18
+    g.translate(o.x, o.y)
+    g.scale(depth, depth / tilt)
+    g.translate(-o.x, -o.y)
     if (o === p)
       character(g, game)
     else if (o.type === 'keeper' || game.people.includes(o))
@@ -818,6 +889,15 @@ export function paint(g, game, t, fx) {
       palette?.[7] || (cave ? '#6feaff' : '#fff59c'), 0.48 + 0.47 * Math.sin(u * 2))
   }
 
+  // Cool the edges of the frame and let morning light skim the treetops.
+  const edge = g.createRadialGradient(p.x, p.y, h * 0.18, p.x, p.y, Math.hypot(w, h) * 0.54)
+  edge.addColorStop(0, '#13102e00')
+  edge.addColorStop(1, '#13102e50')
+  g.fillStyle = edge
+  g.fillRect(x, y, w, h)
+  if (!cave && index !== 3 && time % 1440 > 360 && time % 1440 < 1080) {
+    glow(g, x + w * (0.5 + sun * 0.48), y, h * 0.88, '#ffe4a62b')
+  }
   drawWeather(g, game.s, t, w, h)
   for (const a of fx) {
     g.globalAlpha = clamp(a.life * 3, 0, 1)
@@ -837,7 +917,7 @@ export function paint(g, game, t, fx) {
     }
   }
   g.restore()
-  return {x, y}
+  return {x, y, w, h}
 }
 
 // Center the minimap on the player and the full map on the world origin.
@@ -900,6 +980,10 @@ export function drawMap(canvas, s, full = false) {
     g.lineTo(px(130), py(491))
     g.moveTo(px(80), py(laneY))
     g.lineTo(px(outpostFor(0).x + 112), py(laneY))
+    for (const [start, ...path] of branchesFor(0)) {
+      g.moveTo(px(start.x), py(start.y))
+      for (const point of path) g.lineTo(px(point.x), py(point.y))
+    }
     g.moveTo(px(0), py(peakTrail(0)))
     for (let x = 20; x <= summit.x; x += 20) g.lineTo(px(x), py(peakTrail(x)))
   }

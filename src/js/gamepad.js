@@ -72,7 +72,10 @@ export class Controller {
       } else if (pressed('a')) {
         input.command = 'confirmChoice'
       }
-      input.step = this.menuStep(held, x, y, timestamp)
+      if (dialog === 'room') {
+        input.x = x + Number(held.has('right')) - Number(held.has('left'))
+        input.y = y + Number(held.has('down')) - Number(held.has('up'))
+      } else input.step = this.menuStep(held, x, y, timestamp)
       input.scroll = scroll
     } else {
       // A direction used to open a menu must be released before it moves the selection.

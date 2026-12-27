@@ -1,7 +1,7 @@
 import {
   makeWorld, gateFor, guardianHome, updatePortal, updateGeography, water, onMountain,
   clearGround, limit, distance, clamp, solidRadius, starterNodes, addChest, onAscent,
-  addWorkshops, villageFor, expandWorld, outpostFor, addHarvest
+  addWorkshops, businessesFor, expandWorld, outpostFor, addHarvest
 } from './world.js'
 import {modes, difficulty, changePart, affordable} from './equipment.js'
 import {regional, materialTool, reinforcement, reinforcementCost, yieldBonus, sprintSavings} from './materials.js'
@@ -806,7 +806,7 @@ export class Game {
               !this.party.actors.some(o => distance(o, a) < size / 2 + 20) &&
               (s.world !== 0 || distance(a, doorstep) > 35 + size / 2) &&
               distance(a, outpostFor(s.world)) > 156 + size / 2 &&
-              !villageFor(s.world).shops.some(h => distance(a, {x: h.x, y: h.y + 39}) < 28 + size / 2) &&
+              !businessesFor(s.world).some(h => distance(a, {x: h.x, y: h.y + 39}) < 28 + size / 2) &&
               !s.objects.some(o => distance(o, a) < size * 0.5 + 14) && distance(gateFor(s.world), a) > 90)
       if (!pos) {
         this.message('Find open ground to build')
@@ -1216,7 +1216,7 @@ export class Game {
           const flies = e.skin === 'starRay' || e.skin === 'shadowBat'
           if (s.world === 0 && Math.hypot(e.x + a - cottage.x, (e.y + b - cottage.y) * 1.45) < 53)
             continue
-          if (s.world >= 0 && villageFor(s.world).shops.some(h => Math.hypot(e.x + a - h.x, (e.y + b - h.y) * 1.45) < 49))
+          if (s.world >= 0 && businessesFor(s.world).some(h => Math.hypot(e.x + a - h.x, (e.y + b - h.y) * 1.45) < 49))
             continue
           if (!onMountain(e.x + a, e.y + b, s.world) && (flies || !water(e.x + a, e.y + b, s.world))) {
             e.x += a
