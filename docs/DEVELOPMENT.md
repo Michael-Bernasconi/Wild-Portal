@@ -21,7 +21,7 @@ Wild-Portal/
 │   │   ├── equipment.js    Difficulty settings, equipment bonuses and rank costs
 │   │   ├── fieldMenus.js   Loadout, inventory, fishing and trade menus
 │   │   ├── survival.js     Fishing, trading, storage, beekeeping and night hunts
-│   │   ├── room.js         Cottage movement and furniture interactions
+│   │   ├── room.js         Walkable interiors, indoor residents and furniture
 │   │   ├── cottage.js      Home ownership, construction stages, upgrades and garden
 │   │   ├── weather.js      Weather schedule, regional effects and particles
 │   │   ├── harvest.js      Regional crops, dawn regrowth, fruit dishes and potion recipes

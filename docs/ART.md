@@ -184,3 +184,17 @@ ROW 2: icy pale blue frostwood logs with snow; a vivid sky blue quartz cluster; 
 ROW 3: charred black logs with orange ember cracks; volcanic obsidian stone with red veins; mossy green bog logs; luminous acid green crystal ore on gray stone.
 ROW 4: silver metal-clad synthetic logs with cyan circuits; chunky titanium ore with silver facets; celestial midnight blue logs with gold rings and a tiny yellow star; violet crystal ore with bright golden star inclusions.
 Keep every silhouette isolated inside its cell.
+
+### interiors.png
+
+Built-in ImageGen generated [interiors.png](../src/assets/backgrounds/interiors.png). The game selects one of six rooms and draws people, prompts and lighting at runtime.
+
+Create a single square high-resolution production game background atlas: EXACTLY TWO COLUMNS AND THREE ROWS, 6 distinct equal-sized rectangular 3:2 landscape rooms, tightly packed edge-to-edge without gaps or separators. Each cell is a complete playable single-room cutaway from a beautiful premium 2.5D pixel art fantasy RPG. Bold 16-bit pixel clusters, crisp dark outlines, rich twilight colors, angled side walls, chunky timber and rough stone beams, beautiful pools of warm golden lantern light contrasted with cool shadows, dimensional lighting, handcrafted. Same elevated 3/4 front-facing camera in every panel, centered composition, no tilt. Each room individually fills its panel entirely, showing the back wall, entire floor and a centered doorway opening in the foreground bottom edge, without a front wall. CRITICAL each room has a LARGE EMPTY WALKABLE FLOOR in the entire middle and lower 55% of the frame, tiled floor or wooden floor with one elegant flat woven rectangular rug and clear central bottom exit. All furnishings clustered tightly against back and far side walls ONLY. Absolutely no people, no animals, no characters, no text, no UI, no lettering anywhere.
+
+Top row LEFT: Weaponsmith's forge, red tiled brick furnace with roaring orange flames, iron anvil against left wall, rack of gleaming swords and spears on back wall, deep crimson runner on slate tiles.
+Top row RIGHT: Armorer's workshop, silver and gold suits of armor on racks, blue heraldic shields, blue banners and blue carpet, teal lit window, copper lamps.
+Middle row LEFT: Alchemy cottage, vivid luminous turquoise potion cauldron on left, colorful potions on curving wooden shelves, purple cloths and trailing lush herbs, violet rug.
+Middle row RIGHT: Cozy inn, honey oak bar and tankards against back wall, barrels at sides, stone fireplace, upstairs banister, orange rug.
+Bottom row LEFT: Charming stable interior with two empty horse stalls against the back wall, tack and saddles, hay bales, golden straw at edges of an open dirt floor, sunlight through timber slats.
+Bottom row RIGHT: Traveler's cozy personal house, bed with teal quilt at back LEFT, gold-trimmed storage chest at back CENTER beneath a round window, stone fireplace with hanging cooking pot at back RIGHT, green rug on wooden planks.
+Keep all six equally sized, no margins.

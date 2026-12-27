@@ -23,6 +23,9 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 - [x] Build eight worlds with distinct creatures, hazards, rivers, bridges, portal locations and portal colors.
 - [x] Add a climbable mountain in the Wildlands and treasure chests in Echo Cave and on Highcrest Peak.
 - [x] Enter a single-room home with a bed, storage chest and fireplace.
+- [x] Spread workshops and alchemists across the eight worlds and connect them to the ruins.
+- [x] Walk through six types of interiors and talk to residents using keyboard, touch or Xbox controls.
+- [x] Add a closer 2.5D view with projected shadows and depth scaling.
 - [x] Grow crops from seeds, water and fertilize them, and collect honey from a beehive.
 - [x] Add eight regional fish, three rod levels, fish recipes and a traveling merchant.
 - [x] Gather mushrooms and weather-dependent flowers and hunt rare nocturnal creatures.

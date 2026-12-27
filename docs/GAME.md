@@ -21,7 +21,7 @@ Advance through the four illustrated scenes with **Enter**, **Space** or Xbox **
 
 ## The bell by the lake
 
-Follow the trail southeast of the Wildlands clearing. Look for the blue speech bubble near the workshops and press **E** or Xbox **A** to ask Mira who left the torch. Each world has a Keeper who remembers a different part of the morning the road broke. Visit again after restoring the gate to hear what has changed.
+Follow the trail southeast of the Wildlands clearing. Look for the blue speech bubble near the weaponsmith and press **E** or Xbox **A** to ask Mira who left the torch. Each world has a Keeper who remembers a different part of the morning the road broke. Visit again after restoring the gate to hear what has changed.
 
 Ask any of the ten companions **What did you hear when the star fell?** You can also ask your traveling companion at a campfire. These conversations are optional and leave your current quest in place.
 
@@ -61,14 +61,14 @@ All classes gain 5 maximum HP per level and can craft the same tools, armor, bui
 
 ## Companions
 
-There are ten companions across eight worlds. Look for an animal with a red scarf between the weaponsmith and the armorer in each world. In the Wildlands, take the south trail from spawn and turn east. Fenrir is waiting on the lane. Approach and press **E**, Xbox **A**, or tap **Talk to Fenrir**.
+There are ten companions across eight worlds. Look for an animal with a red scarf by the weaponsmith in each world. In the Wildlands, take the south trail from spawn and turn east. Fenrir is waiting on the lane. Approach and press **E**, Xbox **A**, or tap **Talk to Fenrir**.
 
 Two more companions wait just southeast of the local animal, near the armorer. You can work on both requests at once.
 
 - **Lyra**, the sorceress in **Amber Dunes**, needs a star rune. Trace it at the marked ruins or bring her 3 copper. She casts a bolt every 2.2 seconds while enemies are in range. It deals 15 damage at level 1 and gains 2 damage per level.
 - **Elio**, the healer in **Frost Reach**, needs help restoring a spring. Unseal it at the marked ruins or bring him 6 berries. He heals 10% of your maximum HP every 6 seconds while injured, rounded to the nearest point. He never attacks.
 
-![Fenrir waiting between the Wildlands workshops](screenshots/fenrir.png)
+![Fenrir waiting by the Wildlands weaponsmith](screenshots/fenrir.png)
 
 Each friend offers an optional side quest. Choose how to help or select **Maybe later**.
 
@@ -78,7 +78,7 @@ Each friend offers an optional side quest. Choose how to help or select **Maybe 
 
 ![Two ways to help Fenrir reunite his pack](screenshots/companion-dialogue.png)
 
-Choose **Travel with me** to invite your new friend, or **Wait for me here** to keep your current companion. One friend travels with you through portals and returns with you at checkpoints. To switch, visit the other companion's home world and speak to them between the workshops. You can also invite any recruited friend from the level 3 lodge in the Wildlands. Your previous companion returns home. Completed quests stay complete.
+Choose **Travel with me** to invite your new friend, or **Wait for me here** to keep your current companion. One friend travels with you through portals and returns with you at checkpoints. To switch, visit the other companion's home world and speak to them by the weaponsmith. You can also invite any recruited friend from the level 3 lodge in the Wildlands. Your previous companion returns home. Completed quests stay complete.
 
 Open **Backpack → Companions** for the journal. **Map → World travel** takes you back to unlocked worlds. Companion abilities work automatically.
 
@@ -255,9 +255,9 @@ Defeat a guardian to collect its relic and gold automatically. The first guardia
 
 After defeating the Alpha Unit in Neon Foundry, open **Crafting → Astral Mail** to forge and equip the suit before entering Starfall Isles. The last guardian drops the Astral Crown. Bring it to the armorer to add five percentage points of protection to Astral Mail for free.
 
-Every world has a weaponsmith and an armorer. Check the map for the local pair of houses. Crossed swords mark the weaponsmith and a shield marks the armorer. In the Wildlands, follow the southern trail from the clearing and turn east before the Moon Ruins. Approach a shop door and press **E** or Xbox **A**.
+Every world has a weaponsmith and an armorer. Check the map for their separate locations. Crossed swords mark the weaponsmith and a shield marks the armorer. In the Wildlands, follow the southern trail to the weaponsmith or cross the western bridge and follow the trail beyond the Sun Ruins to the armorer. Approach a shop door and press **E** or Xbox **A**.
 
-![The red-roofed weaponsmith and the blue-roofed armorer on the southern lane](screenshots/workshops.png)
+![The weaponsmith and the meeting place in the Wildlands](screenshots/weaponsmith-road.png)
 
 - The **weaponsmith** upgrades your axe, pickaxe, class weapon or wand. A standard upgrade adds 5 damage. Hammer bonuses scale by 1.5 and dagger bonuses by 0.72 to account for attack speed. The shop shows the resulting damage before you buy.
 - The **armorer** adds three percentage points of damage reduction per level to a piece of armor.
@@ -328,7 +328,7 @@ Each defeated guardian unlocks a power. The first equips automatically. Change i
 
 ## Your home
 
-Follow the southern path in the Wildlands, turn east at the workshops and walk past the armorer. A gold ring marks the construction site on both maps. The carpenter raises the frame after your first crystal and adds a roof after your second. The scaffolding stays up through the fight. Defeat **the Warden** to get the keys immediately, even before you stabilize the gate. If you already won that fight in an older save, the cottage is yours.
+Follow the southern path in the Wildlands, turn east at the weaponsmith and follow the road toward the inn. A gold ring marks the construction site on both maps. The carpenter raises the frame after your first crystal and adds a roof after your second. The scaffolding stays up through the fight. Defeat **the Warden** to get the keys immediately, even before you stabilize the gate. If you already won that fight in an older save, the cottage is yours.
 
 Stand at the front step and press **E** or Xbox **A**. Your home displays the relics you have earned. Sleeping restores your health, food and stamina, heals your active companion and sets your checkpoint on the doorstep.
 
@@ -340,7 +340,7 @@ Stand at the front step and press **E** or Xbox **A**. Your home displays the re
 
 ![Garden cottage with the materials for the next upgrade](screenshots/garden-cottage.png)
 
-Choose **Enter home** for a single room. Walk with **WASD** and press **E** or select the furniture directly using the mouse, touchscreen or Xbox controller. The bed restores both travelers, the chest stores or retrieves whole stacks, and the fireplace cooks the same meals as a campfire. Stored materials are unavailable until withdrawn.
+Choose **Enter home**. Walk up to the bed, chest or stove and press **E** or Xbox **A**. You can also tap the furniture label to walk there. The bed restores both travelers, the chest stores or retrieves whole stacks, and the fireplace cooks the same meals as a campfire. Stored materials are unavailable until withdrawn. Your active companion comes inside with you. Approach them to talk.
 
 ![Inside the lodge](screenshots/cottage-room.png)
 
@@ -369,24 +369,32 @@ The local armorer’s protection or an active Fen elixir cancels weather penalti
 
 ## Outposts
 
-The eight outdoor maps now span 2,100 units on each side. Look for two houses at the end of a new road on **M** or Xbox **View**. The first pair of workshops still sells equipment upgrades. The outlying square has an alchemist and either an inn or a stable. Walk up to the shopkeeper or the door and press **E** or Xbox **A**. A third resident walks around the square and has a different story after the gate opens.
+The closer 2.5D camera keeps the traveler in focus while distant buildings recede and trees cast shadows across the trails. Press **M** or Xbox **View** for a wider view. The map and trail marker list each building separately.
 
-![Clover and the two houses in Fallout Marsh](screenshots/marsh-stable.png)
+The weaponsmith stays near the Keeper and companions. From the ruins listed below, follow the outer trail to the armorer or alchemist. Milo trades in the square near the inn or stable. In Starfall Isles, two extra causeways lead to the remote houses.
 
-| World | Outpost from spawn | Second house | Horse |
+| World | Armorer trail | Alchemist trail | Inn or stable from spawn |
 | --- | --- | --- | --- |
-| 1 · Wildlands | Southeast, past the workshops | Inn | — |
-| 2 · Amber Dunes | North, between the workshops | Stable | Saffron |
-| 3 · Frost Reach | East | Inn | — |
-| 4 · Nightfall | West | Stable | Midnight |
-| 5 · Ember Caldera | East, across the bridge | Inn | — |
-| 6 · Fallout Marsh | Northwest, between the workshops | Stable | Clover |
-| 7 · Neon Foundry | North, along the west bank | Inn | — |
-| 8 · Starfall Isles | Southeast, across the causeway | Stable | Comet |
+| Wildlands | Sun | Star | Southeast · Inn |
+| Amber Dunes | Moon | Sun | North · Saffron |
+| Frost Reach | Sun | Star | East · Inn |
+| Nightfall | Sun | Moon | West · Midnight |
+| Ember Caldera | Sun | Star | East · Inn |
+| Fallout Marsh | Moon | Sun | Northwest · Clover |
+| Neon Foundry | Sun | Moon | North · Inn |
+| Starfall Isles | Sun | Moon | Southeast · Comet |
+
+### Inside a building
+
+Press **E** or Xbox **A** at a doorway. Walk with **WASD**, the arrow keys, the left stick or the D-pad. Approach the host for services or speak to a visitor for local stories that change after the gate opens. Press **E** or **A** to interact. On a touchscreen, tap the floor to move or tap a name to walk over and talk.
+
+Close a conversation to keep exploring. Walk through the lower doorway or press **Escape** or Xbox **B** to leave. The outdoor simulation pauses inside. Reloading a save returns you to the entrance.
+
+![Inside the alchemist’s cottage in Frost Reach](screenshots/alchemist-room.png)
 
 ### Potions and inns
 
-Every outpost has an alchemist at the flask sign. Bring **two local fruits and two local herbs or flowers** for the specialty of that world. Each lasts **90 seconds**. Potions travel through portals. Drink one from your **Backpack** to combine it with your current meal.
+Every world has an alchemist at the flask sign. Bring **two local fruits and two local herbs or flowers** for the specialty of that world. Each lasts **90 seconds**. Potions travel through portals. Drink one from your **Backpack** to combine it with your current meal.
 
 | Alchemist | World | Elixir | Effect |
 | --- | --- | --- | --- |
