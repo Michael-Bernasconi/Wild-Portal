@@ -1,12 +1,17 @@
 # First adventure playtest
 
-[To-do list](TODO.md#1-polish-the-first-adventure) · [Development](DEVELOPMENT.md)
+| Quick links | Description |
+| --- | --- |
+| [README](../README.md) | See screenshots and launch the game. |
+| [Install Wild Portal](INSTALL_WILD_PORTAL.md) | Set up the game on Ubuntu. |
+| [First steps](GAME.md#echo-cave) | Follow the route to the Warden. |
+| [Development](DEVELOPMENT.md) | Find the source files and test changes. |
 
 ## Automated walkthrough
 
-A Chromium run started in an empty slot with the Italian interface, a Warrior and Normal difficulty. It went through the prologue, collected the cave torch, gathered logs and stone, crafted the pickaxe, opened the map, mined all three crystals and summoned the Warden from Crafting.
+Chromium completed the route from an empty slot to summoning the Warden using Italian, Warrior and Normal difficulty.
 
-The test used keyboard events and menu clicks. Between landmarks it used a route finder and advanced the game in 40 ms steps. It kept collisions, stamina, hunger and enemies active. It used the positions of the ruins, so it cannot tell us whether a newcomer would find them unaided.
+The test used keyboard input, menu clicks and a route finder with 40 ms steps. Collisions, stamina, hunger and enemies stayed active. The route finder knew the ruin locations, so discovery still needs a first-time player.
 
 | What happened during testing | Change |
 | --- | --- |
@@ -16,9 +21,11 @@ The test used keyboard events and menu clicks. Between landmarks it used a route
 
 ## First-time player observation
 
-**Pending.** No first-time player has been observed for this pass.
+**Status** · Awaiting a first-time player.
 
-Start in a fresh slot. Offer a choice of keyboard, controller or touchscreen. Keep this page and the game guide out of sight. Give the player one goal, “Start a new adventure and reach the first guardian.” Leave the in-game tips available and let the player decide whether to use them.
+Use an empty slot. Let the player choose an input device. Hide the guides, leave in-game hints on and give one goal.
+
+> Start a new adventure and reach the first guardian.
 
 Note the first action at each step, any repeated attempts, and what eventually helped. Record any help the observer gives. If the player stops, ask what they expected to happen before giving a hint.
 

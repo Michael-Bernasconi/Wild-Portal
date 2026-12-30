@@ -1,66 +1,72 @@
 # Development
 
-Run `npm start` from the repository root with Node.js 20 or newer. The game has no runtime dependencies to install. Stop the server with Ctrl+C. Run `npm test` to check gameplay, controller input and audio.
+| Quick links | Description |
+| --- | --- |
+| [README](../README.md) | See screenshots and launch the game. |
+| [Install Wild Portal](INSTALL_WILD_PORTAL.md) | Set up the game on Ubuntu. |
+| [Game guide](GAME.md) | Get from Echo Cave to the first guardian. |
+| [Art and credits](ART.md) | Explore the artwork and font credits. |
+| [Playtest notes](FIRST_PLAYTEST.md) | Review the first adventure walkthrough. |
 
-The Web Audio API synthesizes the music, ambience and sound effects locally. No audio files or external services are required.
+## Local workflow
+
+Run these commands from the project root with Node.js 20+ and npm. No build or package installation is required.
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Serve the game at [localhost:5173](http://localhost:5173). Press **Ctrl+C** to stop. |
+| `PORT=5174 npm start` | Use a different local port in Bash when 5173 is occupied. |
+| `npm run check` | Check JavaScript syntax and local file references in source and documentation. |
+| `npm test` | Run the maintainer's local Node test suite when the ignored `tests/` folder is present. |
+
+On a fresh clone, use `npm run check` and the [playtest checklist](FIRST_PLAYTEST.md#first-time-player-observation). The local tests are excluded from Git.
 
 ## Repository layout
-
-The local server serves `src/` at the site root.
 
 ```text
 Wild-Portal/
 ├── src/
-│   ├── index.html          Game page
-│   ├── css/
-│   │   └── style.css       Interface and responsive layouts
-│   ├── js/
-│   │   ├── main.js         Game loop, controls and menus
-│   │   ├── story.js        Prologue, Keepers, companion memories and ending
-│   │   ├── towns.js        Outpost residents, walking routes and horses
-│   │   ├── errands.js      Regional deliveries before and after each guardian
-│   │   ├── equipment.js    Difficulty settings, equipment bonuses and rank costs
-│   │   ├── fieldMenus.js   Loadout, inventory, fishing and trade menus
-│   │   ├── survival.js     Fishing, trading, storage, beekeeping and night hunts
-│   │   ├── room.js         Walkable interiors, indoor residents and furniture
-│   │   ├── cottage.js      Home ownership, construction stages, upgrades and garden
-│   │   ├── weather.js      Weather schedule, regional effects and particles
-│   │   ├── harvest.js      Regional crops, dawn regrowth, fruit dishes and potion recipes
-│   │   ├── materials.js    Regional wood and stone, sale prices and reinforcement costs
-│   │   ├── saves.js        Slot storage and story progress
-│   │   ├── i18n.js         Language selection and text formatting
-│   │   ├── locales/        Menu, story, equipment and companion translations
-│   │   ├── audio.js        Sound effects, ambience and music
-│   │   ├── gamepad.js      Controller input and menu navigation
-│   │   ├── game.js         Player actions and progression
-│   │   ├── guidance.js     First tips, pinned tasks and checkpoint hints
-│   │   ├── classes.js      Class stats, weapon timing and quick slots
-│   │   ├── training.js     Passive skills, rank costs and companion health
-│   │   ├── companions.js   Dialogues, side quests, followers and companion attacks
-│   │   ├── bonds.js        Personal quests, campfire replies and lodge conversations
-│   │   ├── rewards.js      Relics, abilities, cooking bonuses and regional gear
-│   │   ├── gear.js         Equipment finishes, gemstone sockets and the Astral Crown
-│   │   ├── guardian.js     Boss attacks, guard formations and shield effects
-│   │   ├── signatures.js   Regional attack timing, warnings and hit detection
-│   │   ├── magic.js        Wand targeting, projectile collisions and volley warnings
-│   │   ├── treasure.js     Chest sprites, secret trails and the summit ladder
-│   │   ├── realms.js       Gates, river courses, trails, creatures and hazards
-│   │   ├── world.js        World generation, villages and landmarks
-│   │   ├── terrain.js      Terrain rendering
-│   │   ├── wildlands.js    Mountain ranges, surf and coastal map markers
-│   │   ├── animation.js    Strides, hops and flight for creatures and villagers
-│   │   ├── traveler.js     Traveler poses and wearable equipment
-│   │   └── art.js          Sprites, effects and maps
-│   └── assets/
-│       ├── backgrounds/    Title, prologue, cave and homecoming artwork
-│       ├── fonts/          Local font and license
-│       └── sprites/        Character, environment and item sheets
+│   ├── index.html          Page, controls and shared dialog container
+│   ├── css/                Stylesheets loaded in page order
+│   ├── js/                 Browser modules, starting at main.js
+│   └── assets/             Sprite sheets, backgrounds, fonts and license
 ├── server/index.js         Local HTTP server
-├── tests/                  Gameplay, geography, controller and audio tests
-├── docs/                   Game guide, artwork notes and screenshots
-├── package.json            Start and test commands
-└── README.md
+├── scripts/check.js        Syntax and file checks
+├── docs/                   Setup, game guide, artwork and playtest notes
+│   ├── guide/              Detailed gameplay reference
+│   └── screenshots/        Images used in the documentation
+├── package.json            Node version and npm commands
+└── README.md               Start here
 ```
+
+[The server](../server/index.js) maps the site root to [src/](../src/). All assets ship with the game. Web Audio generates music, ambience and sound effects in the browser.
+
+## Where to make changes
+
+[main.js](../src/js/main.js) connects the title screen, input, dialogs and animation loop. The [game simulation](../src/js/core/game.js) owns movement, combat and progression. It emits events for the interface to display or play.
+
+| Module folder | Responsibilities |
+| --- | --- |
+| [core](../src/js/core/) | Game state, saves, audio, language selection and controller input |
+| [world](../src/js/world/) | Maps, paths, settlements, treasure, weather and world definitions |
+| [combat](../src/js/combat/) | Guardian behavior, attack zones and magic projectiles |
+| [systems](../src/js/systems/) | Classes, training, rewards, crafting, equipment, farming, survival and housing |
+| [story](../src/js/story/) | Campaign, companions, personal quests, local errands and player guidance |
+| [render](../src/js/render/) | Character animation, gear textures, terrain, sprites and maps |
+| [ui](../src/js/ui/) | Shared menu markup, inventory, workshops, companion conversations and interiors |
+| [locales](../src/js/locales/) | English source messages and their four translations |
+
+Keep the [stylesheet](../src/css/) order in [index.html](../src/index.html) when moving rules that depend on the cascade.
+
+Indent with two spaces. Comment functions in English and explain decisions that affect other systems.
+
+## Checking a change
+
+1. Run `npm run check` for syntax and static file paths. Check dynamic assets in the browser.
+2. Run `npm start` and open the address printed by the server. Use a separate browser profile or port when testing a new save.
+3. Follow the [first steps](GAME.md#echo-cave) into the Wildlands. Open the map, backpack and crafting panel. Check the browser console for loading errors.
+4. Reload the page and select **Continue**. Confirm that the same slot, language and equipment return.
+5. For layout changes, check both desktop and narrow viewports. For controller changes, check selection, cancellation and held buttons.
 
 ## Languages and saves
 

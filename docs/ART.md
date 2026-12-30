@@ -1,214 +1,91 @@
 # Wild Portal artwork
 
-The built-in ImageGen tool generated the transparent [PNG sprite sheets](../src/assets/sprites/) with the prompts below. The game draws terrain, lighting, particles, bridges and maps in Canvas. Menus and in-game text use the system sans serif font. The logo and world names use Pixelify Sans Bold from Fontsource under the [SIL Open Font License](../src/assets/fonts/pixel-license.txt).
-
-## Character animation
-
-The travelers use the heads from the original sheets. Canvas draws the tunic, backpack, boots, gloves and cloak around moving joints. Each boot replaces the shoe on its foot. The weapon and shield follow the wrists, and the helmet leaves the eyes clear. The backpack preview, interiors and outdoor scenes share this drawing code.
-
-Walking and running use the distance each character travels. Villagers and ground companions shift their weight as their feet alternate. Flying companions bank as they move, while frogs and slimes crouch and hop.
-
-![Eight frames each of walking, sprinting in copper mail and walking with a sword](screenshots/traveler-stride.png)
-
-## Wildlands scenery
-
-The mountain ranges reuse the Highcrest and rock sprites. The beach, surf and map follow the same coastline as the movement and fishing checks.
-
-![A warrior below the northern mountains and a mage running along the southern shore](screenshots/wildlands-borders.png)
-
-## forest.png
-
-Make a transparent production sprite atlas for a premium gorgeous 16-bit pixel art fantasy SNES top-down adventure. Square image with exactly 3 columns by 3 rows. 9 separate isolated sprites on transparent alpha, each entirely contained in its own equal square cell, centered, ample transparent padding, no overlap between sprites. No labels, typography, UI, borders, ground tiles, or grid lines. Very consistent chunky beautiful hand-drawn pixel art with crisp stepped edges, clear dark navy outlines, limited palette with strong contrast, lit from upper left, rich color clusters and dappled sun highlights. Designed to read at 64x64 px per sprite. Three-quarter overhead RPG perspective looking slightly down, no horizon. Row one left to right: majestic leafy green round oak tree with lush clusters of lime highlights on green leaves going into deep teal shadows, thick brown trunk and exposed roots visible. Tall lush layered pine with spruce green boughs and teal shadows, visible trunk. Another big rounded forest tree with rich emerald green and jade foliage clusters, gnarled trunk with roots. Row two left to right: cluster of chunky blue grey boulders with moss. The centerpiece: a very impressive ancient magical portal, upright perfectly circular stone ring of cracked dark slate stone blocks etched with glowing purple runes, mossy vines climbing it, standing on stone steps, vivid bright lavender and hot purple swirling vortex inside going into a deep indigo center with tiny white stars. Ancient broken stone obelisk with climbing vines, glowing purple diamond rune carved in top. Row three left to right: lush round berry bush with juicy vibrant red berries. Large glowing cyan crystal cluster on rock. A wooden direction sign pointing right on a wooden post with a little grass at foot. Keep all sprites iconic and clear, generous empty space between, all exactly in cell centers. True pixel art, NOT vector or painting. No backgrounds.
-
-## traveler.png
-
-Create a square transparent pixel art videogame character and props sprite atlas. 3 columns x 3 rows. Exactly NINE isolated separate sprites evenly spaced at centers of 9 equal square cells. Lots of transparent padding around each, no overlap. Premium colorful hand-pixeled SNES fantasy RPG top down three-quarter perspective, sharp chunky blocky pixels, dark navy outlines, limited palette with strong contrast and bright highlights, designed to read at 32 x 32. No grid lines, no text, no ground, no shadows. Row 1: the same cute chibi human protagonist at 3 angles, full body from head to boots: tousled spiky dark brown hair with amber highlights, large head, peach face with black eyes, vivid red scarf with trailing red cape, teal tunic, leather belt, brown boots, leather gloves, small brown backpack, empty hands. First cell facing straight towards camera standing. Second cell side view facing right walking. Third cell rear view facing away from camera showing his backpack. Row 2 left to right: hostile cute small round blue slime blob with angry eyes. Ferocious dark gray dire wolf on four legs facing left. Large imposing boss, an ancient hulking mossy stone golem with purple glowing eyes, massive stone fists, and magical purple crystal spikes coming out of his back. Row 3 left to right: cozy small A-frame orange canvas campsite tent tied with rope. Lit campfire with bright yellow orange flames on logs surrounded by stones. Cute red toadstool mushroom cluster with white spots. All 9 sprites fully visible and centered in each cell. High quality retro pixel art, NOT vector or painting.
-
-## items.png
-
-A square transparent sprite sheet of exactly 16 beautiful colorful pixel art inventory icons for a fantasy survival video game. Exactly 4 columns by 4 rows in equal square cells, each icon isolated, centered in cell with generous padding. No text, no shadows, no UI panels or borders. Glossy 16-bit pixel art style. Chunky pixel clusters, strong saturated colors, crisp bold stepped dark navy pixel outlines. Each icon designed to read at 24x24 pixels with simple shapes and brilliant highlights, taking up most of its cell but leaving space between. Row 1: a clenched bare fist with brown wristband, a stone axe with brown handle, an iron pickaxe with a brown handle, a silver sword with golden guard and red hilt. All tools at 45 degrees tips up to right. Row 2: bunch of red berries with green leaves, brown log of wood with cut end, small pile of grey stones, green leather armor vest. Row 3: a brown leather adventurer backpack with buckles, a chunky iron crafting hammer with wood handle, an open parchment fantasy treasure map with red X, a golden brass gear cog. Row 4: a red heart, a yellow lightning bolt, a delicious chicken drumstick, a bright golden sun with yellow rays. Very clear bright clean and beautifully made, authentic retro pixel art, uniform grid of 4x4 with no visible grid lines.
-
-## Title screen
-
-The built-in ImageGen tool generated [title.png](../src/assets/backgrounds/title.png) using forest.png and traveler.png as visual references. The title and menu are rendered by the game. The [game screenshots](screenshots/) were captured in Chromium at 1440 × 810.
-
-Use the first sprite sheet as reference for the mossy round runic portal in the middle and the pine trees, and the second as reference for the back view of the traveler with the red scarf and backpack. Create a new, full-bleed, cinematic 16:9 horizontal PIXEL ART landscape background for the title screen of a fantasy adventure game. No text, lettering, menus, borders, black bars, logos, UI or grid. One coherent scene. Premium, gorgeous hand-pixelled 16-bit pixel art with crisp stepped edges, visibly chunky pixels, luminous lighting and richly layered depth. Eye-level view. In the RIGHT third at x=75% y=46% stands a monumental ancient circular portal of thick weathered stone blocks covered with moss and glowing runes, a brilliant curling spiral of vivid violet and lavender energy and tiny luminous sparks within the ring. Portal is entirely visible, about half the height of the canvas. Stone steps descend toward the foreground, a winding stone path. A single small full body adventurer with spiky brown hair, red scarf blowing left, teal clothes, boots and brown backpack seen FROM BEHIND stands on the path at x=62% y=75% facing the huge portal. Strong warm rim lighting. Mountain wilderness at dusk, layered cool teal pine forests and distant indigo mountain ranges and an alluring orange sunset with dramatic peach and pink clouds in the central gap, an atmospheric valley and winding river far below. Tiny golden fireflies and flowers. Dark trees and deep foliage frame the shot. IMPORTANT: leave left 40 percent entirely as a natural deep dark blue-green shadowed woodland with simple low contrast shapes of pine branches and forest, suitable as negative space where a title will be overlaid later. Do not put anything bright on the left. Keep vivid lighting and details concentrated on the right, with a magical contrast of sunset gold and glowing violet. True pixel art, no blurry painting.
-
-## Campaign artwork
-
-The built-in ImageGen tool generated the [prologue and cave backgrounds](../src/assets/backgrounds/) and the [biomes, fauna and gear sheets](../src/assets/sprites/). The game selects each story frame from a two-by-two image and renders the English captions separately.
-
-### prologue.png
-
-Use this image as the reference for the red scarfed adventurer, setting and chunky retro game art. Draw a new cinematic pixel art story board consisting of 4 separate wide panels in a strict 2x2 grid on one horizontal 16:9 canvas, touching exactly at the middle horizontal and vertical dividing lines. Edge to edge artworks. No borders, no gaps, NO text, no letters, no UI. Gorgeous authentic hand-pixeled SNES fantasy game pixel art. Each panel is a complete distinct scene of the same adventure.
-Top left: very wide view of a peaceful village along a lake in a lush mountain valley at sunset, teal pines, warm lights, a single brilliant violet star falls from above leaving a comet tail. No hero.
-Top right: dramatic close three quarter view of that same young traveler with spiky brown hair and red scarf, worried face and big determined eyes, their hair is windswept, forest, flying leaves and violet lightning tearing open a rift in the sky in the background.
-Bottom left: surreal cosmic scene, the fully clothed boy with red scarf seen at a distance floating weightless backwards through violet space full of stars, surrounded by seven floating glowing stone ring portals, golden shards and pieces of forest rock.
-Bottom right: quiet close up of the same young traveler wearing teal tunic and boots and red scarf lying asleep on their side on a patch of moss deep in a mysterious dark cobalt cavern with luminescent blue mushrooms and a shaft of daylight from above.
-Consistent character design, illustrated entirely in crisp chunky detailed pixel art with dramatic rim lights and atmospheric perspective, strong light and shadow, no smooth painting. All panels exactly equal in size.
-
-### cave.png
-
-Create a wide 16:9 horizontal, premium crisp pixel-art RPG game background. A single room, underground cave seen from ABOVE in THREE-QUARTER TOP DOWN perspective like a playable classic SNES dungeon room. There is NO horizon. A clearly defined large, flat, walkable oval floor of textured blue-slate rock and scattered tiny pebbles, occupying most of the image, framed by richly detailed midnight blue chunky rock walls with stalagmites, moss, ferns, tiny glowing cyan mushroom colonies around the perimeter and some dangling vines. The room has exactly ONE clearly visible exit archway at the TOP CENTER, filled with bright warm daylight and golden-green sunlit forest leaves beyond. Broad shafts of sunlight fall from this opening across the ground, some patches of soft moss in the middle where sunlight falls. A few worn natural stone steps lead to the exit. The center 65% of the screen must be empty and clear as it is walkable ground. Bottom edge is dark jagged rocks. Dramatic light contrast, inviting and mysterious blue teal underground palette with amber highlights. Chunky hand-crafted detailed 16-bit pixel art with crisp stepped edges, not a painting. No characters, no creatures, no items or obstacles in the middle, no text, no interface, no lettering.
-
-### biomes.png
-
-Square transparent production sprite atlas. 16 different isolated landscape props for a premium gorgeous top-down SNES fantasy survival adventure. Exactly FOUR COLUMNS and FOUR ROWS in equal square cells, each sprite centered on its cell with generous transparent padding at every side. NO overlap. Cohesive 16-bit pixel art of props seen from above in three-quarter overhead RPG perspective, crisp chunky pixel edges with dark outlines, brilliant colors with highlights from upper left and deep shadows, designed to read at 64x64 px. No ground tiles, no shadows, no UI, no lettering, no borders. Row 1: green flowering cactus; tall curved date palm tree; a snow-covered pine tree; a tall jagged cluster of glacier blue ice shards. Row 2: a twisted black leafless tree with glowing purple vines; giant luminous violet mushroom tree cluster; a charred tree with fiery red leaves; a jagged volcanic black rock spire with glowing lava veins. Row 3: a mutated neon lime green dripping willow; stacked metal barrels spilling glowing toxic green goo with black radiation symbol; a tall sci-fi industrial smokestack machine with copper pipes; a tall metallic electricity pylon computer with cyan neon circuits and cables. Row 4: a gorgeous magical pink cherry blossom tree with winding roots; a cluster of huge floating amethyst crystals encircled by a thin golden orbit; a dark stone arched cave entrance in a mossy rock; a glowing golden timepiece on an ornate stone pedestal. 16 iconic props, one per cell.
-
-### fauna.png
-
-Square transparent production sprite atlas for a fantasy top down SNES RPG. Exactly 16 different individual creatures in EXACTLY FOUR ROWS of FOUR COLUMNS in equal square cells, each sprite centered on its cell with generous transparent padding at every side. Strict alignment, NO overlap. Colorful chunky hand-drawn detailed 16-bit pixel art, bold dark outlines and strongly contrasting colors, compact iconic silhouettes designed for 40x40px sprites. Each creature shown full body, three-quarter view facing left, four legs or wings as appropriate, no ground, no shadows, no UI, no lettering, no background. Row 1: a gold desert scorpion; a snarling sandy jackal with black ears; a snowy white fox; a shaggy blue ice polar bear with icy spikes. Row 2: purple shadow bat; black shadow panther with bright violet glowing stripes; a red magma lizard; a huge fiery black rhino with lava cracks. Row 3: radioactive green mutant frog; toxic green glowing tusked boar; mechanical steel spider with red eye; an armored cyber wolf with cyan lighting. Row 4: a magical winged azure star manta ray; a majestic ivory and gold winged stag with glowing antlers; a small brown cave bat; a cute forest rabbit. Keep all creatures anatomically correct and fully visible, one creature per cell in an evenly spaced 4x4 grid.
-
-### gear.png
-
-A square transparent sprite sheet of 9 iconic pieces of gear for a gorgeous SNES 16-bit pixel art game. Exactly THREE columns and THREE rows of equal size isolated objects, one centered per imaginary grid cell. Generous transparent padding, entirely separate, no letters, shadows, text, backgrounds or borders. Crisp chunky pixel art like an RPG inventory icon, dark outlines and brilliant highlights, designed to read at 24px. Row one: UPRIGHT wooden torch with a bright yellow orange flame; polished copper orange chestplate with bronze pauldrons; polished blue steel iron chestplate with silver pauldrons. Row two: gray ore boulder studded with bright orange copper ore veins; dark charcoal boulder covered with lustrous pale silver iron deposits; small pile of chopped timber firewood. Row three: cracked circular vent of glowing lava; acid green radioactive cracked ground puddle; round sci-fi mechanical electrical trap with blue electrical sparks. Center every item within its equal size cell, no overlap.
-
-### summit.png
-
-Built-in ImageGen produced [summit.png](../src/assets/sprites/summit.png) for Highcrest Peak.
-
-One single isolated mountain massif, transparent PNG sprite for a top-down SNES fantasy RPG. Landscape aspect ratio 3:2, a broad, roughly triangular silhouette with an imposing tall snow-capped summit slightly right of center, lesser ridges stepping down at either side. Mountain fills the frame but its entire outline must be fully visible with transparent margins on all sides. Gorgeous chunky pixel art, defined visible pixel clusters and stair-step edges, like an intricate 240 by 160 pixel game background prop. Three-quarter overhead RPG map view. High contrast dark navy outlines, snow lit warm ivory white from the upper left and shaded icy blue, rugged layered slate gray granite ledges and fractured cliff walls shadowed indigo, a few sunny patches of moss, tiny dark green fir trees on the lower slopes, scattered boulders and pine clusters around the base. Footprint is a wide shallow oval. Make it feel gigantic. No sky, no clouds, no background, no platform or terrain tile, no water, no human buildings, no letters, no symbols, no logos, no frame.
-
-### workshops.png
-
-Built-in ImageGen produced [workshops.png](../src/assets/sprites/workshops.png) for the Wildlands shops, Astral Mail, meals, gold and relics.
-
-A production transparent PNG pixel-art sprite sheet for a colorful 16-bit top-down fantasy survival RPG. Landscape 4:3 aspect ratio. Six isolated complete assets arranged in two tiers, evenly spaced on TRANSPARENT background. TOP TWO THIRDS of image contains two equal-size square sprites side by side, a visible gap at center. Left: a charming medieval village weapon smith's cottage with terracotta red shingles, half-timber plaster walls, centered arched oak door facing the viewer, glowing orange furnace and anvil beside it, pictorial sign with crossed swords. Right: an armorer's cottage with deep teal blue shingles and stone walls, centered arched oak door, shield symbol above door and metal armor on a rack. Both cottages shown from the same moderately elevated frontal view, in a top-down game, front doors at bottom, same baseline, no isometric angle. BOTTOM THIRD: one row of FOUR equally sized individual inventory icons in square cells. Left to right: an exquisite violet and gold celestial breastplate with bright turquoise star gem on chest (no head or person), a bowl of steaming richly garnished vegetable stew, three shiny gold coins stacked, and a radiant faceted purple diamond in an ornate gold setting. High-contrast rich colors, visible chunky crisp pixel clusters, strong midnight navy outlines, lit from upper left. Generous transparent padding between all assets and on every outside edge, no overlap, no cropping, no backdrop, no ground or grass, no cast shadows, no people, no text, no borders or labels.
-
-### rewards.png
-
-Built-in ImageGen produced [rewards.png](../src/assets/sprites/rewards.png) for the guardian relics, prepared meals and campfire menu.
-
-A square transparent PNG production sprite atlas for a cozy fantasy action RPG in 16-bit pixel art. Exactly 16 distinct icons in a strict 4-column 4-row grid of equal square cells. One icon at the exact center of every cell, icons occupy 74% of their own cell, generous transparent space between all icons. No overlap, no grid lines, no backdrop, no tiles, no text, no humans. Polished iconic silhouettes, rich saturated jewel colors, bold midnight blue outlines, bold chunky pixel clusters, highlight upper left, legible at 36x36px. The first 8 icons are individual magical relics. Row 1 left to right: emerald green heart-shaped jewel wrapped by two leaves, golden yellow sun-shaped gemstone with short stylized rays, a single curved icy blue crystalline fang, dark purple glowing pearl held on a crescent of black metal. Row 2 left to right: a cracked black volcanic rock with glowing orange magma inside, a vivid lime green radioactive crystal cluster, a compact metal coil with electric blue lightning, a magnificent golden crown with large pink star-shaped gemstone. The last 8 icons are cooked dishes and a camp pot. Row 3 left to right: stack of golden pancakes drizzled in honey, bowl of hearty brown meat stew with carrots, spicy bright red curry on white rice, a bowl of bright herb broth with mint leaf on top. Row 4 left to right: creamy pale mushroom soup garnished with a brown truffle, sparkling amber preserves in a glass jar with blue fabric lid, a slice of pink starfruit pie with a yellow star-shaped fruit garnish, a black iron cooking pot hanging over a tiny campfire. No external glows outside of the outlines.
-
-### villages.png
-
-Built-in ImageGen produced [villages.png](../src/assets/sprites/villages.png) for the eight regional workshop pairs.
-
-A square transparent PNG production sprite atlas for a top-down 16-bit pixel art fantasy RPG. Exactly 16 small buildings arranged in a precise 4-column 4-row grid of equal square cells, one detached complete house centered in each cell. Generous transparent padding on all sides. Each pair is a different biome. In columns ONE and THREE always a weaponsmith with a crossed swords emblem, small glowing furnace, red awning. Columns TWO and FOUR always an armorer with a large shield emblem and a blue awning. Front-facing centered doors, slightly elevated camera, visible roofs, consistent scale. Row 1 left pair woodland medieval cottages with timber framing and shingled roofs, right pair golden sandstone desert houses with domes and palm fronds. Row 2 left pair snowy icy log cabins with icicles, right pair spooky haunted crooked dark towers with glowing violet windows. Row 3 left pair black volcanic basalt forges with glowing lava veins, right pair toxic swamp scrap-metal huts with lime-green tanks and pipes. Row 4 left pair futuristic steel industrial bunkers with neon cyan circuits, right pair celestial ivory temples with pink crystal roofs, gold stars and sweeping gold trim. Highly legible silhouettes, chunky crisp pixels, dark midnight outlines, rich colors. No ground or scenery, no cast shadows, no people, no text, no borders or labels, no overlaps.
-
-### companions.png
-
-Built-in ImageGen produced [companions.png](../src/assets/sprites/companions.png) for the eight companions, their dialogue portraits and map markers.
-
-A landscape 2:1 TRANSPARENT PNG sprite atlas for a fantasy pixel art RPG. Precisely EIGHT adorable heroic animal companions as separate isolated full-body character sprites, arranged in EXACTLY FOUR COLUMNS BY TWO ROWS of equal square cells. One sprite centered inside each cell, all facing LEFT in a natural 3/4 side view, slightly elevated camera angle. Clear transparent padding on all sides, especially between cells. No shadows, no scenery, no text or borders. Crisp chunky colorful 16-bit pixel art, dark navy outlines, bold jewel colors, high contrast, big expressive eyes, memorable iconic silhouettes readable at 32x32 pixels. All wear a small bright RED scarf with a tiny gold clasp to identify them as friendly in the game. Top row from left to right: (1) a brave fluffy silver wolf with blue eyes and dark charcoal back, (2) a sandy golden fennec fox with huge ears and a tiny teal satchel, (3) a stocky white polar bear cub with ice-blue shoulder armor, (4) a cheerful purple bat with spread wings and glowing yellow eyes. Bottom row left to right: (1) a little fiery orange dragon with tiny wings, golden horns and a flame on its tail, (2) a plump lime green tree frog with turquoise spots and bright amber eyes, (3) a floating futuristic white and cobalt blue robot drone with a black visor and cyan digital eyes, (4) a majestic ivory and pink celestial falcon with golden feather tips, wings raised and a tiny star gem. Keep all bodies, tails and wings fully visible, figures no larger than 80% of each cell.
-
-### traveler-girl.png
-
-Built-in ImageGen used the first row of [traveler.png](../src/assets/sprites/traveler.png) as a reference for [traveler-girl.png](../src/assets/sprites/traveler-girl.png). The front pose also supplies her portrait.
-
-Create a horizontal transparent pixel-art sprite strip for Wild Portal. Use only the first row of the supplied traveler atlas as reference. Create the playable girl counterpart to that boy, same scale, chibi proportions, dark outlines, square pixel clusters, tiny black eyes, red scarf, teal and gold tunic, gloves, belt, backpack, dark trousers and boots. Give her rich auburn hair with highlights, a distinctive high ponytail tied with a gold band and soft side bangs framing her face. Compact hair silhouette, empty hands. Show exactly three isolated full-body sprites across a single wide horizontal row. Left third front view standing, center third right-facing profile walking, right third rear view standing with backpack visible. Match the reference poses, head and torso sizes closely so the same armor can be layered over the torso. Equal height and baseline, centered individually with clear wide transparent margins between sprites. No ground, shadows, text, props, other characters, icons or scenery. Transparent background.
-
-### prologue-girl.png
-
-Built-in ImageGen adapted [prologue.png](../src/assets/backgrounds/prologue.png) using the girl sprite strip as the character reference for [prologue-girl.png](../src/assets/backgrounds/prologue-girl.png).
-
-Edit the Wild Portal prologue illustration (first image) for the playable girl option. Preserve the exact 16:9 horizontal sheet with four equal 16:9 widescreen scenes in a two-by-two grid, separators exactly at 50% width and height, full bleed. Preserve the existing scenery, poses, dramatic lighting, painterly pixel-art style, palette and compositions. Change only the boy in the top right, bottom left and bottom right panels to the same girl shown in the second reference, with warm auburn hair in a high, flowing ponytail fastened with a gold band, soft side bangs, red scarf, teal gold-edged tunic, leather backpack, gloves, trousers and boots. Render her in the illustrated proportions of the original prologue. Top left village unchanged. Top right she looks up to the right in alarm at the purple rift, her ponytail blowing to the left. Bottom left we see her from behind falling toward a swirling vortex encircled by eight stone gates, ponytail trailing. Bottom right she sleeps on moss in the cave, her ponytail resting on the ground. No text or captions.
-
-### classes.png
-
-Built-in ImageGen used [traveler.png](../src/assets/sprites/traveler.png) as a style reference for [classes.png](../src/assets/sprites/classes.png). The top row contains Lyra and Elio. The bottom row contains the war hammer, crystal staff and wind dagger.
-
-Create a single transparent PNG game sprite atlas, landscape aspect ratio 3:2, five separate sprites for the same Wild Portal pixel RPG, matching the first row of the reference in proportions, colors and chunky dark outlines. Production pixel art with crisp square highlights. TOP HALF: two front-facing full-body standing NPCs with friendly faces and exactly the same chibi proportions as the traveler, both the same height and feet aligned. At 25% width a young woman sorceress with long dark purple hair, a broad pointed purple hat with a bright golden crescent moon, violet robes and a small glowing lilac orb held up in one hand. At 75% width a young male healer with sandy blonde hair and short bangs, white and emerald green hooded cloak, golden sun clasp, holding a small mint healing light. No weapons on these characters. BOTTOM HALF: exactly three individual isolated inventory weapon sprites, roughly equal height, each oriented vertically with handle pointing straight down. At 1/6 width a steel war hammer with large square steel head, amber inlay and leather-wrapped haft. At center a dark carved wooden mage staff with a luminous blue faceted crystal tip cradled by gold prongs. At 5/6 width a short curved silver dagger with teal hilt and gold guard. Transparent margins around all five sprites and clear gap between rows. No borders, labels, extra objects, text, backgrounds or ground shadows.
-
-### homecoming.png
-
-Built-in ImageGen used [prologue.png](../src/assets/backgrounds/prologue.png) and [prologue-girl.png](../src/assets/backgrounds/prologue-girl.png) as visual references for [homecoming.png](../src/assets/backgrounds/homecoming.png).
-
-Create one new original epilogue for the Wild Portal game. Use both supplied prologues for visual reference (same characters, landscape, color design and painterly pixel-art style). A wide 16:9 production sheet, EXACT two by two grid of FOUR equal full-bleed 16:9 widescreen scenes, each occupying one quadrant with narrow dark separators at exactly 50% width and height. No lettering, no captions or ornamental frames. This is a quiet, heartwarming homecoming at golden sunrise. TOP LEFT: view through a large vine-covered stone arch on the last floating island toward the familiar lakeside village from the prologue, its tall bell tower reflected in the lake and the first pink light touching the snowy peaks. Eight tiny glints of violet starlight fade in the arch. No characters. TOP RIGHT: close-up of a kind elderly grandmother with silver hair in a bun, round spectacles and a forest green shawl in the open wooden belfry, pulling the rope of a large bronze church bell. She is listening intently, with hope, looking out over the dawn lake. BOTTOM LEFT: on the sunlit village pier the grandmother holds her grandson in a tender, relieved reunion hug. He is the traveler from reference one with short spiky brown hair, red scarf, teal gold-edged tunic, leather backpack, eyes closed smiling, a tiny brass handbell tied to his belt. Warm sunlight, village in background. BOTTOM RIGHT: the same reunion on the pier, but now grandma hugs her granddaughter, the traveler from reference two with auburn hair in a high flowing ponytail with a golden band, side bangs, red scarf, teal gold-edged tunic, leather backpack, small brass bell at belt. One traveler and one grandma only in each bottom frame. Make the two variants equally beautiful. Consistent grandma appearance throughout. Faces and hands clear and natural. No monsters, no extra people or pets.
-
-### keepers.png
-
-Built-in ImageGen used [classes.png](../src/assets/sprites/classes.png) as a style reference for [keepers.png](../src/assets/sprites/keepers.png).
-
-Create a landscape transparent PNG production sprite atlas for the eight village storytellers of Wild Portal. Match the top row of the reference in chunky 16-bit pixel art, chibi proportions, dark outlines and friendly faces. Exactly EIGHT individual full body standing characters, all facing front, arranged in a perfectly aligned 4 column x 2 row grid with equal invisible cells, equal height and plenty of empty transparent space around each character. Only one person in each cell. The reference is for style, don't duplicate its characters or weapons. Each villager wears a small gold bell pendant. TOP ROW from left to right: 1) friendly female forest ranger with dark brown hair and moss green hood holding a small lantern, 2) elderly dark-skinned desert cartographer with white beard, ivory turban and ochre clothes holding rolled parchment, 3) sturdy woman with blonde braids in a blue winter coat with white fur trim and mittens, 4) young dark-haired male bell keeper in a navy cloak carrying a golden handbell. BOTTOM ROW from left to right: 5) red-haired strong female blacksmith in brown apron with a small iron hammer, 6) older brown-skinned male marsh ferryman wearing a straw reed hat and teal vest, 7) young female engineer in blue overalls with large copper goggles and a wrench, 8) serene elderly woman in indigo and gold star robes with long silver hair carrying one small star. Transparent background, no text, no numbers, no shadows, no glow, no floor, no borders or labels.
-
-### outposts.png
-
-Built-in ImageGen generated [outposts.png](../src/assets/sprites/outposts.png) with transparency.
-
-Create a single square transparent PNG production sprite atlas for a cozy high-quality 16-bit pixel art top-down fantasy adventure game. Exactly 16 isolated distinct small houses in a strict regular 4-column 4-row grid (four per row), uniformly spaced. One complete building centered inside each equal square, generous clear transparent gutters and margin, none touching. Front-facing slight elevated RPG view with door opening on bottom center. Saturated readable pixel clusters, chunky dark outlines, warm lit windows, detailed roof tiles, no ground or connecting scenery, no characters, absolutely no text, letters, labels, numbers or UI. Each pair is a different biome. All potion shops have an oversized colorful round glass potion flask sign above door. Inns have golden foamy mug signs. Stables are open barn sheds with a big horseshoe above door, hay, no animals.
-Row 1 left to right: lush forest green leaf-roof alchemist with red potion, cozy red timber forest inn with mug, golden desert sandstone teal domed potion shop with pink potion, desert open arch stable with horseshoe sign and blue awning.
-Row 2: snowy icicle potion shop, warm snowy log inn, gothic dark purple night potion shop with cyan bottle, moonlit black and violet stable with silver horseshoe.
-Row 3: black volcanic potion shop with lava cracks, red basalt inn with mug, radioactive swamp stilt hut alchemy with luminous lime green flask, swamp wooden stable with green tarp and horseshoe.
-Row 4: cyberpunk steel potion lab with glowing cyan flask, industrial neon orange diner with glowing mug sign, celestial pink cherry blossom potion house with a crystal roof, starry blue celestial open stable with golden horseshoe.
-Strict true transparent background, full silhouettes, a tidy 4 by 4 sprite grid, consistent square proportions.
-
-### residents.png
-
-Built-in ImageGen generated [residents.png](../src/assets/sprites/residents.png) with transparency.
-
-Create a single square transparent PNG pixel-art production sprite atlas, exactly sixteen separate game sprites in a strict 4-column 4-row grid, uniformly spaced one centered in each equal square, generous transparent margin inside every cell, no overlapping. Charming high-quality detailed 16-bit pixel art with dark chunky outlines, clean readable silhouettes, polished fantasy RPG sprites, vibrant colors and crisp shading. NO text, no ground, no UI, no effects outside silhouettes. First row contains FOUR adorable but strong proportionate chibi horses viewed FULL SIDE PROFILE, all facing RIGHT, standing, all 4 legs visible, bare empty saddles exactly in the middle of their backs, no riders, clear outline of entire horse, short legs, thick flowing manes and tails.
-ROW ONE left to right: chestnut desert horse with cream mane and turquoise saddle blanket, midnight black horse with glowing violet mane and blue saddle, moss-green gray marsh horse with bright lime mane and leather saddle, white celestial horse with pastel pink and blue star mane and gold saddle.
-Other three rows are twelve human NPCs in chibi style, each full body head to boots, big head 45% of height, small body, front facing, facing player, friendly faces.
-ROW TWO: forest herbalist woman red braid with green hood holding red potion, brown-skinned desert alchemist man in white turban holding potion, ice alchemist lady fur hood blue potion, violet witch man purple hat holding purple potion.
-ROW THREE: woman volcano potion master in black and orange apron holding red potion, swamp potion maker man with goggles lime potion, cyberpunk scientist woman with aqua hair holding flask, celestial woman in star silk robe holding pink flask.
-ROW FOUR: cheerful auburn baker woman carrying bread, dark skinned young stablehand in tan shirt and boots with straw hat, bearded older man village innkeeper white apron holding a mug, lilac haired young female groom wearing riding clothes with ponytail and boots.
-Consistent regular 4x4 grid layout exactly as instructed. All on real alpha transparent background. No cut off feet.
-
-### harvest.png
-
-Built-in ImageGen generated [harvest.png](../src/assets/sprites/harvest.png) with transparency.
-
-Create one square transparent PNG production sprite atlas for a cozy high-quality 16-bit pixel art top-down fantasy RPG. Exactly 16 distinct collectible plant icons in a strict 4-column 4-row grid, four per row, evenly centered in 16 equally sized square cells with generous transparent gutters, nothing touching, no shadows or ground, no UI, absolutely no text, numbers or labels. Each is a compact colorful isolated sprite with bold dark pixel outlines, chunky readable pixel clusters, shiny highlights, stylized leaves. A single fruit with a small attached leafy stem or one flowering herb sprig with its leaves and blossom, NOT whole trees, bags or pots. Rich contrast readable at 24px, same visual scale and rendering.
-Row 1 left to right: shiny scarlet woodland apple with green leaves, white star-shaped daisy cluster with green foliage, orange desert prickly pear with spines and cactus leaf, golden yellow desert sun lily.
-Row 2 left to right: pale icy blue pear with frost crystals, crystalline sky-blue snow flower with silvery leaves, deep indigo plum with purple shine, glowing violet moon orchid with midnight blue leaves.
-Row 3 left to right: orange fiery ember peach with glowing gold crack, red flame-shaped fire lily with charcoal black leaves, lime green swamp melon with dark green stripes, bright chartreuse bioluminescent marsh fern with fiddlehead curls.
-Row 4 left to right: turquoise angular cyber fruit with a copper stem, electric blue neon iris with steel leaves, pale pink star-shaped starfruit, celestial pink and white lotus flower with golden center and leaves.
-Everything contained in its own grid cell with 10% margin on all sides. Genuine alpha transparency.
-
-### cottage.png
-
-Built-in ImageGen generated [cottage.png](../src/assets/sprites/cottage.png) using this prompt.
-
-Create one transparent landscape 3:2 PNG sprite atlas for a cozy detailed 16-bit pixel art fantasy RPG. Exactly SIX isolated sprites, in an absolutely regular THREE COLUMN by TWO ROW grid, each square cell contains the same front-facing woodland cottage at a successive stage of construction. Transparent gutters, fully isolated, centered in each cell with 9% clear padding on all sides. Consistent slightly elevated frontal view showing the roof and the front door, orthographic, horizontal front wall. Chunky square pixel clusters, bold dark espresso outlines, warm lit windows, silver stone foundation, rich dark timber beams, distinctive blue teal shingle roofs with a chimney and a small gold star above the doorway. Legible when downscaled to 110px. NO TEXT, symbols outside buildings, numbers, UI, characters, ground tiles, shadows outside footprint or background. Only the six individual buildings with their props on true transparent alpha.
-Top row left to right:
-1 a low rectangular gray stone foundation with four short wooden upright posts, stack of wooden planks, hammer and a sawhorse. NO ROOF.
-2 same construction much further along, upright tall timber framing with open triangular rafters but NO shingles and no walls, ladder and planks.
-3 nearly completed small timber cottage with partial teal shingles, exposed rafters, scaffolding, ladder and boards blocking the door. Clearly still under construction.
-Bottom row left to right:
-4 completed cozy tiny single gabled teal roof cottage, honey oak arched central door, warm glowing windows and lantern. No scaffolding.
-5 same cottage expanded with a small attached side wing, flowerboxes, flourishing herbs and fruit garden in planters, pretty gables.
-6 luxurious final big two-storey timber woodland lodge with multiple teal gables, dormers, ornate trim, planters and a little turret with a gold flag, shining gold star over the central door.
-
-### kit.png
-
-Built-in ImageGen generated [kit.png](../src/assets/sprites/kit.png) with transparency.
-
-One square transparent PNG professional pixel-art game sprite atlas, EXACTLY 16 separate icons in STRICT four columns four rows of equal square cells, each item centered in its own cell with transparent margins on all sides. Bold dark pixel outlines, chunky colorful hand-placed square pixel clusters, 16-bit fantasy RPG inventory assets readable at 32 pixels, warm specular details. Genuine transparent alpha background, no ground or shadows, absolutely no text, number, cell outlines or UI. Gear is steel silver with dark navy shadows, gold trim and cyan gem accents. No people.
-ROW 1 left to right: one steel winged open-faced helmet with visible open face space, a pair of steel gauntlets, a pair of leather armored boots, one heraldic kite shield with central blue gem.
-ROW 2: one folded flowing blue cape with golden clasp, one gold ring with large blue jewel, one golden pendant amulet on a chain with sapphire, one wooden fishing rod with a curved line and bobber.
-ROW 3: one silver trout, one orange goldfish, one red spotted poison toadstool, one golden honeycomb.
-ROW 4: a little wooden beehive, a watering can, burlap sack of fertilizer with sprout emblem, a glowing luminous rare turquoise weather flower with sparkling petals.
-Do not place anything outside its cell. All silhouettes isolated.
-
-### room.png
-
-Built-in ImageGen generated [room.png](../src/assets/backgrounds/room.png).
-
-One gorgeous, simple pixel art interior of a tiny cozy medieval woodland cottage, widescreen landscape 3:2 format, background for 16-bit pixel RPG. Straight-on, orthographic facing the back wall from a slightly elevated perspective; perfectly horizontal front perspective lines not isometric. Fill the image with the room. No characters. No words or UI. Chunky pixel clusters with dark outlines, warm honey oak plank floor, blue shadows, wooden beams, warm low candlelight and sunlight from a single tiny window with plants. Keep the whole LOWER HALF of image a completely OPEN clear floor for walking, with a large flat oval dark teal rug embroidered with a golden star and a gold edge in the center of the clear walkable floor. At bottom center a small threshold leading straight down out of frame. Place all furniture against the back wall entirely in the TOP HALF of image. Left: one cozy single bed tucked under a teal blue quilt with pillow. Middle: one squat wooden storage chest with a large brass clasp directly beneath the central window. Right: small brick fireplace with an iron pot for cooking, bright golden fire. A few personal homely details like hanging herbs and one bookshelf mounted on the back wall, but no other floor items. Very legible silhouettes. Warm and welcoming. No side rooms.
-
-### materials.png
-
-Built-in ImageGen generated [materials.png](../src/assets/sprites/materials.png).
-
-A square transparent PNG pixel-art game sprite atlas, EXACTLY 16 separate resource icons in a STRICT grid of FOUR columns by FOUR rows of equal square cells. Center every icon in its own cell with 12 percent transparent margin on all four sides. Bold near-black pixel outlines, chunky vivid clusters of hand-placed square pixels, 16-bit fantasy RPG inventory assets readable at 32 pixels. Transparent alpha background. No text, numbers, shadows on ground, borders, boxes or UI. Each row alternates wood, stone, wood, stone. Wood icons are bundles of three short cut logs with visible growth rings. Stone icons are distinct angular rocks or clusters of ore.
-ROW 1 left to right: brown oak logs with tiny green leaf; angular dark gray flint stones with white highlights; golden palm logs with palm frond; layered ochre sandstone rocks.
-ROW 2: icy pale blue frostwood logs with snow; a vivid sky blue quartz cluster; deep purple shadow logs with violet growth rings; glossy black onyx rocks with lilac glints.
-ROW 3: charred black logs with orange ember cracks; volcanic obsidian stone with red veins; mossy green bog logs; luminous acid green crystal ore on gray stone.
-ROW 4: silver metal-clad synthetic logs with cyan circuits; chunky titanium ore with silver facets; celestial midnight blue logs with gold rings and a tiny yellow star; violet crystal ore with bright golden star inclusions.
-Keep every silhouette isolated inside its cell.
-
-### interiors.png
-
-Built-in ImageGen generated [interiors.png](../src/assets/backgrounds/interiors.png). The game selects one of six rooms and draws people, prompts and lighting at runtime.
-
-Create a single square high-resolution production game background atlas: EXACTLY TWO COLUMNS AND THREE ROWS, 6 distinct equal-sized rectangular 3:2 landscape rooms, tightly packed edge-to-edge without gaps or separators. Each cell is a complete playable single-room cutaway from a beautiful premium 2.5D pixel art fantasy RPG. Bold 16-bit pixel clusters, crisp dark outlines, rich twilight colors, angled side walls, chunky timber and rough stone beams, beautiful pools of warm golden lantern light contrasted with cool shadows, dimensional lighting, handcrafted. Same elevated 3/4 front-facing camera in every panel, centered composition, no tilt. Each room individually fills its panel entirely, showing the back wall, entire floor and a centered doorway opening in the foreground bottom edge, without a front wall. CRITICAL each room has a LARGE EMPTY WALKABLE FLOOR in the entire middle and lower 55% of the frame, tiled floor or wooden floor with one elegant flat woven rectangular rug and clear central bottom exit. All furnishings clustered tightly against back and far side walls ONLY. Absolutely no people, no animals, no characters, no text, no UI, no lettering anywhere.
-
-Top row LEFT: Weaponsmith's forge, red tiled brick furnace with roaring orange flames, iron anvil against left wall, rack of gleaming swords and spears on back wall, deep crimson runner on slate tiles.
-Top row RIGHT: Armorer's workshop, silver and gold suits of armor on racks, blue heraldic shields, blue banners and blue carpet, teal lit window, copper lamps.
-Middle row LEFT: Alchemy cottage, vivid luminous turquoise potion cauldron on left, colorful potions on curving wooden shelves, purple cloths and trailing lush herbs, violet rug.
-Middle row RIGHT: Cozy inn, honey oak bar and tankards against back wall, barrels at sides, stone fireplace, upstairs banister, orange rug.
-Bottom row LEFT: Charming stable interior with two empty horse stalls against the back wall, tack and saddles, hay bales, golden straw at edges of an open dirt floor, sunlight through timber slats.
-Bottom row RIGHT: Traveler's cozy personal house, bed with teal quilt at back LEFT, gold-trimmed storage chest at back CENTER beneath a round window, stone fireplace with hanging cooking pot at back RIGHT, green rug on wooden planks.
-Keep all six equally sized, no margins.
+| Quick links | Description |
+| --- | --- |
+| [Characters](#characters) | Meet the travelers and their allies. |
+| [Landscapes](#landscapes) | Explore the Wildlands and other worlds. |
+| [Equipment](#equipment) | See tools, armor and rewards. |
+| [Settlements](#settlements) | Visit workshops and homes. |
+| [Story scenes](#story-scenes) | View the opening and ending artwork. |
+| [Credits](#credits) | Check the artwork and font sources. |
+
+Select any image to open the full-size PNG.
+
+## Characters
+
+Canvas animates each stride and keeps equipment aligned with the traveler.
+
+[![Walking, sprinting in copper mail and carrying a sword](screenshots/traveler-stride.png)](screenshots/traveler-stride.png)
+
+| Preview | Description |
+| --- | --- |
+| [<img src="../src/assets/sprites/traveler.png" width="190" alt="Boy traveler, enemies and campsite">](../src/assets/sprites/traveler.png) | **Traveler** · Boy poses, creatures and camp supplies. |
+| [<img src="../src/assets/sprites/traveler-girl.png" width="190" alt="Girl traveler in three poses">](../src/assets/sprites/traveler-girl.png) | **Traveler** · Girl poses for movement and portraits. |
+| [<img src="../src/assets/sprites/classes.png" width="190" alt="Lyra, Elio and three weapons">](../src/assets/sprites/classes.png) | **Classes** · Lyra, Elio and class weapons. |
+| [<img src="../src/assets/sprites/companions.png" width="190" alt="Eight animal companions">](../src/assets/sprites/companions.png) | **Companions** · One animal ally per world. |
+| [<img src="../src/assets/sprites/keepers.png" width="190" alt="Eight Keepers">](../src/assets/sprites/keepers.png) | **Keepers** · Witnesses to the falling star. |
+| [<img src="../src/assets/sprites/residents.png" width="190" alt="Horses and villagers">](../src/assets/sprites/residents.png) | **Residents** · Villagers and four regional mounts. |
+
+## Landscapes
+
+Mountains surround the Wildlands on three sides. The southern trail leads to the sea.
+
+[![Northern mountains and the southern beach](screenshots/wildlands-borders.png)](screenshots/wildlands-borders.png)
+
+| Preview | Description |
+| --- | --- |
+| [<img src="../src/assets/sprites/forest.png" width="190" alt="Trees, ruins and a violet portal">](../src/assets/sprites/forest.png) | **Wildlands** · Trees, ruins and the first gate. |
+| [<img src="../src/assets/sprites/summit.png" width="190" alt="Snowy mountain peak">](../src/assets/sprites/summit.png) | **Highcrest Peak** · The snowy northeastern summit. |
+| [<img src="../src/assets/sprites/biomes.png" width="190" alt="Regional trees, crystals and machinery">](../src/assets/sprites/biomes.png) | **Biomes** · From desert palms to foundry towers. |
+| [<img src="../src/assets/sprites/fauna.png" width="190" alt="Creatures from the eight worlds">](../src/assets/sprites/fauna.png) | **Wildlife** · Creatures and guardian forms. |
+| [<img src="screenshots/ember-caldera.png" width="190" alt="The Basalt Titan near the fiery gate">](screenshots/ember-caldera.png) | **Ember Caldera** · The Basalt Titan in battle. |
+
+## Equipment
+
+| Preview | Description |
+| --- | --- |
+| [<img src="../src/assets/sprites/items.png" width="190" alt="Tools, resources and status icons">](../src/assets/sprites/items.png) | **Inventory** · Tools, supplies and status icons. |
+| [<img src="../src/assets/sprites/gear.png" width="190" alt="Torch, armor, ore and hazards">](../src/assets/sprites/gear.png) | **Gear** · Armor, torch and ore deposits. |
+| [<img src="../src/assets/sprites/kit.png" width="190" alt="Wearable gear, fishing rod and food">](../src/assets/sprites/kit.png) | **Survival kit** · Accessories and fishing gear. |
+| [<img src="../src/assets/sprites/materials.png" width="190" alt="Eight pairs of logs and minerals">](../src/assets/sprites/materials.png) | **Materials** · Local wood and minerals. |
+| [<img src="../src/assets/sprites/harvest.png" width="190" alt="Fruit, herbs and flowers">](../src/assets/sprites/harvest.png) | **Harvest** · Ingredients for potions. |
+| [<img src="../src/assets/sprites/rewards.png" width="190" alt="Relics, gold and prepared dishes">](../src/assets/sprites/rewards.png) | **Rewards** · Guardian relics, gold and meals. |
+
+## Settlements
+
+| Preview | Description |
+| --- | --- |
+| [<img src="../src/assets/sprites/workshops.png" width="190" alt="Two workshops and Astral Mail">](../src/assets/sprites/workshops.png) | **Workshops** · Wildlands smiths and Astral Mail. |
+| [<img src="../src/assets/sprites/villages.png" width="190" alt="Eight pairs of regional shops">](../src/assets/sprites/villages.png) | **Villages** · Weapon and armor shops by world. |
+| [<img src="../src/assets/sprites/outposts.png" width="190" alt="Alchemists’ shops, inns and stables">](../src/assets/sprites/outposts.png) | **Outposts** · Alchemists, inns and stables. |
+| [<img src="../src/assets/sprites/cottage.png" width="190" alt="Construction stages and cottage upgrades">](../src/assets/sprites/cottage.png) | **Home** · From timber frame to lodge. |
+| [<img src="../src/assets/backgrounds/room.png" width="190" alt="Cottage bedroom with a fireplace">](../src/assets/backgrounds/room.png) | **Cottage** · Bed, storage and hearth. |
+| [<img src="../src/assets/backgrounds/interiors.png" width="190" alt="Six furnished rooms">](../src/assets/backgrounds/interiors.png) | **Interiors** · Six rooms to explore on foot. |
+
+## Story scenes
+
+| Preview | Description |
+| --- | --- |
+| [<img src="../src/assets/backgrounds/title.png" width="290" alt="Traveler facing the portal at sunset">](../src/assets/backgrounds/title.png) | **Title artwork** · The portal at sunset. |
+| [<img src="screenshots/title.png" width="290" alt="Wild Portal menu and language options">](screenshots/title.png) | **Title screen** · Menu and language choices. |
+| [<img src="../src/assets/backgrounds/prologue.png" width="290" alt="Four opening scenes with the boy">](../src/assets/backgrounds/prologue.png) | **Prologue** · The boy sees the star fall. |
+| [<img src="../src/assets/backgrounds/prologue-girl.png" width="290" alt="Four opening scenes with the girl">](../src/assets/backgrounds/prologue-girl.png) | **Prologue** · The girl sees the star fall. |
+| [<img src="../src/assets/backgrounds/cave.png" width="290" alt="A shaft of daylight inside Echo Cave">](../src/assets/backgrounds/cave.png) | **Echo Cave** · The first playable area. |
+
+### Ending spoilers
+
+[![Homecoming at the lake](../src/assets/backgrounds/homecoming.png)](../src/assets/backgrounds/homecoming.png)
+
+**Homecoming** · Both travelers’ versions of the reunion.
+
+## Credits
+
+ImageGen created the [sprite sheets](../src/assets/sprites/) and [backgrounds](../src/assets/backgrounds/). The game uses Canvas for movement, lighting, terrain and effects.
+
+The logo and world names use Pixelify Sans Bold from Fontsource under the [SIL Open Font License](../src/assets/fonts/pixel-license.txt). Menus use the system font.
+
+| Related guides | Description |
+| --- | --- |
+| [README](../README.md) | See screenshots and launch the game. |
+| [Game guide](GAME.md) | Get from Echo Cave to the first guardian. |
+| [Development](DEVELOPMENT.md) | Find the rendering code and assets. |
