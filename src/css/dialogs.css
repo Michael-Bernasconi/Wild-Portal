@@ -1,0 +1,190 @@
+/* Loading screen and shared dialog styles */
+#loading,
+#overlay {
+  display: grid;
+  place-items: center;
+  background: #12172899;
+  pointer-events: auto;
+}
+#panel {
+  position: relative;
+  padding: 26px;
+  width: min(470px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  scrollbar-color: #d6aa59 #22243a;
+}
+#panel h3 {
+  margin: 18px 0 8px;
+}
+#panel h2 {
+  text-align: center;
+  color: var(--gold);
+  font-size: 28px;
+  margin: 0 22px 18px;
+}
+#panel h2 img {
+  height: 33px;
+  width: 33px;
+  margin-right: 10px;
+}
+#panel p {
+  line-height: 1.55;
+  margin: 14px 0;
+  color: #f5ecde;
+  text-shadow: none;
+}
+.close {
+  position: absolute;
+  right: 13px;
+  top: 13px;
+  width: 32px;
+  height: 32px;
+  background: #161929;
+  border: 2px solid #6f5f55;
+  border-radius: 4px;
+  font-size: 21px;
+}
+.row,
+.action,
+.recipe {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 4px;
+}
+.row img,
+.recipe img {
+  width: 36px;
+  height: 36px;
+}
+.row b,
+.recipe b {
+  color: var(--gold);
+  margin-left: auto;
+}
+.row:nth-child(even),
+.recipe,
+.action {
+  background: #131625;
+}
+.recipe,
+.action {
+  width: 100%;
+  margin-top: 7px;
+  min-height: 44px;
+  border: 2px solid #484658;
+}
+.action {
+  justify-content: center;
+}
+.action.primary,
+.recipe.chosen {
+  color: #ffe09b;
+  border-color: #dea655;
+  background: #463328;
+}
+
+/* Prices stay on the right while longer equipment and meal names wrap on the left. */
+.action.offer {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px;
+}
+.offer span {
+  flex: 1;
+  min-width: 0;
+}
+.offer b {
+  color: var(--gold);
+  white-space: nowrap;
+  font-size: 15px;
+}
+.offer small {
+  display: block;
+  color: #dbdbea;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.offer:disabled {
+  cursor: default;
+  filter: none;
+  background: #1a1c30;
+  border-color: #38384b;
+  color: #babdce;
+}
+.offer:disabled img {
+  opacity: 0.6;
+}
+.offer:disabled b {
+  color: #b4b6c8;
+}
+.offer:disabled small {
+  color: #b4b6c8;
+}
+
+/* Keep the guardian and crystal count together above the regular recipes. */
+.summon {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px 12px;
+}
+.summon small {
+  display: block;
+  color: #f5ecde;
+  font-weight: 500;
+}
+.summon b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.summon b img {
+  width: 24px;
+  height: 24px;
+}
+.summon:disabled {
+  cursor: default;
+  filter: none;
+  color: #cccddd;
+}
+.summon ~ .materials {
+  margin-top: 16px;
+}
+.recipe {
+  text-align: left;
+}
+.recipe small {
+  display: block;
+  font: 400 15px/1.4 var(--ui);
+  margin-top: 3px;
+  color: #dfdfeb;
+  text-shadow: none;
+}
+.recipe b {
+  white-space: nowrap;
+  font-size: 16px;
+}
+.recipe b img,
+.materials img {
+  width: 20px;
+  height: 20px;
+}
+.materials {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.materials span {
+  white-space: nowrap;
+}
+#atlas {
+  width: 100%;
+  border: 3px solid #bc995e;
+}

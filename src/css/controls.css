@@ -1,0 +1,154 @@
+/* Controller shortcuts and the currently highlighted menu action. */
+.gamepad .pad-focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+  scroll-margin: 10px;
+}
+.gamepad .slot span {
+  display: none;
+}
+.gamepad #hotbar::before,
+.gamepad #hotbar::after {
+  position: absolute;
+  top: -23px;
+  padding: 2px 6px;
+  background: var(--ink);
+  color: var(--gold);
+  border: 2px solid var(--edge);
+  border-radius: 4px;
+  font-size: 15px;
+}
+.gamepad #hotbar::before {
+  content: 'LB';
+  left: 4px;
+}
+.gamepad #hotbar::after {
+  content: 'RB';
+  right: 4px;
+}
+.gamepad #panel::after {
+  content: attr(data-pad-hints);
+  display: block;
+  text-align: center;
+  color: var(--gold);
+  font-size: 15px;
+  margin-top: 16px;
+}
+.gamepad #stick,
+.gamepad #touch {
+  display: none;
+}
+
+/* Touch controls and adjustments for narrow screens */
+#stick,
+#touch {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  #hints {
+    display: none;
+  }
+  #stick,
+  #touch {
+    display: flex;
+    pointer-events: auto;
+    bottom: 135px;
+  }
+  #stick {
+    width: 120px;
+    height: 120px;
+    left: 26px;
+    background: #15152677;
+    border: 3px solid #ffefc584;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+  }
+  #stick div {
+    width: 51px;
+    height: 51px;
+    border-radius: 50%;
+    background: #ffedc59c;
+    pointer-events: none;
+  }
+  #touch {
+    right: 25px;
+    align-items: flex-end;
+    gap: 7px;
+  }
+  #touch button {
+    width: 65px;
+    height: 65px;
+    font-size: 27px;
+  }
+  #touch img {
+    width: 38px;
+    height: 38px;
+  }
+  #touch button:first-child {
+    width: 50px;
+    height: 50px;
+  }
+  #tools {
+    bottom: 274px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  /* Compensate for the scaled HUD on phones without enlarging the play controls. */
+  #ally strong {
+    font-size: 18px;
+    min-width: 66px;
+  }
+  #ally #allyHP {
+    font-size: 16px;
+  }
+  #quest {
+    width: 267px;
+  }
+  .task,
+  #clock,
+  #prompt,
+  #message {
+    font-size: 20px;
+  }
+  #quest h2 {
+    font-size: 22px;
+  }
+  #level,
+  .slot span,
+  .slot b,
+  kbd {
+    font-size: 18px;
+  }
+  .bar span {
+    font-size: 16px;
+  }
+  #region {
+    font-size: 26px;
+  }
+  header {
+    top: calc(var(--pad) + 195px);
+    left: auto;
+    right: var(--pad);
+    transform: none;
+  }
+  #right {
+    gap: 10px;
+  }
+  #tools {
+    bottom: 275px;
+  }
+  #message {
+    max-width: 92%;
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-height: 520px) {
+  #tools {
+    bottom: 15px;
+  }
+  #panel {
+    padding: 19px;
+  }
+}

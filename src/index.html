@@ -5,7 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Wild Portal</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css">
+  <!-- Load shared rules first so screens can refine the layout without duplicating them. -->
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <link rel="stylesheet" href="css/dialogs.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/title.css">
+  <link rel="stylesheet" href="css/character.css">
+  <link rel="stylesheet" href="css/adventure.css">
+  <link rel="stylesheet" href="css/companions.css">
 </head>
 <body>
   <!-- The game draws the world on canvas and overlays interactive controls in HTML. -->
@@ -43,7 +51,7 @@
         <div id="meters"></div>
       </section>
       <!-- The active companion has a smaller, clickable health meter below the traveler. -->
-      <button id="ally" data-action="training" title="Training" hidden>
+      <button id="ally" data-action="companions" title="Companions" hidden>
         <img alt=""><strong id="allyName"></strong>
         <span class="bar"><span id="allyFill"></span><span id="allyHP"></span></span>
       </button>
@@ -55,11 +63,15 @@
         <span id="buff"><img data-icon="meal" alt=""><b id="mealTime"></b></span>
       </div>
     </div>
+
+    <!-- The world clock and forecast share the same in-game time. -->
     <header>
       <h1 id="region">Wildlands</h1>
       <div id="clock"><img data-icon="sun" alt=""><span id="day"></span><i></i><span id="time"></span></div>
       <span id="weather" hidden></span>
     </header>
+
+    <!-- The minimap doubles as the shortcut to the full map. -->
     <div id="right">
       <button id="mini" aria-label="Open map (M)" data-action="map"><canvas id="radar" width="154" height="154"></canvas><b>N</b><kbd data-pad="View">M</kbd></button>
       <div class="column">
@@ -67,6 +79,8 @@
         <button class="frame square" data-action="help" title="How to play (H)" aria-label="How to play">?</button>
       </div>
     </div>
+
+    <!-- Keep inventory, crafting and the selected guardian ability within reach. -->
     <div id="tools">
       <button class="frame" data-action="pack" title="Backpack (B)" aria-label="Backpack"><img data-icon="pack" alt=""><kbd data-pad="Y">B</kbd></button>
       <button class="frame" data-action="craft" title="Crafting (C)" aria-label="Crafting"><img data-icon="craft" alt=""><kbd data-pad="↑">C</kbd></button>
@@ -80,12 +94,16 @@
       <div><kbd data-pad="A">E</kbd> Interact</div>
       <div><kbd data-pad="X / RT">Space</kbd> Attack</div>
     </div>
+
+    <!-- The virtual stick handles movement separately from the action buttons. -->
     <div id="stick"><div></div></div>
     <div id="touch">
       <button class="frame" data-action="dash" aria-label="Dodge">➤</button>
       <button class="frame" data-action="interact">E</button>
       <button class="frame" data-action="attack" aria-label="Attack"><img data-icon="sword" alt=""></button>
     </div>
+
+    <!-- Nearby interactions take priority over optional first-adventure tips. -->
     <button id="prompt" data-action="interact" hidden></button>
     <div id="message" role="status" hidden></div>
     <aside id="firstTip" hidden>
@@ -97,6 +115,8 @@
   <!-- Menus and quest dialogs share a single panel. -->
   <div id="overlay" hidden><section id="panel" class="frame" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
   <div id="loading">Loading Wild Portal…</div>
+
+  <!-- The entry module loads the artwork before showing the title screen. -->
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

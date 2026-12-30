@@ -1,0 +1,73 @@
+/* Companion orders remain within thumb reach above the quest list. */
+.party-orders,
+.bond-prize {
+  border: 2px solid #679c8d;
+  background: #153637;
+  border-radius: 7px;
+  margin: 10px 0;
+  padding: 10px;
+}
+.party-orders .row,
+.bond-prize .row {
+  padding: 0;
+  background: transparent;
+}
+.orders {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.orders .action {
+  flex: 1 1 92px;
+  padding-inline: 5px;
+}
+.party-orders small {
+  display: block;
+  color: #a6eac9;
+  margin-top: 8px;
+}
+.bond-prize {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bond-prize img {
+  width: 48px;
+  height: 48px;
+}
+.bond-prize > div {
+  flex: 1;
+}
+.bond-prize strong {
+  display: block;
+  color: #a6eac9;
+  margin-bottom: 4px;
+}
+#ally.waiting {
+  border-color: #86eacf;
+}
+#ally.waiting strong::after {
+  content: ' Ⅱ';
+  color: #86eacf;
+}
+
+/* Captions sit above the furniture and leave the room's touch targets clear. */
+.lodge-chat {
+  position: absolute;
+  top: 3%;
+  left: 5%;
+  width: 90%;
+  padding: 7px 10px;
+  text-align: center;
+  border: 1px solid #90d9c6;
+  border-radius: 6px;
+  color: #edffef;
+  background: #101b28ed;
+  font: 600 clamp(12px, 1.9vw, 18px)/1.35 system-ui;
+  pointer-events: none;
+}
+.room-target.speaking {
+  color: #acffdf;
+  border-color: #acffdf;
+  background: #173640;
+}

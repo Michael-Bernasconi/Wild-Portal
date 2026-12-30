@@ -1,35 +1,42 @@
-import {firstTip, tips, pinnedTask} from './guidance.js'
-import {errands, villagers} from './errands.js'
-import {Game, newGame, maxHP, day, timeString, quest, recipes, names, defense, wandUnlocked} from './game.js'
+import {btn, img as menuImage, offer, row} from './ui/markup.js'
 import {
-  abilities, abilityCooldown, fitted, fittings, weapons, dishes, meals, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage, projectedGear
-} from './rewards.js'
-import {worlds, realm} from './realms.js'
-import {classes, profile, canCraftWeapon} from './classes.js'
-import {classSkills, friendSkills, friendMaxHP, specialty, rank, trainingPrices} from './training.js'
-import {personalQuests, campTalk} from './bonds.js'
-import {prologue, keepers, voices, homecoming, restored} from './story.js'
-import {companions, progress, homeWorld, localFriends} from './companions.js'
-import {guardCount} from './guardian.js'
-import {forecast, weatherEffects} from './weather.js'
+  bellQuestion, companionJournal, conversation, fieldTask, personalButton, personalPage, requestText, trainingMenu
+} from './ui/companionMenus.js'
+import {abilityMenu, gearLabel, relicMenu, workshopMenu} from './ui/workshopMenus.js'
+import {firstTip, tips, pinnedTask} from './story/guidance.js'
+import {errands, villagers} from './story/errands.js'
+import {Game, newGame, maxHP, day, timeString, quest, recipes, names, defense, wandUnlocked} from './core/game.js'
+import {
+  abilities, fitted, weapons, dishes, meals, mealBonus, relics, forgeCount, forgeProgress, upgradePrices, protection, weaponDamage, projectedGear
+} from './systems/rewards.js'
+import {worlds, realm} from './world/realms.js'
+import {classes, profile, canCraftWeapon} from './systems/classes.js'
+import {classSkills, friendMaxHP} from './systems/training.js'
+import {personalQuests, campTalk} from './story/bonds.js'
+import {prologue, keepers, voices, homecoming, restored} from './story/story.js'
+import {companions, homeWorld, localFriends} from './story/companions.js'
+import {guardCount} from './combat/guardian.js'
+import {forecast, weatherEffects} from './world/weather.js'
 import {
   houseNames, houseArt, houseLevel, extensions, balance, canExpand, expandHouse, plantCrop, collectCrop, cropYield
-} from './cottage.js'
-import {activeTonic, canBrew, flora, finalCost, plants} from './harvest.js'
-import {mounts, services, potions, towns} from './towns.js'
-import {villageFor, businessesFor, outpostFor, shrinesFor, clamp} from './world.js'
-import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './art.js'
-import {Controller} from './gamepad.js'
-import {SaveSlots, summary} from './saves.js'
-import {t, localize, setLanguage, language} from './i18n.js'
-import {modes, parts, difficulty, affordable} from './equipment.js'
-import {reinforcement, reinforcementCost, yieldBonus, sprintSavings} from './materials.js'
-import {fishMeals, catches, transfer, tend, makeSupply, catchFish} from './survival.js'
+} from './systems/cottage.js'
+import {activeTonic, canBrew, flora, finalCost, plants} from './systems/harvest.js'
+import {mounts, services, potions, towns} from './world/towns.js'
+import {villageFor, businessesFor, outpostFor, shrinesFor, clamp} from './world/world.js'
+import {loadArt, paint, drawMap, drawPreview, icons, gearKey} from './render/art.js'
+import {Controller} from './core/gamepad.js'
+import {SaveSlots, summary} from './core/saves.js'
+import {t, localize, setLanguage, language} from './core/i18n.js'
+import {modes, parts, difficulty} from './systems/equipment.js'
+import {reinforcement} from './systems/materials.js'
+import {fishMeals, catches, transfer, tend, makeSupply, catchFish} from './systems/survival.js'
 import {
-  loadout, materialGrid, partPanel, comparisonLabel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel, prices
-} from './fieldMenus.js'
-import {roomPanel, enterRoom, walkRoom, interior, startRoom, leaveRoom, isShop, loadRooms, approach, nextGuests} from './room.js'
-import {GameAudio} from './audio.js'
+  loadout, materialGrid, partPanel, comparisonLabel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel
+} from './ui/fieldMenus.js'
+import {roomPanel, enterRoom, walkRoom, interior, startRoom, leaveRoom, isShop, loadRooms, approach, nextGuests} from './ui/room.js'
+import {GameAudio} from './core/audio.js'
+
+// — Browser state and input devices —
 
 // Look up the fixed interface elements defined in index.html.
 const $ = id => document.getElementById(id)
@@ -45,7 +52,7 @@ let activeSlot = null, pendingSlot = null, pendingAvatar = null, pendingClass = 
 let lastSaveOK = true
 
 // Reuse the loaded sprites when building inventory and hotbar markup.
-const img = k => '<img alt="" src="' + icons[gearKey(game?.s, k)] + '">'
+const img = k => menuImage(k, game?.s)
 const keys = new Set()
 const controller = new Controller()
 const audio = new GameAudio()
@@ -58,8 +65,9 @@ let atTitle = true
 let storyFrame = 0
 
 const returnQuestion = 'The road is open again. What do you hear now?'
-const bellQuestion = 'What did you hear when the star fell?'
 const lastGate = worlds.length - 1
+
+// — Save slots and language selection —
 
 // Previewing another adventure never redirects the current game's autosave.
 function save() {
@@ -165,6 +173,8 @@ for (const event of ['pointerdown', 'pointerup', 'keydown']) {
   addEventListener(event, () => audio.unlock(), true)
 }
 
+// — Simulation events and visual feedback —
+
 // Use game time so messages stay visible while a menu is open.
 function toast(text) {
   $('message').textContent = t(text)
@@ -266,6 +276,8 @@ function emit(type, data, extra) {
     })
   }
 }
+
+// — Viewport and heads-up display —
 
 // Scale the canvas and interface independently to fit the viewport.
 function resize() {
@@ -472,12 +484,7 @@ function hud() {
   }
 }
 
-// Menu buttons share the same action IDs across touch, keyboard and controller.
-const btn = (id, label, primary = false) => '<button class="action ' + (primary ? 'primary' : '') +
-  '" data-action="' + id + '">' + label + '</button>'
-
-// Pair a menu label with its current value.
-const row = (text, value) => '<div class="row">' + text + '<b>' + value + '</b></div>'
+// — Title screen and world transitions —
 
 // Returning here keeps the current game in memory even if storage is unavailable.
 function showTitle() {
@@ -534,6 +541,8 @@ function close() {
   world.focus()
 }
 
+// — Crafting, cooking and village services —
+
 // Show the local guardian above the recipes and keep the crystal cost visible.
 function summonOption() {
   if (!game.atSummoningGate()) return ''
@@ -546,12 +555,6 @@ function summonOption() {
     (ready ? '' : btn('map', 'Find crystals on the map'))
 }
 
-// Keep resource requirements visible when an action is unavailable.
-function offer(id, icon, name, detail, cost, available) {
-  return '<button class="action offer" data-action="' + id + '"' + (available ? '' : ' disabled') +
-    '>' + img(icon) + '<span>' + name + '<small>' + detail + '</small></span><b>' + cost + '</b></button>'
-}
-
 // The soup icon is separate from the mushrooms growing on the forest floor.
 const mealIcon = key => key === 'mushroom' ? 'mushroomDish' : key
 
@@ -560,7 +563,7 @@ function mealList(s) {
   const keys = Object.keys(meals).filter(k => s.meals[k])
   if (!keys.length) return ''
   return '<h3>Prepared meals</h3>' + keys.map(k =>
-    offer('eat-' + k, mealIcon(k), meals[k].name + ' ×' + s.meals[k], meals[k].effect, 'Eat', true)
+    offer(s, 'eat-' + k, mealIcon(k), meals[k].name + ' ×' + s.meals[k], meals[k].effect, 'Eat', true)
   ).join('')
 }
 
@@ -568,17 +571,17 @@ function mealList(s) {
 function campMenu(s, indoors = false) {
   const fruit = flora.filter((f, i) => i === s.world || s.items[f.fruitKey])
   const fish = Object.keys(catches).filter(k => s.items[k])
-  return (indoors ? btn('room','Back') : btn('sleep', img('sun') + 'Sleep until dawn • 07:00') +
+  return (indoors ? btn('room', 'Back') : btn('sleep', img('sun') + 'Sleep until dawn • 07:00') +
     btn('rest', 'Rest by the fire • Restore HP') +
     (s.companion == null ? '' : btn('fireside', img('friend' + s.companion) + 'Talk by the fire') +
       btn('listen', bellQuestion))) + mealList(s) +
     (fish.length ? '<h3>Fish dishes</h3>' + fish.map(k =>
-      offer('cook-' + k,k,fishMeals[k].name,fishMeals[k].effect + ' • ' + catches[k] + ' ×' + s.items[k],
-        'Cook',true)).join('') : '') +
+      offer(s, 'cook-' + k, k, fishMeals[k].name, fishMeals[k].effect + ' • ' + catches[k] + ' ×' + s.items[k],
+        'Cook', true)).join('') : '') +
     '<h3>Fruit dishes</h3><p>Cook two fruits for 25 HP, 60 food and a three-minute bonus.</p>' +
     fruit.map(({fruitKey, fruit, meal}) => {
       const count = s.items[fruitKey] || 0
-      return offer('cook-' + fruitKey, fruitKey, meal.name, meal.effect + ' • ' + fruit + ' ×' + count,
+      return offer(s, 'cook-' + fruitKey, fruitKey, meal.name, meal.effect + ' • ' + fruit + ' ×' + count,
         'Cook', count >= 2)
     }).join('') +
     '<h3>Cook for the road</h3>' + row(img('berry') + names.berry, s.items.berry) +
@@ -586,7 +589,7 @@ function campMenu(s, indoors = false) {
     'A new meal replaces the active bonus.</p>' +
     Object.entries(dishes).map(([k, dish]) => {
       const count = s.ingredients[k] || 0
-      return offer('cook-' + k, mealIcon(k), dish.name, dish.effect + ' • ' + dish.ingredient +
+      return offer(s, 'cook-' + k, mealIcon(k), dish.name, dish.effect + ' • ' + dish.ingredient +
         ' ×' + count, 'Cook', count > 0 && s.items.berry > 0)
     }).join('')
 }
@@ -608,7 +611,7 @@ function harvestMenu(s) {
   return '<p>Look for fruit and flowers on the map. Each patch gives two and grows back at dawn.</p>' +
     '<h3>Eightfold elixir</h3><p>Bring ten of each plant to Celeste in Starfall Isles.</p>' +
     herbTracker(s) + '<h3>Fresh fruit</h3>' + (stocked.length ? stocked.map(f =>
-      offer('snack-' + f.fruitKey, f.fruitKey, f.fruit + ' ×' + s.items[f.fruitKey],
+      offer(s, 'snack-' + f.fruitKey, f.fruitKey, f.fruit + ' ×' + s.items[f.fruitKey],
         '+10 HP and +20 food', 'Eat', p.hp < maxHP(p) || p.food < 100)).join('') :
       '<p>Pick fruit to eat or cook at a campfire.</p>') + btn('pack', 'Backpack')
 }
@@ -624,7 +627,7 @@ function tonicList(s, buying = false) {
     const price = special ? 'Brew' : Object.entries(tonic.ingredients).map(([item, n]) =>
       '<span>' + n + ' × ' + img(item) + '</span>').join('')
     const duration = tonic.world != null ? ' • ' + tonic.duration + 's' : ''
-    const button = offer((buying ? 'brew-' : 'drink-') + key, 'tonic-' + key, tonic.name + ' ×' + count,
+    const button = offer(s, (buying ? 'brew-' : 'drink-') + key, 'tonic-' + key, tonic.name + ' ×' + count,
       tonic.effect + duration, buying ? price : 'Drink', buying ? canBrew(s, tonic) : game.canDrink(key))
     return buying && special ? button + herbTracker(s) : button
   }).join('')
@@ -634,7 +637,7 @@ function tonicList(s, buying = false) {
 // so directions on the trail marker and the map agree in every region.
 function townDirections(index) {
   const {service} = outpostFor(index)
-  const directions = ['East','Southeast','South','Southwest','West','Northwest','North','Northeast']
+  const directions = ['East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest', 'North', 'Northeast']
   const names = {weaponsmith: 'Weaponsmith', armorer: 'Armorer', alchemist: 'Alchemist', [service]: services[service]}
   return businessesFor(index).map(o => {
     const bearing = Math.round(Math.atan2(o.y + 40, o.x) * 4 / Math.PI)
@@ -662,18 +665,18 @@ function houseDirections(s) {
 // Each cutting consumes one item now and returns a single harvest after dawn.
 function gardenPanel(s) {
   if (!s.garden) {
-    return row(img('seeds') + 'Seeds',s.items.seeds || 0) +
+    return row(img('seeds') + 'Seeds', s.items.seeds || 0) +
       '<p>Seeds are used first. Otherwise, plant one fruit or herb. Harvest at dawn.</p>' +
       (Object.entries(plants).filter(([key]) => s.items[key] || (s.items.seeds && s.discovered[key])).map(([key, name]) =>
-        offer('plant-' + key, key, name + ' ×' + (s.items[key] || 0), (s.items.seeds && s.discovered[key] ? 'Seeds • ' : '') + '1 → ' + cropYield(s), 'Plant', true)
+        offer(s, 'plant-' + key, key, name + ' ×' + (s.items[key] || 0), (s.items.seeds && s.discovered[key] ? 'Seeds • ' : '') + '1 → ' + cropYield(s), 'Plant', true)
       ).join('') || '<p>Gather fruit or herbs first.</p>') + btn('cottage', 'Back')
   }
   const {key, ready} = s.garden
-  return offer('pick-crop', key, plants[key] + ' ×' + cropYield(s),
+  return offer(s, 'pick-crop', key, plants[key] + ' ×' + cropYield(s),
     s.time >= ready ? 'Ready to pick' : 'Growing until dawn', 'Harvest', s.time >= ready) +
     (s.time >= ready ? '' :
-      (!s.garden.watered ? btn('tend-water',img('can') + 'Water • +1') : '') +
-      (!s.garden.fed ? offer('tend-feed','compost','Fertilizer • +2','Survival','×' + (s.items.compost || 0),!!s.items.compost) : ''))
+      (!s.garden.watered ? btn('tend-water', img('can') + 'Water • +1') : '') +
+      (!s.garden.fed ? offer(s, 'tend-feed', 'compost', 'Fertilizer • +2', 'Survival', '×' + (s.items.compost || 0), !!s.items.compost) : ''))
 }
 
 // Show all costs before an upgrade and preview the next exterior.
@@ -705,7 +708,7 @@ function cottagePanel(s) {
           img(key === 'coins' ? 'gold' : key) + '<small>' + (names[key] || 'Gold') +
           '</small><b>' + have + '/' + cost + '</b></span>'
       }).join('') + '</div>' +
-      offer('expand-house', 'cottage' + (level + 3), houseNames[level + 1], detail[level + 1],
+      offer(s, 'expand-house', 'cottage' + (level + 3), houseNames[level + 1], detail[level + 1],
         'Upgrade', canExpand(s))
   }
   body += hivePanel(s)
@@ -713,7 +716,7 @@ function cottagePanel(s) {
     relics.map((_, i) => s.relics.includes(i) ? img('relic' + i) : '<span>·</span>').join('') + '</div>'
   if (level === 3) {
     const friends = companions.map((friend, i) => !s.bonds[i]?.done ? '' :
-      offer('invite-' + i, 'friend' + i, friend.name, worlds[homeWorld(i)].name,
+      offer(s, 'invite-' + i, 'friend' + i, friend.name, worlds[homeWorld(i)].name,
         i === s.companion ? 'Active' : 'Invite', i !== s.companion)).join('')
     body += '<h3>Companions</h3>' + (friends || '<p>Recruit a companion to train together.</p>')
   }
@@ -729,6 +732,7 @@ function mountButton(s) {
 // A door and its attendant open the same shop. Passersby only tell local stories.
 function townPanel(s, id) {
   const i = s.world, town = towns[i]
+  // Pair the local speaker’s portrait with the current line of dialogue.
   const speech = (icon, name, line) => '<div class="speaker">' + img(icon) +
     '<div><strong>' + name + '</strong><p>' + line + '</p></div></div>'
   if (id === 'villager') {
@@ -738,7 +742,7 @@ function townPanel(s, id) {
       const action = (job.accepted ? 'deliver-' : 'accept-') + job.id
       const item = (plants[job.key] || names[job.key]) + ' • ' + job.held + '/' + job.count
       const line = job.previous ? 'I can still use those supplies you promised.' : job.line
-      return speech(skin, name, line) + offer(action, job.key, job.accepted ? 'Deliver' : 'Accept request',
+      return speech(skin, name, line) + offer(s, action, job.key, job.accepted ? 'Deliver' : 'Accept request',
         item, '+' + job.gold + ' gold', !job.accepted || job.ready)
     }).join('')
     if (!jobs.length) body = speech(skin, name, s.stage >= 2 ?
@@ -766,156 +770,12 @@ function townPanel(s, id) {
     (stable ? mountButton(s) + '<p>R to ride or dismount. Hold Shift to gallop.</p>' :
       btn('stay', 'Rest until dawn • Checkpoint saved', true)) +
     row(img('gold') + ' Gold', s.coins) +
-    offer('improve-travel', stable ? 'horse' + i : 'heart', stable ? 'Trail saddle' : 'Hearty breakfast',
+    offer(s, 'improve-travel', stable ? 'horse' + i : 'heart', stable ? 'Trail saddle' : 'Hearty breakfast',
       stable ? 'Ride 15% faster in this world' : 'Permanently gain 5 max HP',
       owned ? 'Owned' : '25 gold', !owned && s.coins >= 25) + btn('resume', 'Back')
 }
 
-// Gold and material ranks stay separate when the player switches gear.
-function gearLabel(s, k) {
-  const rank = reinforcement(s, k)
-  return img(k) + names[k] + (s.upgrades[k] ? ' +' + s.upgrades[k] : '') +
-    (rank ? ' • Reinforcement ' + rank + '/' + worlds.length : '')
-}
-
-// The same pair pays for one item. Preview the actual class and difficulty bonuses.
-function reinforcementMenu(s, gear, arms) {
-  const cost = reinforcementCost(s.world, !arms), rank = s.world + 1
-  const stat = arms ? weaponDamage : protection
-  let body = '<h3>Regional reinforcement • Level ' + rank + '</h3>' +
-    '<p>Use local materials for one permanent upgrade. No gold required.</p>' +
-    '<p>Wood piles and mineral deposits return at dawn. Bring an axe and a pickaxe.</p>' + prices(s, cost)
-  for (const k of gear) {
-    const current = reinforcement(s, k), target = Math.max(current, rank)
-    const compare = fn => fn(current) + (target > current ? ' → ' + fn(target) : '')
-    let detail = compare(n => stat(s, k, undefined, n)) + (arms ? ' damage' : '% protection')
-    if (!arms) detail += '<br>Sprint savings • ' + compare(sprintSavings) + '%'
-    if (k === 'axe' || k === 'pick') detail += '<br>Extra yield • ' + compare(n => '+' + yieldBonus(n))
-    body += offer('reinforce-' + k, k, names[k] + ' • Level ' + current, detail,
-      current >= rank ? 'Reinforced' : 'Reinforce', current < rank && affordable(s, cost))
-  }
-  return body
-}
-
-// Preview the real damage or protection change before spending gold.
-function workshopMenu(s, id) {
-  const arms = id === 'weaponsmith'
-  const gear = Object.keys(arms ? weapons : defense).filter(k => s.items[k])
-  const local = fittings[s.world], kind = arms ? 'edge' : 'ward'
-  const owned = fitted(s, kind)
-  const detail = arms ? '+' + local.power + ' damage with all weapons' : local.effect
-  let body = row(img('gold') + ' Gold', s.coins) +
-    '<h3>' + realm(s.world).name + ' exclusive</h3>' +
-    offer('fit-' + kind, 'relic' + s.world, local[kind], detail + ' in this world.',
-      owned ? 'Active' : local.cost + ' gold', !owned && s.coins >= local.cost) +
-    '<h3>Gear upgrades</h3><p>Defeat guardians to earn gold. Gear upgrades work in every world.</p>'
-  if (!gear.length) body += '<p>Craft ' + (arms ? 'a weapon' : 'armor') + ' to unlock upgrades here.</p>'
-  for (const k of gear) {
-    const level = s.upgrades[k] || 0, cost = upgradePrices[level]
-    const value = arms ? weaponDamage(s, k) : protection(s, k)
-    const unit = arms ? ' damage' : '% protection'
-    const next = cost ? ' → ' + (arms ? weaponDamage(s, k, level + 1) : protection(s, k, level + 1)) : ''
-    body += offer('upgrade-' + k, k, names[k] + ' +' + level, value + next + unit,
-      cost ? cost + ' gold' : 'Max', cost != null && cost <= s.coins)
-  }
-  if (!arms && s.items.astralMail && !s.crowned) {
-    body += offer('crown', 'relic7', 'Crown Astral Mail', 'Requires the Astral Crown from the last guardian',
-      '+5% defense', s.relics.includes(forgeCount))
-  }
-  if (gear.length) body += reinforcementMenu(s, gear, arms)
-  return body + btn('resume', 'Leave shop')
-}
-
-// Show the seven forging materials separately from the eighth guardian's crown.
-function relicMenu(s) {
-  return '<p>Forge Astral Mail in Crafting with the first seven relics. Bring the Astral Crown to any armorer to strengthen it.</p>' +
-    relics.map((name, i) => row(img('relic' + i) + ' ' + name, s.relics.includes(i) ?
-      ((i === forgeCount ? s.crowned : s.items.astralMail) ? 'Forged' : 'Collected') :
-      worlds[i].name)).join('') + btn('craft', 'Crafting', true) + btn('pack', 'Backpack')
-}
-
-// List powers in campaign order and keep the unlock condition visible for each one.
-function abilityMenu(s) {
-  return '<p>Equip one ability. Press F, hold LT and click RS, or tap its icon to cast. All powers share a ' +
-    abilityCooldown + '-second cooldown.</p>' + abilities.map((skill, i) => {
-      const owned = s.relics.includes(i), selected = s.ability === i
-      return offer('power-' + i, 'relic' + i, skill.name,
-        skill.effect + (owned ? '' : ' • Defeat ' + worlds[i].guardian),
-        selected ? 'Equipped' : owned ? 'Equip' : 'Locked', owned && !selected)
-    }).join('') + btn('pack', 'Backpack')
-}
-
-// Show the remaining ruins by name, including those whose crystals have been mined.
-function fieldTask(index, sites) {
-  const ruins = shrinesFor(homeWorld(index))
-  return sites.map(i => ruins[i].name).join(' + ') + ' Ruins'
-}
-
-// Share the same objective text between the local map and the companion journal.
-function requestText(s, i) {
-  const friend = companions[i], status = progress(s, i)
-  if (status?.personal) {
-    if (status.ready) return s.companion === i ? 'Open Companions' : 'Return to ' + friend.name + ' by the weaponsmith'
-    return personalQuests[i].task + ' • ' + fieldTask(i, status.remaining)
-  }
-  if (s.companion === i && s.stay) return 'Holding position'
-  if (s.companion === i) return 'Traveling with you'
-  if (s.bonds[i]?.done) return 'Waiting by the weaponsmith'
-  if (!status) return 'Meet ' + friend.name + ' by the weaponsmith'
-  if (status.ready) return 'Return to ' + friend.name + ' by the weaponsmith'
-  if (status.search) return friend.task + ' • ' + fieldTask(i, status.remaining)
-  return 'Bring ' + names[friend.item].toLowerCase() + ' • ' + status.count + '/' + status.goal
-}
-
-// The conversation and companion journal use the same pin control.
-function pinButton(s, i) {
-  return btn('pin-' + i, s.pinned === i ? 'Unpin task' : 'Pin task')
-}
-
-// The journal shows trained values even when a friend is at home or recovering.
-function perkText(s, i) {
-  const perk = companions[i].perk, bonus = specialty(s, i)
-  if (i === 2) return perk.replace('20%', (20 + bonus) + '%')
-  if (i === 7) return perk.replace('2 HP', (2 + bonus) + ' HP')
-  if (i === 9) return perk.replace('10%', (10 + bonus) + '%')
-  return perk
-}
-
-// A conversation changes the quest only through explicit replies. A new
-// friendship does not dismiss the current companion until the player agrees.
-function conversation(s, i, finished) {
-  const friend = companions[i], bond = s.bonds[i], status = progress(s, i)
-  const active = companions[s.companion]
-  const line = bond?.done ? (finished ? friend.thanks : 'Back again! Shall we travel together?') :
-    !bond ? friend.greeting : status.ready ? 'You’re back! How did it go?' :
-      'How is it going? We can try a different plan if you like.'
-  let body = '<div class="speaker">' + img('friend' + i) + '<div><strong>' +
-    friend.name + '</strong><p>“' + line + '”</p></div></div>' +
-    '<p class="perk">' + perkText(s, i) + '</p>' + btn('listen', bellQuestion)
-  if (bond?.done) {
-    body += personalButton(s, i)
-    if (active) body += '<p>' + active.name + ' will return to ' + worlds[homeWorld(s.companion)].name +
-      '. You can always go back and ask them to join you again.</p>'
-    return body + btn('reply-join', 'Travel with me, ' + friend.name, true) +
-      btn('resume', 'Wait for me here')
-  }
-
-  const supplies = friend.cost + ' × ' + names[friend.item].toLowerCase()
-  if (status) {
-    body += row(status.search ? friend.task : 'Bring ' + supplies, status.count + ' / ' + status.goal)
-    if (status.ready)
-      body += btn('reply-finish', status.search ? 'I took care of it.' : 'Give ' + supplies, true)
-    else if (status.search)
-      body += '<p>Look for the gold diamonds at ' + fieldTask(i, status.remaining) +
-        '. Interact with each marker, then come back.</p>'
-  }
-  if (status) body += pinButton(s, i)
-  if (bond?.route !== 'search')
-    body += offer('reply-search', friend.icon, friend.search, fieldTask(i, friend.sites), 'Explore', true)
-  if (bond?.route !== 'delivery')
-    body += offer('reply-delivery', friend.item, friend.delivery, supplies, 'Deliver', true)
-  return body + btn('resume', bond ? 'I’ll be back' : 'Maybe later', !!status && !status.ready)
-}
+// — Story journal and homecoming —
 
 // Only IDs are saved. Switching languages also translates previously heard conversations.
 function remember(key) {
@@ -979,92 +839,7 @@ function homePage(s) {
     row('Gates restored', '8 / 8') + row('Days traveled', day(s))
 }
 
-// Compare the current bonus and the next rank. At the cap only the current value remains.
-function trainingCard(s, who, owner, name, icon, skill) {
-  const level = rank(owner), cost = trainingPrices[level]
-  const value = n => '+' + ((n + (owner.personal?.done ? 1 : 0)) * skill.step) + (skill.unit || '')
-  const bonus = value(level) + (cost ? ' → ' + value(level + 1) : '')
-  return '<h3><span>' + name + '</span><small>Rank ' + level + '/' + trainingPrices.length + '</small></h3>' +
-    offer('train-' + who, icon, skill.name, skill.effect + '<em>' + bonus + '</em>',
-      cost ? cost + ' gold' : 'Max', cost && s.coins >= cost)
-}
-
-// Training stays separate from the guardian ability slot and its shared cooldown.
-function trainingMenu(s) {
-  const role = profile(s.player), id = s.companion
-  let body = '<div class="training">' + row(img('gold') + ' Gold', s.coins) +
-    '<p>Spend gold from guardians to improve passive skills. Each purchase adds one rank.</p>' +
-    trainingCard(s, 'class', s.player, role.name, role.weapon, classSkills[s.player.classId])
-  if (id == null) body += '<p>Recruit a companion to train together.</p>'
-  else {
-    const bond = s.bonds[id]
-    body += trainingCard(s, 'friend', bond, companions[id].name, 'friend' + id, friendSkills[id]) +
-      '<p>Each companion rank also adds 8 max HP. Rest at a campfire or shelter to heal both travelers.</p>'
-    if (!bond.hp) body += '<p>' + companions[id].name + ' is recovering • ' + Math.ceil(bond.revive) + 's</p>'
-  }
-  return body + '</div>' + btn('companions', 'Companions') + btn('pack', 'Backpack')
-}
-
-// The same quest page opens from the gate, journal, camp or village.
-function personalButton(s, i) {
-  const bond = s.bonds[i]
-  if (!bond?.done || !restored(s, homeWorld(i))) return ''
-  const label = bond.personal?.done ? 'Completed' : progress(s, i)?.ready ? 'Ready' :
-    bond.personal ? 'In progress' : 'Personal quest'
-  return btn('personal-' + i, personalQuests[i].title + ' • ' + label)
-}
-
-function personalPage(s, i) {
-  const quest = personalQuests[i], friend = companions[i], skill = friendSkills[i]
-  const status = progress(s, i), done = s.bonds[i].personal?.done
-  const nearby = game.nearby()
-  const present = s.companion === i || (nearby?.type === 'friend' && nearby.friendId === i)
-  let body = '<div class="speaker">' + img('friend' + i) + '<div><strong>' + friend.name +
-    '</strong><p>' + (done ? quest.thanks : quest.ask) + '</p></div></div>' +
-    '<div class="bond-prize">' + img(quest.icon) + '<div><strong>' +
-    (done ? 'Earned' : 'Reward') + ' • ' + skill.name + '</strong>' +
-    row(skill.effect, '+' + skill.step + (skill.unit || '')) + '</div></div>'
-  if (!done) {
-    if (status) body += row(quest.task, status.count + ' / ' + status.goal)
-    if (s.world !== homeWorld(i)) body += row('World', worlds[homeWorld(i)].name)
-    else if (status && !status.ready)
-      body += '<p>' + fieldTask(i, status.remaining) + '</p>' + btn('map', 'View map')
-    else if (!present) body += '<p>Return to ' + friend.name + ' by the weaponsmith</p>'
-    else body += btn((status ? 'claim-' : 'accept-bond-') + i, status ? 'Finish quest' : 'Count me in', true)
-    if (status) body += pinButton(s, i)
-  }
-  return body + btn('companions', 'Companions') + btn('resume', 'Back to the game')
-}
-
-// Put orders above the scrollable list so a controller or a tap can reach them immediately.
-function partyControls(s) {
-  const i = s.companion
-  if (i == null) return ''
-  return '<div class="party-orders">' + row(img('friend' + i) + companions[i].name,
-    s.stay ? 'Holding position' : 'Traveling with you') +
-    '<div class="orders">' + btn('order-follow', 'Follow', !s.stay) +
-    btn('order-stay', 'Stay', !!s.stay) + btn('order-regroup', 'Regroup') + '</div>' +
-    (s.stay ? '<small>Regroup brings your friend back immediately.</small>' : '') +
-    personalButton(s, i) + '</div>'
-}
-
-// Show saved ranks even when a friend is waiting in their home village.
-function companionJournal(s) {
-  return partyControls(s) + btn('training', 'Training') +
-    '<p>Travel with one companion at a time. To switch, visit a friend in their home world and talk to them by the weaponsmith.</p>' +
-    (houseLevel(s) === 3 ? '<p>You can also invite friends at your lodge in the Wildlands.</p>' : '') +
-    companions.map((friend, i) => {
-      const known = homeWorld(i) <= s.unlocked, active = i === s.companion
-      return '<div class="journal-entry' + (active ? ' traveling' : '') + '">' +
-        img('friend' + i) + '<div><strong>' + friend.name + ' • ' + worlds[homeWorld(i)].name + '</strong>' +
-        '<small>' + (known ? requestText(s, i) : 'World locked') + '</small>' +
-        (known ? '<small>' + perkText(s, i) + '</small>' : '') +
-        (s.bonds[i]?.done ? '<small>' + friendSkills[i].name + ' • Rank ' + rank(s.bonds[i]) +
-          '/' + trainingPrices.length + '</small>' : '') +
-        (active ? '' : personalButton(s, i)) +
-        (progress(s, i) ? pinButton(s, i) : '') + '</div></div>'
-    }).join('') + btn('map', 'View map') + btn('pack', 'Backpack')
-}
+// — Gear previews —
 
 // Update the visible slots on purchase without replacing the controls under the pointer.
 function refreshGear() {
@@ -1084,6 +859,7 @@ function gearPanel(body) {
 function compareFinishes(s, item, action) {
   if (!weapons[item] && !defense[item]) return ''
   const level = s.upgrades[item] || 0
+  // Pair a finish with its rank so adjacent upgrades can be compared.
   const sample = (key, label) => '<span><img alt="" src="' + icons[key] + '">' + label + '</span>'
   if (action.startsWith('reinforce-')) {
     const rank = reinforcement(s, item), next = s.world + 1
@@ -1138,6 +914,8 @@ for (const event of ['pointerover', 'pointerdown', 'focusin']) {
   })
 }
 
+// — Dialog rendering —
+
 // Pause play and build the requested panel, optionally highlighting a recipe.
 function show(id, focus) {
   // Only the title screen can start a character or open another save.
@@ -1185,22 +963,22 @@ function show(id, focus) {
     case 'storage':
     case 'merchant':
       title = id === 'storage' ? 'Storage chest' : 'Traveling merchant'
-      body = goodsPanel(s,id === 'storage')
+      body = goodsPanel(s, id === 'storage')
       break
 
     case 'hearth':
       title = 'Cook'
-      body = campMenu(s,true)
+      body = campMenu(s, true)
       break
 
     case 'part':
       title = parts[focus]?.[0] || 'Chest armor'
-      body = partPanel(s,focus)
+      body = partPanel(s, focus)
       break
 
     case 'line':
       title = 'Fishing'
-      body = '<div id="float"><i></i></div>' + btn('reel','Watch the float') + btn('resume','Back')
+      body = '<div id="float"><i></i></div>' + btn('reel', 'Watch the float') + btn('resume', 'Back')
       break
 
     case 'fishing':
@@ -1284,7 +1062,7 @@ function show(id, focus) {
 
     case 'personal':
       title = personalQuests[focus].title
-      body = personalPage(s, focus)
+      body = personalPage(s, focus, game.nearby())
       break
 
     case 'fireside': {
@@ -1390,10 +1168,10 @@ function show(id, focus) {
 
     case 'difficulty':
       title = 'Choose difficulty'
-      body = Object.entries(modes).map(([key,mode]) =>
-        btn('mode-' + key,'<span><strong>' + mode.name + '</strong><small>' +
+      body = Object.entries(modes).map(([key, mode]) =>
+        btn('mode-' + key, '<span><strong>' + mode.name + '</strong><small>' +
           'Attack • ' + Math.round(mode.attack * 100) + '%</small><small>Damage taken and hunger • ' +
-          Math.round(mode.damage * 100) + '%</small></span>',key === 'normal')).join('') + btn('resume','Back')
+          Math.round(mode.damage * 100) + '%</small></span>', key === 'normal')).join('') + btn('resume', 'Back')
       break
 
     case 'class':
@@ -1447,7 +1225,7 @@ function show(id, focus) {
     case 'pack':
       title = img('pack') + 'Backpack'
       body = loadout(s) + row('Level ' + p.level, p.xp + ' / ' + 45 * p.level + ' XP') +
-        '<div class="pack-links">' + btn('survival',img('rod') + 'Survival') +
+        '<div class="pack-links">' + btn('survival', img('rod') + 'Survival') +
         btn('harvest', img('herb' + Math.max(s.world, 0)) + 'Harvest') + '</div>' + materialGrid(s) +
         (s.horses.includes(s.world) ? mountButton(s) : '') +
         (p.tonic ? row(activeTonic(p).name, Math.ceil(p.tonic) + 's') : '') + tonicList(s) +
@@ -1478,11 +1256,11 @@ function show(id, focus) {
     // Include ore in both the displayed cost and the affordability check.
     case 'craft':
       title = img('craft') + 'Crafting'
-      body = summonOption() + btn('pack',img('helm') + 'Gear') + btn('survival',img('rod') + 'Survival') + '<div class="materials">' +
+      body = summonOption() + btn('pack', img('helm') + 'Gear') + btn('survival', img('rod') + 'Survival') + '<div class="materials">' +
         inventory.slice(0, 4).map(k =>
           '<span>' + img(k) + ' ' + bag[k] + ' ' + names[k] + '</span>').join('') + '</div>' +
         (s.relics.length && !bag.astralMail ?
-          offer('forge', 'astralMail', 'Astral Mail', 'Seven guardian relics' + comparisonLabel(s, 'astralMail'),
+          offer(s, 'forge', 'astralMail', 'Astral Mail', 'Seven guardian relics' + comparisonLabel(s, 'astralMail'),
             forgeProgress(s) + ' / ' + forgeCount, forgeProgress(s) === forgeCount) : '') +
         Object.entries(recipes)
           .filter(([k]) => canCraftWeapon(p, k) && (k !== 'wand' || wandUnlocked(s)))
@@ -1582,7 +1360,7 @@ function show(id, focus) {
       drawPreview(canvas, {player: {avatar: pendingAvatar, classId}}, null, 3)
     }
   }
-  if (id === 'pack' || id === 'part') previewOutfit(s,focus)
+  if (id === 'pack' || id === 'part') previewOutfit(s, focus)
   if (id === 'room') enterRoom(s)
   if (id === 'line') {
     // Capture this cast only. Closing the menu cancels it without spending any bait.
@@ -1609,12 +1387,15 @@ function show(id, focus) {
 
 // Combine keyboard, touch and controller input into a single movement vector.
 function movement() {
+  // Combine alternate keyboard bindings into a single direction.
   const down = (...codes) => Number(codes.some(c => keys.has(c)))
   return [
     pad.x + stickX + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
     pad.y + stickY + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp')
   ]
 }
+
+// — Menu actions —
 
 // Format the channel name and its current percentage for the audio menu.
 function volumeLabel(channel) {
@@ -1715,22 +1496,22 @@ function action(id) {
     return
   }
   if (id.startsWith('mode-')) {
-    if (dialog !== 'difficulty' || !Object.hasOwn(modes,id.slice(5))) return
+    if (dialog !== 'difficulty' || !Object.hasOwn(modes, id.slice(5))) return
     pendingMode = id.slice(5)
-    return openSlot(pendingSlot,pendingClass)
+    return openSlot(pendingSlot, pendingClass)
   }
 
   // Rebuild only the active view and retain the scroll position for repeat trades.
-  const [verb,key] = id.split('-')
-  if (verb === 'part') return show('part',key)
+  const [verb, key] = id.split('-')
+  if (verb === 'part') return show('part', key)
   if (verb === 'toggle' || (verb === 'improve' && key !== 'travel')) {
-    if (game.outfit(key,verb === 'improve')) show('part',key)
+    if (game.outfit(key, verb === 'improve')) show('part', key)
     return
   }
-  if (['store','take','sell','buy','make','tend'].includes(verb)) {
+  if (['store', 'take', 'sell', 'buy', 'make', 'tend'].includes(verb)) {
     const top = $('panel').scrollTop
-    const ok = verb === 'make' ? makeSupply(game,key) :
-      verb === 'tend' ? tend(game,key) : transfer(game,verb,key)
+    const ok = verb === 'make' ? makeSupply(game, key) :
+      verb === 'tend' ? tend(game, key) : transfer(game, verb, key)
     if (ok) {
       show(dialog)
       $('panel').scrollTop = top
@@ -1994,6 +1775,8 @@ function action(id) {
   }
 }
 
+// — Keyboard, touch and controller input —
+
 // One listener handles buttons even when a dialog replaces its contents.
 document.addEventListener('click', e => {
   const b = e.target.closest('button')
@@ -2085,7 +1868,7 @@ addEventListener('keydown', e => {
   if (c === 'Escape' && dialog) return action('resume')
   if (dialog === 'line' && c === 'KeyE') return action('reel')
   if (dialog === 'room') {
-    if (['KeyE','Enter','Space'].includes(c)) {
+    if (['KeyE', 'Enter', 'Space'].includes(c)) {
       e.preventDefault()
       action('room-use')
     }
@@ -2264,6 +2047,8 @@ function pollController(timestamp, dt) {
   else if (pad.command) action(pad.command)
   else if (pad.interact) game.interact()
 }
+
+// — Game loop and startup —
 
 // Advance the simulation and render each frame unless a dialog is open.
 function frame(timestamp) {

@@ -1,0 +1,622 @@
+/* Keep armor icons and recipe prices aligned with the larger labels. */
+.action img {
+  width: 32px;
+  height: 32px;
+}
+#panel:has(.recipe) {
+  width: min(540px, 94vw);
+  scroll-padding-bottom: 72px;
+}
+@media (max-width: 500px) {
+  #panel {
+    font-size: 16px;
+    padding: 18px;
+  }
+  #panel h2 {
+    font-size: 24px;
+  }
+  .story-controls {
+    gap: 7px;
+  }
+  .story-controls .action {
+    padding: 6px 10px;
+  }
+  .row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .materials {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 6px 20px;
+  }
+  .recipe {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .recipe div {
+    flex: 1;
+    min-width: 120px;
+  }
+  .recipe b {
+    font-size: 15px;
+  }
+  .recipe b img {
+    width: 17px;
+    height: 17px;
+  }
+  #panel.story {
+    padding: 14px;
+  }
+}
+
+/* Keep crafting feedback visible when the recipe list scrolls. */
+#panel #feedback:empty {
+  display: none;
+}
+#panel #feedback {
+  position: sticky;
+  bottom: -12px;
+  background: #1d2032;
+  padding: 8px 0;
+  margin-bottom: 0;
+}
+#prompt kbd {
+  position: static;
+}
+
+/* The relic button uses the same scale as the neighboring backpack and crafting buttons. */
+#cooldown:not(:empty) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #111429bb;
+  color: var(--gold);
+  font-size: 21px;
+}
+#ability kbd {
+  z-index: 1;
+}
+@media (min-aspect-ratio: 1/1) and (max-width: 1090px) {
+  #tools #ability {
+    position: absolute;
+    bottom: 80px;
+    left: 0;
+  }
+}
+
+/* Keep the live gear preview in the dialog while recipes and offers scroll past it. */
+#panel:has(.equipment) {
+  width: min(740px, 94vw);
+}
+.equipment {
+  display: grid;
+  grid-template-columns: 174px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+#preview {
+  position: sticky;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 2px solid #977042;
+  border-radius: 6px;
+  background: linear-gradient(#292d48, #151829);
+  text-align: center;
+  color: var(--gold);
+}
+#preview canvas {
+  width: 100%;
+  image-rendering: pixelated;
+}
+#preview small {
+  color: #f3ecdf;
+  white-space: pre-line;
+  line-height: 1.4;
+}
+.finishes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.1;
+  margin-top: 4px;
+}
+.finishes:empty {
+  display: none;
+}
+.finishes span {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: #ffdea0;
+  font-size: 15px;
+}
+.finishes img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #111426;
+  border: 1px solid #6c6d87;
+  border-radius: 4px;
+  padding: 3px;
+}
+.finishes span + span img {
+  border-color: var(--gold);
+  background: #352c36;
+}
+@media (max-width: 670px) {
+  .equipment {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #preview {
+    top: -16px;
+    z-index: 2;
+    grid-template-columns: 76px 1fr;
+    padding: 4px 10px;
+    gap: 0 10px;
+    justify-items: start;
+    text-align: left;
+  }
+  #preview canvas {
+    grid-row: span 2;
+  }
+  .finishes {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    gap: 2px;
+    margin: 0;
+  }
+  .finishes img {
+    width: 34px;
+    height: 34px;
+    padding: 1px;
+  }
+  #preview:has(.finishes:not(:empty)) {
+    grid-template-columns: 58px 1fr auto;
+    gap: 0 6px;
+    font-size: 15px;
+    padding-inline: 5px;
+  }
+  #panel:has(.equipment) {
+    scroll-padding-top: 80px;
+  }
+}
+
+/* The speaker stays next to the dialogue even on small touch screens. */
+.speaker,
+.journal-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 2px solid #52546c;
+  border-radius: 6px;
+  padding: 12px;
+  background: #16192a;
+}
+.speaker img {
+  width: 26%;
+  max-width: 100px;
+  filter: drop-shadow(0 3px 1px #0e0e1c);
+}
+.speaker strong,
+.journal-entry strong {
+  color: var(--gold);
+}
+#panel .speaker p {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+#panel .perk {
+  color: #a6eac9;
+  font-size: 16px;
+}
+.journal-entry {
+  margin: 8px 0;
+}
+.journal-entry img {
+  width: 54px;
+  height: 54px;
+}
+.journal-entry small {
+  display: block;
+  color: #dbdbea;
+  margin-top: 3px;
+}
+.journal-entry.traveling {
+  border-color: #72c3a2;
+  background: #163333;
+}
+.journal-entry.traveling small:first-of-type {
+  color: #a6eac9;
+}
+
+/* Each training card previews the next permanent bonus before spending gold. */
+#panel:has(.training) {
+  width: min(520px, 94vw);
+}
+.training h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.training h3 img {
+  height: 34px;
+  width: 34px;
+}
+.training h3 small {
+  margin-left: auto;
+  color: #a6eac9;
+}
+.training .offer img {
+  width: 42px;
+  height: 42px;
+}
+.training .offer em {
+  display: block;
+  color: #a6eac9;
+  font-size: 15px;
+  font-style: normal;
+  margin-top: 5px;
+}
+#panel .training p {
+  font-size: 15px;
+}
+
+/* Keep the language controls together below the main actions on all screens. */
+#languages {
+  display: flex;
+  justify-content: center;
+  gap: 0.45em;
+  margin-top: 1.75em;
+  font-size: max(0.67em, 12px);
+}
+#languages button {
+  padding: 0 0.62em;
+  height: 2.6em;
+  font-size: 1em;
+  border-radius: 0.32em;
+}
+#languages button[aria-pressed='true'] {
+  color: #ffdc88;
+  border-color: #ffcf6a;
+  background: #513826;
+}
+#titleMenu #languages button:focus {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  color: #271c23;
+  text-shadow: none;
+}
+#titleMenu #languages button[aria-pressed='true']:focus {
+  background: #ffcf6a;
+}
+#languages button:focus::before {
+  display: none;
+}
+#titleMenu .menuHints {
+  margin-top: 1.35em;
+}
+#titleMenu nav {
+  width: 14em;
+}
+#titleMenu nav button {
+  padding: 0 1.15em;
+}
+
+/* Keep the two travelers side by side, including on narrow touchscreens. */
+#panel:has(.travelers) h2 {
+  margin-inline: 32px;
+  text-wrap: balance;
+  font-size: clamp(20px, 5.6vw, 28px);
+}
+.travelers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.travelers .action {
+  flex-direction: column;
+  margin: 0;
+  padding: 16px 6px 12px;
+  font-size: 19px;
+  background: radial-gradient(ellipse at 50% 40%, #38556a, #15192b 70%);
+  border-color: #586077;
+}
+.travelers .action img {
+  height: clamp(78px, 23dvh, 154px);
+  width: 100%;
+  filter: drop-shadow(0 5px 0 #090e1f80);
+}
+.travelers .action:is(:hover, :focus-visible),
+.gamepad .travelers .pad-focus {
+  color: var(--gold);
+  border-color: var(--edge);
+  background: radial-gradient(ellipse at 50% 40%, #856044, #312335 70%);
+}
+.traveler-note {
+  text-align: center;
+  font-size: 15px;
+}
+
+/* Save summaries show the traveler alongside their level and current day. */
+#panel.save-picker {
+  width: min(580px, 95vw);
+  padding: 20px;
+}
+.save-card {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 12px;
+  gap: 14px;
+}
+.save-card:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.save-card .slot-number {
+  color: var(--gold);
+  font:
+    700 22px Pixel,
+    monospace;
+}
+.save-card > img {
+  width: 58px;
+  height: 58px;
+}
+.save-details {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 5px 8px;
+  flex: 1;
+}
+.save-details strong {
+  color: var(--gold);
+}
+.save-details small {
+  color: #d8dced;
+  font-weight: 500;
+  font-size: 14px;
+}
+.save-details small img {
+  width: 24px;
+  height: 24px;
+  margin-right: 5px;
+}
+.save-details small:not(:first-of-type),
+.save-counts,
+.story-progress {
+  grid-column: 1/-1;
+}
+.save-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 14px;
+}
+.save-counts img {
+  width: 21px;
+  height: 21px;
+  margin-right: 5px;
+}
+.save-counts b {
+  color: var(--gold);
+}
+.story-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: #a8f3d9;
+}
+.story-progress progress {
+  width: 0;
+  flex: 1;
+  height: 12px;
+  accent-color: #59ddb0;
+}
+#message {
+  white-space: normal;
+  max-width: 90%;
+  text-align: center;
+}
+.offer b {
+  white-space: normal;
+  max-width: 32%;
+}
+#panel .action,
+#panel .row {
+  overflow-wrap: anywhere;
+}
+#panel .row b {
+  text-align: right;
+}
+@media (max-width: 600px) {
+  #panel.save-picker {
+    padding: 14px;
+  }
+  .save-card {
+    padding: 9px;
+    gap: 8px;
+    align-items: start;
+  }
+  .save-card .slot-number {
+    font-size: 18px;
+  }
+  .save-card > img {
+    width: 32px;
+    height: 32px;
+  }
+  .save-details {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .save-counts {
+    display: grid;
+  }
+  #languages {
+    font-size: clamp(10px, 3.2vw, 14px);
+  }
+  #languages button {
+    padding: 0 0.4em;
+    height: 3em;
+  }
+}
+@media (min-aspect-ratio: 6/5) and (max-width: 940px) {
+  #languages {
+    font-size: 1.3vw;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
+  #titleMenu {
+    font-size: min(1.7vw, 2.85vh);
+  }
+  #titleMenu .menuHints {
+    display: none;
+  }
+  #languages {
+    font-size: min(1.35vw, 2.75vh);
+  }
+}
+
+/* Each class shows the selected traveler holding its craftable weapon. */
+#panel:has(.classes) {
+  width: min(540px, 95vw);
+  padding: 20px;
+}
+#panel:has(.classes) h2 {
+  margin-inline: 32px;
+  text-wrap: balance;
+}
+.classes .action {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 4px;
+}
+.classes canvas {
+  width: 90px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+.classes strong {
+  display: block;
+  color: var(--gold);
+  font-size: 17px;
+}
+.classes small {
+  display: block;
+  font-size: 14px;
+  margin: 3px 0;
+}
+.classes small img {
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+}
+.classes small img + img {
+  margin-left: 14px;
+}
+.classes .action:is(:hover, :focus-visible),
+.gamepad .classes .pad-focus {
+  background: #463328;
+  border-color: var(--gold);
+}
+@media (max-width: 480px) {
+  #panel:has(.classes) {
+    padding: 14px;
+  }
+  #panel:has(.classes) h2 {
+    font-size: 21px;
+  }
+  .classes canvas {
+    width: 62px;
+  }
+  .classes strong {
+    font-size: 15px;
+  }
+}
+
+/* The return to the lake uses two shared scenes and one reunion per traveler. */
+.story-image.homecoming {
+  background-image: url(../assets/backgrounds/homecoming.png);
+}
+#panel.story p {
+  max-width: 66ch;
+  margin-inline: auto;
+  text-wrap: pretty;
+}
+#panel .gate-memory {
+  border-left: 3px solid var(--gold);
+  background: #191d32;
+  color: #ffdfa1;
+  padding: 12px 15px;
+}
+.journal-chapter .action {
+  justify-content: flex-start;
+  text-align: left;
+}
+.journal-chapter span {
+  flex: 1;
+}
+.journal-chapter img:first-child {
+  width: 37px;
+  height: 48px;
+}
+.exchange > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 2px solid #495573;
+  border-radius: 6px;
+  padding: 12px;
+  background: #151c30;
+  margin-bottom: 12px;
+}
+.exchange > div:first-child {
+  flex-direction: row-reverse;
+  margin-left: 20px;
+  background: #264043;
+  border-color: #528687;
+}
+.exchange img {
+  width: 72px;
+  height: 94px;
+}
+.exchange > div:first-child img {
+  width: 46px;
+  height: 46px;
+}
+.exchange strong {
+  color: var(--gold);
+}
+#panel .exchange p {
+  margin: 0;
+  line-height: 1.45;
+}
+@media (max-width: 500px) {
+  .exchange img {
+    width: 50px;
+    height: 76px;
+  }
+  .exchange > div {
+    padding: 10px;
+    gap: 10px;
+  }
+  #panel:has(.exchange) h2 {
+    margin-inline: 32px;
+    text-wrap: balance;
+  }
+  .story-controls .action {
+    padding: 6px 8px;
+  }
+}
