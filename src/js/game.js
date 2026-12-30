@@ -16,6 +16,7 @@ import {plants, fruitMeals, activeTonic, canBrew, harvestDay, nextDawn} from './
 import {mounts, services, potions, residents, stroll} from './towns.js'
 import {classes, profile, signatures, canCraftWeapon} from './classes.js'
 import {Party, companions} from './companions.js'
+import {personalQuests} from './bonds.js'
 import {keepers} from './story.js'
 import {activeFriend, classBonus, friendBonus, friendMaxHP, rank, trainingPrices} from './training.js'
 import {advanceBolt, bolt, chargeTime, volleyRange, wandAim, wandRange} from './magic.js'
@@ -384,7 +385,7 @@ export class Game {
     if (services[o.type]) return services[o.type]
     if (o.type === 'keeper') return 'Talk to ' + keepers[this.s.world].name
     if (o.type === 'friend') return 'Talk to ' + companions[o.friendId].name
-    if (o.type === 'objective') return companions[o.friendId].task
+    if (o.type === 'objective') return (o.personal ? personalQuests : companions)[o.friendId].task
     if (o.type === 'portal') {
       if (this.s.stage === 2) return 'Stabilize portal'
       if (this.s.stage === 3) return 'World travel'
@@ -953,6 +954,7 @@ export class Game {
       this.gain(e.type === 'boss' ? 100 : 20)
       if (e.type === 'boss') {
         this.s.stage = 2
+        this.s.lastVictory = {world: this.s.world, time: this.s.time}
         // The surviving escort disperses. Only guards actually defeated drop ingredients.
         this.s.enemies = enemies.filter(enemy => !enemy.guard)
         this.emit('sound', 'fallen')

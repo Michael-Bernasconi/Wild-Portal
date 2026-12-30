@@ -3,6 +3,7 @@ import {character, sprite, sprites} from './art.js'
 import {towns, services} from './towns.js'
 import {houseLevel, houseNames} from './cottage.js'
 import {companions} from './companions.js'
+import {lodgeTalk} from './bonds.js'
 import {clamp, distance} from './world.js'
 import {t} from './i18n.js'
 
@@ -38,19 +39,46 @@ export function startRoom(s, type) {
     {id: 'neighbor', label: town.neighbor, skin: town.neighborSkin === host[0] ? 'local2' : town.neighborSkin,
       x: 480, y: 309}
   ]
-  if (home && s.companion != null) {
+  // Two guests fit beside the hearth while leaving the center aisle open.
+  const guests = []
+  if (home && houseLevel(s) === 3) {
+    for (const i of companions.keys()) if (s.bonds[i]?.done) guests.push(i)
+    if (s.companion != null) guests.unshift(...guests.splice(guests.indexOf(s.companion), 1))
+    for (const [j, i] of guests.slice(0, 2).entries()) {
+      targets.push({id: 'guest-' + i, friendId: i, label: companions[i].name,
+        skin: 'friend' + i, x: j ? 464 : 162, y: 352})
+    }
+  } else if (home && s.companion != null) {
     targets.push({id: 'listen', label: companions[s.companion].name,
       skin: 'friend' + s.companion, x: 174, y: 344})
   }
   for (const actor of targets) actor.base = actor.x
   targets.push({id: 'resume', label: 'Leave room', x: 313, y: 404})
-  interior = {title, type, targets, cell: rooms.indexOf(type), time: 0, walk: 0,
+  interior = {title, type, targets, guests, cell: rooms.indexOf(type), time: 0, walk: 0,
     player: {...s.player, x: 313, y: 336, face: 'back'}}
+  if (guests.length > 1) interior.chat = lodgeTalk(guests[0], guests[1])
+}
+
+// Rotate one seat after each exchange, keeping the visitor already on screen.
+export function nextGuests() {
+  const room = interior
+  if (!room || room.guests.length <= 2) return
+  const seats = room.targets.filter(a => a.friendId != null)
+  const outgoing = room.guests.shift()
+  room.guests.push(outgoing)
+  const seat = seats.find(a => a.friendId === outgoing)
+  const i = room.guests[1]
+  Object.assign(seat, {id: 'guest-' + i, friendId: i, label: companions[i].name, skin: 'friend' + i})
+  room.chat = lodgeTalk(room.guests[0], i)
+  room.time = 0
+  room.line = null
+  room.goal = null
 }
 
 // Labels are also touch targets. Tapping one walks to the person or furniture first.
 export function roomPanel() {
   return '<div id="room"><canvas width="1254" height="836"></canvas>' +
+    (interior.chat ? '<div class="lodge-chat" aria-live="polite"></div>' : '') +
     interior.targets.map((a,i) => '<button class="room-target" data-action="approach-' +
       i + '">' + a.label + '</button>').join('') +
     '</div><div class="room-controls"><span>Walk with WASD, the left stick or a tap.</span>' +
@@ -66,6 +94,8 @@ export function enterRoom(s) {
   const room = document.getElementById('room')
   const canvas = room.querySelector('canvas')
   interior.g = canvas.getContext('2d')
+  interior.caption = room.querySelector('.lodge-chat')
+  interior.line = null
   interior.buttons = room.querySelectorAll('button')
   interior.use = document.querySelector('[data-action="room-use"]')
   canvas.onpointerdown = e => {
@@ -84,6 +114,15 @@ function drawRoom(s) {
   g.setTransform(2, 0, 0, 2, 0, 0)
   g.imageSmoothingEnabled = false
   g.drawImage(sheet, cell % 2 * 627, Math.floor(cell / 2) * 418, 627, 418, 0, 0, 627, 418)
+  // Keep the speaker and subtitle together at every screen size.
+  if (interior.chat) {
+    const line = Math.floor(time / 5) % interior.chat.length
+    if (interior.line !== line) {
+      const [id, words] = interior.chat[line]
+      interior.line = line
+      interior.caption.textContent = companions[id].name + ' · ' + t(words)
+    }
+  }
   // Firelight or cauldron light falls on the floor beneath the back wall.
   const light = [[304,174],[316,100],[123,186],[415,180],[242,113],[461,165]][cell]
   const glow = g.createRadialGradient(...light, 0, ...light, 152 + 5 * Math.sin(time * 6))
@@ -114,9 +153,13 @@ function drawRoom(s) {
     const b = interior.buttons[i]
     const height = a.skin ? 29 * sprites[a.skin].height / sprites[a.skin].width *
       (2.15 + (a.y - 240) / 320) + 9 : a.id === 'resume' ? 0 : 35
-    b.style.left = (a.base ?? a.x) / 6.27 + '%'
+    b.style.left = (a.friendId != null ? a.x : (a.base ?? a.x)) / 6.27 + '%'
     b.style.top = (a.y - height) / 4.18 + '%'
     b.classList.toggle('near', interior.near === a)
+    if (a.friendId != null) {
+      b.classList.toggle('speaking', interior.chat?.[interior.line]?.[0] === a.friendId)
+      if (b.textContent !== a.label) b.textContent = a.label
+    }
   }
 }
 
@@ -126,12 +169,16 @@ export function walkRoom(s, dt, dx, dy, pad = false) {
   const room = interior, p = room.player
   room.time += dt
   if (dx || dy) room.goal = null
+  // Never replace a guest while the player is approaching or talking to them.
+  if (room.time >= 20 && !room.goal && room.near?.friendId == null) nextGuests()
   for (const a of room.targets) {
     if (!a.skin) continue
-    const goal = a.base + Math.sin(room.time * 0.8 + a.base) * 18
+    const guest = a.friendId != null
+    const goal = guest ? a.base + (a.base < 313 ? 1 : -1) * (31 - 43 * Math.cos(room.time * 0.63)) :
+      a.base + Math.sin(room.time * 0.8 + a.base) * 18
     const step = distance(a,p) < 105 ? 0 : clamp(goal - a.x, -22 * dt, 22 * dt)
     a.x += step
-    a.flip = step < 0
+    a.flip = guest ? step > 0 : step < 0
     a.stride = advanceStride(a.stride, Math.abs(step), 31)
   }
   const goal = room.goal

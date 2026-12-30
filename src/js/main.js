@@ -6,7 +6,8 @@ import {
 } from './rewards.js'
 import {worlds, realm} from './realms.js'
 import {classes, profile, canCraftWeapon} from './classes.js'
-import {classSkills, friendSkills, friendMaxHP, rank, trainingPrices} from './training.js'
+import {classSkills, friendSkills, friendMaxHP, specialty, rank, trainingPrices} from './training.js'
+import {personalQuests, campTalk} from './bonds.js'
 import {prologue, keepers, voices, homecoming, restored} from './story.js'
 import {companions, progress, homeWorld, localFriends} from './companions.js'
 import {guardCount} from './guardian.js'
@@ -27,7 +28,7 @@ import {fishMeals, catches, transfer, tend, makeSupply, catchFish} from './survi
 import {
   loadout, materialGrid, partPanel, comparisonLabel, previewOutfit, goodsPanel, fishingPanel, survivalPanel, hivePanel, prices
 } from './fieldMenus.js'
-import {roomPanel, enterRoom, walkRoom, interior, startRoom, leaveRoom, isShop, loadRooms, approach} from './room.js'
+import {roomPanel, enterRoom, walkRoom, interior, startRoom, leaveRoom, isShop, loadRooms, approach, nextGuests} from './room.js'
 import {GameAudio} from './audio.js'
 
 // Look up the fixed interface elements defined in index.html.
@@ -36,7 +37,7 @@ const world = $('world'), g = world.getContext('2d', {alpha: false})
 const attackIcon = $('touch').querySelector('[data-action="attack"] img')
 const saves = new SaveSlots()
 const titleMenus = ['newSlots', 'loadSlots', 'hero', 'class', 'difficulty', 'confirm', 'invalid']
-const selectionMenus = [...titleMenus, 'training',
+const selectionMenus = [...titleMenus, 'training', 'companions', 'friend', 'personal', 'fireside', 'guests',
   'keeper', 'journal', 'memory', 'voice', 'opening', 'alchemist', 'inn', 'stable', 'neighbor', 'villager', 'fire', 'harvest', 'cottage', 'garden',
   'line', 'part', 'survival', 'fishing', 'merchant', 'storage', 'hearth']
 let pendingMode = 'normal'
@@ -324,7 +325,7 @@ function showFirstTip(s) {
 function pinnedObjective(s, task) {
   if (!task) return ''
   const {id, friend, ready, search, remaining, direction} = task
-  const title = ready ? 'Return to ' + friend.name : friend.name
+  const title = ready ? (task.personal && s.companion === id ? 'Open Companions' : 'Return to ' + friend.name) : friend.name
   const destination = task.world !== s.world ? worlds[task.world].name : ''
   const detail = ready ? '' : search ? fieldTask(id, remaining) :
     names[friend.item] + ' • ' + (task.goal - task.count) + ' left'
@@ -346,6 +347,7 @@ function hud() {
   ally.hidden = s.companion == null
   if (!ally.hidden) {
     const id = s.companion, bond = s.bonds[id], max = friendMaxHP(s)
+    ally.classList.toggle('waiting', !!s.stay)
     if (ally.dataset.id !== String(id)) {
       ally.dataset.id = id
       ally.querySelector('img').src = icons['friend' + id]
@@ -568,7 +570,8 @@ function campMenu(s, indoors = false) {
   const fish = Object.keys(catches).filter(k => s.items[k])
   return (indoors ? btn('room','Back') : btn('sleep', img('sun') + 'Sleep until dawn • 07:00') +
     btn('rest', 'Rest by the fire • Restore HP') +
-    (s.companion == null ? '' : btn('listen', img('friend' + s.companion) + bellQuestion))) + mealList(s) +
+    (s.companion == null ? '' : btn('fireside', img('friend' + s.companion) + 'Talk by the fire') +
+      btn('listen', bellQuestion))) + mealList(s) +
     (fish.length ? '<h3>Fish dishes</h3>' + fish.map(k =>
       offer('cook-' + k,k,fishMeals[k].name,fishMeals[k].effect + ' • ' + catches[k] + ' ×' + s.items[k],
         'Cook',true)).join('') : '') +
@@ -851,6 +854,11 @@ function fieldTask(index, sites) {
 // Share the same objective text between the local map and the companion journal.
 function requestText(s, i) {
   const friend = companions[i], status = progress(s, i)
+  if (status?.personal) {
+    if (status.ready) return s.companion === i ? 'Open Companions' : 'Return to ' + friend.name + ' by the weaponsmith'
+    return personalQuests[i].task + ' • ' + fieldTask(i, status.remaining)
+  }
+  if (s.companion === i && s.stay) return 'Holding position'
   if (s.companion === i) return 'Traveling with you'
   if (s.bonds[i]?.done) return 'Waiting by the weaponsmith'
   if (!status) return 'Meet ' + friend.name + ' by the weaponsmith'
@@ -866,7 +874,7 @@ function pinButton(s, i) {
 
 // The journal shows trained values even when a friend is at home or recovering.
 function perkText(s, i) {
-  const perk = companions[i].perk, bonus = rank(s.bonds[i]) * friendSkills[i].step
+  const perk = companions[i].perk, bonus = specialty(s, i)
   if (i === 2) return perk.replace('20%', (20 + bonus) + '%')
   if (i === 7) return perk.replace('2 HP', (2 + bonus) + ' HP')
   if (i === 9) return perk.replace('10%', (10 + bonus) + '%')
@@ -885,6 +893,7 @@ function conversation(s, i, finished) {
     friend.name + '</strong><p>“' + line + '”</p></div></div>' +
     '<p class="perk">' + perkText(s, i) + '</p>' + btn('listen', bellQuestion)
   if (bond?.done) {
+    body += personalButton(s, i)
     if (active) body += '<p>' + active.name + ' will return to ' + worlds[homeWorld(s.companion)].name +
       '. You can always go back and ask them to join you again.</p>'
     return body + btn('reply-join', 'Travel with me, ' + friend.name, true) +
@@ -973,7 +982,7 @@ function homePage(s) {
 // Compare the current bonus and the next rank. At the cap only the current value remains.
 function trainingCard(s, who, owner, name, icon, skill) {
   const level = rank(owner), cost = trainingPrices[level]
-  const value = n => '+' + (n * skill.step) + (skill.unit || '')
+  const value = n => '+' + ((n + (owner.personal?.done ? 1 : 0)) * skill.step) + (skill.unit || '')
   const bonus = value(level) + (cost ? ' → ' + value(level + 1) : '')
   return '<h3><span>' + name + '</span><small>Rank ' + level + '/' + trainingPrices.length + '</small></h3>' +
     offer('train-' + who, icon, skill.name, skill.effect + '<em>' + bonus + '</em>',
@@ -996,9 +1005,52 @@ function trainingMenu(s) {
   return body + '</div>' + btn('companions', 'Companions') + btn('pack', 'Backpack')
 }
 
+// The same quest page opens from the gate, journal, camp or village.
+function personalButton(s, i) {
+  const bond = s.bonds[i]
+  if (!bond?.done || !restored(s, homeWorld(i))) return ''
+  const label = bond.personal?.done ? 'Completed' : progress(s, i)?.ready ? 'Ready' :
+    bond.personal ? 'In progress' : 'Personal quest'
+  return btn('personal-' + i, personalQuests[i].title + ' • ' + label)
+}
+
+function personalPage(s, i) {
+  const quest = personalQuests[i], friend = companions[i], skill = friendSkills[i]
+  const status = progress(s, i), done = s.bonds[i].personal?.done
+  const nearby = game.nearby()
+  const present = s.companion === i || (nearby?.type === 'friend' && nearby.friendId === i)
+  let body = '<div class="speaker">' + img('friend' + i) + '<div><strong>' + friend.name +
+    '</strong><p>' + (done ? quest.thanks : quest.ask) + '</p></div></div>' +
+    '<div class="bond-prize">' + img(quest.icon) + '<div><strong>' +
+    (done ? 'Earned' : 'Reward') + ' • ' + skill.name + '</strong>' +
+    row(skill.effect, '+' + skill.step + (skill.unit || '')) + '</div></div>'
+  if (!done) {
+    if (status) body += row(quest.task, status.count + ' / ' + status.goal)
+    if (s.world !== homeWorld(i)) body += row('World', worlds[homeWorld(i)].name)
+    else if (status && !status.ready)
+      body += '<p>' + fieldTask(i, status.remaining) + '</p>' + btn('map', 'View map')
+    else if (!present) body += '<p>Return to ' + friend.name + ' by the weaponsmith</p>'
+    else body += btn((status ? 'claim-' : 'accept-bond-') + i, status ? 'Finish quest' : 'Count me in', true)
+    if (status) body += pinButton(s, i)
+  }
+  return body + btn('companions', 'Companions') + btn('resume', 'Back to the game')
+}
+
+// Put orders above the scrollable list so a controller or a tap can reach them immediately.
+function partyControls(s) {
+  const i = s.companion
+  if (i == null) return ''
+  return '<div class="party-orders">' + row(img('friend' + i) + companions[i].name,
+    s.stay ? 'Holding position' : 'Traveling with you') +
+    '<div class="orders">' + btn('order-follow', 'Follow', !s.stay) +
+    btn('order-stay', 'Stay', !!s.stay) + btn('order-regroup', 'Regroup') + '</div>' +
+    (s.stay ? '<small>Regroup brings your friend back immediately.</small>' : '') +
+    personalButton(s, i) + '</div>'
+}
+
 // Show saved ranks even when a friend is waiting in their home village.
 function companionJournal(s) {
-  return btn('training', 'Training') +
+  return partyControls(s) + btn('training', 'Training') +
     '<p>Travel with one companion at a time. To switch, visit a friend in their home world and talk to them by the weaponsmith.</p>' +
     (houseLevel(s) === 3 ? '<p>You can also invite friends at your lodge in the Wildlands.</p>' : '') +
     companions.map((friend, i) => {
@@ -1009,6 +1061,7 @@ function companionJournal(s) {
         (known ? '<small>' + perkText(s, i) + '</small>' : '') +
         (s.bonds[i]?.done ? '<small>' + friendSkills[i].name + ' • Rank ' + rank(s.bonds[i]) +
           '/' + trainingPrices.length + '</small>' : '') +
+        (active ? '' : personalButton(s, i)) +
         (progress(s, i) ? pinButton(s, i) : '') + '</div></div>'
     }).join('') + btn('map', 'View map') + btn('pack', 'Backpack')
 }
@@ -1117,6 +1170,18 @@ function show(id, focus) {
       body = roomPanel()
       break
 
+    case 'guests': {
+      title = companions[focus].name
+      // The room pauses here so readers can catch up with the whole exchange.
+      const lines = interior.chat || [[focus, voices[focus].heard]]
+      body = lines.map(([i, words]) => '<div class="journal-entry">' + img('friend' + i) +
+        '<div><strong>' + companions[i].name + '</strong><p>' + words + '</p></div></div>').join('') +
+        btn('guest-voice-' + focus, bellQuestion) +
+        (s.companion !== focus ? btn('invite-' + focus, 'Travel with me, ' + companions[focus].name) : '') +
+        (interior.guests.length > 2 ? btn('next-guests', 'Next guests') : '') + btn('resume', 'Back')
+      break
+    }
+
     case 'storage':
     case 'merchant':
       title = id === 'storage' ? 'Storage chest' : 'Traveling merchant'
@@ -1216,6 +1281,20 @@ function show(id, focus) {
       title = 'Companions'
       body = companionJournal(s)
       break
+
+    case 'personal':
+      title = personalQuests[focus].title
+      body = personalPage(s, focus)
+      break
+
+    case 'fireside': {
+      const i = s.companion, talk = campTalk(s)
+      title = 'Talk by the fire'
+      const answer = [talk.victory, talk.place, talk.reply].filter(Boolean).join('</p><p>')
+      body = exchange(s, talk.question, 'friend' + i, companions[i].name, answer) +
+        personalButton(s, i) + btn('resume', 'Back', true)
+      break
+    }
 
     case 'harvest':
       title = img('herb7') + 'Harvest'
@@ -1350,7 +1429,7 @@ function show(id, focus) {
           ['Move', 'WASD / Arrows'], ['Sprint', 'Shift'], ['Ride / Dismount', 'R'], ['Dodge', 'Q'],
           ['Interact / Gather', 'E / Click nearby'], ['Attack', 'Space / Click'],
           ['Guardian ability', 'F'], ['Quick slots', '1 – 9'], ['Backpack / Craft', 'B / C'], ['Map / Help', 'M / H'],
-          ['Pause / Back', 'Esc']
+          ['Companions', 'J'], ['Pause / Back', 'Esc']
         ].map(a => row(...a))
           .join('') +
         '<h3>Xbox controller</h3>' +
@@ -1359,7 +1438,7 @@ function show(id, focus) {
           ['Interact / Gather', 'A'], ['Attack', 'X / RT'], ['Switch gear', 'LB / RB'],
           ['Guardian ability', 'LT + Press RS'], ['Backpack', 'Y'], ['Craft', 'D-pad ↑'], ['Eat berries', 'D-pad ↓'],
           ['Map / Pause', 'View / Menu'], ['Help', 'Press RS'], ['Navigate', 'D-pad / Left stick'],
-          ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
+          ['Companions', 'LT + Y'], ['Select / Back', 'A / B'], ['Scroll', 'Right stick']
         ].map(a => row(...a)).join('') +
         '<p>Hold E or A to gather. Eat berries to restore hunger and health. In Frost Reach, craft the magic wand. Click or tap to aim, or hold Attack to target the nearest enemy. Sidestep red lines before guardians fire.</p>' +
         btn('resume', atTitle ? 'Back to title' : 'Back to the game', true)
@@ -1471,7 +1550,8 @@ function show(id, focus) {
             houseDirections(s) : '') +
           btn('travel-' + (index + 1), 'Enter ' + next.name, true)
         : homePage(s)
-      body += row(img('relic' + index) + ' ' + relics[index], 'Collected') +
+      body += localFriends(index).map(i => personalButton(s, i)).join('') +
+        row(img('relic' + index) + ' ' + relics[index], 'Collected') +
         btn('abilities', 'Ability • ' + abilities[index].name) +
         row(img('gold') + ' Gold balance', s.coins) +
         (index === 6 && !bag.astralMail ? btn('craft', 'Forge Astral Mail') : '') +
@@ -1569,9 +1649,23 @@ function action(id) {
     else showFirstTip(s)
     return
   }
-  if (id.startsWith('pin-') && (dialog === 'friend' || dialog === 'companions')) {
+  if (dialog === 'companions' && id.startsWith('order-')) {
+    if (game.party.command(id.slice(6))) close()
+    return
+  }
+  if (/^personal-\d+$/.test(id)) {
+    const i = Number(id.slice(9))
+    if (companions[i] && personalButton(game.s, i)) show('personal', i)
+    return
+  }
+  if (dialog === 'personal' && /^(claim|accept-bond)-\d+$/.test(id)) {
+    const i = Number(id.split('-').at(-1))
+    if (game.party.personal(i, id.startsWith('claim-'))) show('personal', i)
+    return
+  }
+  if (id.startsWith('pin-') && ['friend', 'companions', 'personal'].includes(dialog)) {
     if (game.party.togglePin(Number(id.slice(4)))) {
-      show(dialog)
+      show(dialog, dialog === 'personal' ? Number(id.slice(4)) : undefined)
       const control = $('panel').querySelector('[data-action="' + id + '"]')
       if (usingPad) {
         $('panel').querySelector('.pad-focus')?.classList.remove('pad-focus')
@@ -1593,6 +1687,14 @@ function action(id) {
       if (!interior.near) return
       interior.goal = null
       id = interior.near.id
+    }
+    if (id.startsWith('guest-')) return show('guests', Number(id.slice(6)))
+  }
+  if (dialog === 'guests') {
+    if (id.startsWith('guest-voice-')) return show('voice', Number(id.slice(12)))
+    if (id === 'next-guests') {
+      nextGuests()
+      return show('room')
     }
   }
   if (id.startsWith('slot-')) {
@@ -1797,6 +1899,7 @@ function action(id) {
       break
 
     case 'resume':
+      if (dialog === 'fireside') return show('fire')
       if (dialog === 'line') return show('fishing')
       if (dialog === 'difficulty') return show('class')
       if (dialog === 'room') {
@@ -1945,6 +2048,7 @@ world.addEventListener('pointerdown', e => {
 })
 
 const shortcuts = {
+  KeyJ: 'companions',
   KeyC: 'craft',
   KeyB: 'pack',
   KeyM: 'map',

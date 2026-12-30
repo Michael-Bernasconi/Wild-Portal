@@ -8,6 +8,7 @@ import {realm, worlds, activeHazard} from './realms.js'
 import {terrain, islandMask, traceRoutes} from './terrain.js'
 import {river, width, gateFor, bridgesFor, eastWest, branchesFor, summit, peakTrail, secretPath, laneY, outpostFor, limit, clamp} from './world.js'
 import {companions, progress, questActors} from './companions.js'
+import {personalQuests} from './bonds.js'
 import {services} from './towns.js'
 import {parts} from './equipment.js'
 import {regional, reinforcement} from './materials.js'
@@ -669,7 +670,7 @@ function drawFriend(g, s, o, t) {
   let x = o.x, y = o.y - (friend.flying ? 10 + bob * 3 : 0)
   if (task) {
     glow(g, x, o.y - 8, 24, '#ffd357bb')
-    sprite(g, friend.icon, x, o.y + bob * 2, o.size)
+    sprite(g, o.personal ? personalQuests[i].icon : friend.icon, x, o.y + bob * 2, o.size)
   } else {
     if (o.pose > 0) {
       const lunge = Math.sin(o.pose / 0.35 * Math.PI)
@@ -685,7 +686,8 @@ function drawFriend(g, s, o, t) {
   }
   if (following) return
   const bond = s.bonds[i]
-  const symbol = task ? '◆' : bond?.done ? '♥' : !bond || progress(s, i).ready ? '!' : '?'
+  const available = bond?.done && s.stage === 3 && !bond.personal
+  const symbol = task ? '◆' : !bond || available || progress(s, i)?.ready ? '!' : bond.done ? '♥' : '?'
   const h = round(y - (friend.home != null && !task ? 42 : o.size) - 8 + bob * 2)
   ellipse(g, x, h, 8, 8, '#20192c')
   g.strokeStyle = '#ffdb70'
@@ -798,7 +800,7 @@ export function paint(g, game, t, fx) {
 
   for (const o of game.party.actors) if (visible(o)) scene.push(o)
   for (const o of game.people) if (visible(o)) scene.push(o)
-  if (game.party.follower) scene.push(game.party.follower)
+  if (game.party.follower && visible(game.party.follower)) scene.push(game.party.follower)
 
   // Draw lower objects last so they overlap anything standing behind them.
   scene.sort((a, b) => a.y - b.y)
@@ -1051,6 +1053,10 @@ export function drawMap(canvas, s, full = false) {
       g.textAlign = 'center'
       g.fillText('◆', x, y + 4)
     }
+  }
+  if (s.stay) {
+    ellipse(g, px(s.stay.x), py(s.stay.y), 11, 11, '#72efcd')
+    sprite(g, 'friend' + s.companion, px(s.stay.x), py(s.stay.y) + 8, 17)
   }
   sprite(g, 'portal' + s.world, px(gate.x), py(gate.y) + 7, 18)
   const a = px(s.player.x), b = py(s.player.y)

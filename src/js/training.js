@@ -34,11 +34,18 @@ export function classBonus(player) {
 
 // A recovering friend still belongs to the party but cannot grant passive bonuses.
 export function activeFriend(s) {
+  if (s.stay && Math.hypot(s.stay.x - s.player.x, s.stay.y - s.player.y) > 156) return null
   return s.companion != null && s.bonds[s.companion]?.hp > 0 ? s.companion : null
 }
 
+// Personal rewards add one extra step of the friend's specialty even at max rank.
+export function specialty(s, id) {
+  const bond = s.bonds[id]
+  return friendSkills[id].step * (rank(bond) + (bond?.personal?.done ? 1 : 0))
+}
+
 export function friendBonus(s, id) {
-  return activeFriend(s) === id ? friendSkills[id].step * rank(s.bonds[id]) : 0
+  return activeFriend(s) === id ? specialty(s, id) : 0
 }
 
 // Health is stored on the bond, so switching friends cannot reset an injury.

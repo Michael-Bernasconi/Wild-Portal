@@ -1,4 +1,6 @@
 import {advanceStride} from './animation.js'
+import {personalProgress} from './bonds.js'
+import {restored} from './story.js'
 import {atHome} from './cottage.js'
 import {distance, shrinesFor, villageFor, water, solidRadius} from './world.js'
 import {bolt} from './magic.js'
@@ -94,7 +96,8 @@ export const localFriends = world => residents[world] ?? []
 // Share one progress calculation between conversations, the journal and the HUD.
 export function progress(s, index) {
   const friend = companions[index], bond = s.bonds[index]
-  if (!bond || bond.done) return null
+  if (!bond) return null
+  if (bond.done) return personalProgress(bond, index)
   const search = bond.route === 'search'
   const count = search ? bond.found.length : s.items[friend.item]
   const goal = search ? friend.sites.length : friend.cost
@@ -127,14 +130,17 @@ export function questActors(s) {
   const [left] = villageFor(s.world).shops
   const actors = []
   for (const friendId of localFriends(s.world)) {
-    if (s.companion === friendId) continue
     const human = companions[friendId].home != null
     const x = left.x + 71 + (human ? 48 : 0)
     const y = left.y + (human ? 76 : 44)
-    actors.push(clearSpot(s, {type: 'friend', friendId, x, y, size: human ? 29 : 37}, actors))
-    for (const site of progress(s, friendId)?.remaining ?? []) {
+    if (s.companion !== friendId)
+      actors.push(clearSpot(s, {type: 'friend', friendId, x, y, size: human ? 29 : 37}, actors))
+    // An active friend leaves the village but their personal markers remain.
+    const status = progress(s, friendId)
+    for (const site of status?.remaining ?? []) {
       const {x, y} = shrinesFor(s.world)[site]
-      actors.push(clearSpot(s, {type: 'objective', friendId, x, y: y + 36, site, size: 22}, actors))
+      actors.push(clearSpot(s, {type: 'objective', friendId, x, y: y + 36, site, size: 22,
+        personal: !!status.personal}, actors))
     }
   }
   // The local Keeper waits on the weaponsmith's side, away from quest markers.
@@ -151,23 +157,46 @@ export class Party {
     game.s.companion ??= null
     if (!companions[game.s.companion] || !game.s.bonds[game.s.companion]?.done)
       game.s.companion = null
-    this.reset()
+    this.reset(true)
   }
 
   // Rejoin the player on safe ground after a portal crossing or respawn.
-  reset() {
+  reset(loading = false) {
     const {s} = this.game
+    if (!loading || s.companion == null || !s.stay || !this.game.canStand(s.stay)) delete s.stay
     this.actors = questActors(s)
     this.follower = null
     this.trail = []
     if (s.companion == null) return
     const bond = s.bonds[s.companion]
     bond.hp ??= friendMaxHP(s)
-    const {x, y} = s.player
-    const spot = [[-26, 5], [26, 5], [0, 25], [0, -25]].map(([dx, dy]) =>
-      ({x: x + dx, y: y + dy})).find(pos => this.game.canStand(pos))
-    this.follower = {type: 'follower', ...(spot || {x, y}), size: 28, cool: 1, pose: 0, flash: 0}
-    this.trail.push({x, y})
+    this.follower = {type: 'follower', ...(s.stay || this.rallySpot()), size: 28, cool: 1, pose: 0, flash: 0}
+    this.trail.push({x: s.player.x, y: s.player.y})
+  }
+
+  rallySpot() {
+    const {x, y} = this.game.s.player
+    return [[-26, 5], [26, 5], [0, 25], [0, -25]].map(([dx, dy]) =>
+      ({x: x + dx, y: y + dy})).find(pos => this.game.canStand(pos)) || {x, y}
+  }
+
+  // Regroup moves the same actor so it cannot reset attack or recovery timers.
+  command(order) {
+    const {s} = this.game, f = this.follower
+    if (!f || !['follow', 'stay', 'regroup'].includes(order)) return false
+    if (order === 'stay') {
+      s.stay = {x: f.x, y: f.y}
+      f.moving = false
+    } else {
+      delete s.stay
+      if (order === 'regroup') {
+        Object.assign(f, this.rallySpot(), {moving: false})
+        this.trail = [{x: s.player.x, y: s.player.y}]
+      }
+    }
+    this.game.emit('sound', 'equip')
+    this.game.emit('save')
+    return true
   }
 
   // A short grace period keeps overlapping guards from knocking a friend out in one frame.
@@ -218,6 +247,31 @@ export class Party {
     return true
   }
 
+  // Talk to a waiting friend in person or use the journal for a traveling friend.
+  // Keep the first route and paid training untouched when awarding the new perk.
+  personal(i, finish) {
+    const {s} = this.game, bond = s.bonds[i]
+    if (!Number.isInteger(i) || !companions[i] || !bond?.done || bond.personal?.done ||
+        s.world !== homeWorld(i) || !restored(s, s.world)) return false
+    if (s.companion !== i) {
+      const actor = this.game.nearby()
+      if (actor?.type !== 'friend' || actor.friendId !== i) return false
+    }
+    if (finish) {
+      if (!progress(s, i)?.ready) return false
+      bond.personal.done = true
+      if (s.pinned === i) s.pinned = null
+      this.game.emit('sound', 'crystal')
+    } else {
+      if (bond.personal) return false
+      bond.personal = {found: [], done: false}
+      s.pinned ??= i
+    }
+    this.actors = questActors(s)
+    this.game.emit('save')
+    return true
+  }
+
   // Check proximity again on every choice. Only a completed delivery consumes items.
   answer(choice) {
     const {s} = this.game, actor = this.game.nearby()
@@ -244,12 +298,15 @@ export class Party {
   inspect(target) {
     const {s} = this.game
     if (target.type !== 'objective' || !this.actors.includes(target) || this.game.nearby() !== target) return
-    s.bonds[target.friendId].found.push(target.site)
+    const bond = s.bonds[target.friendId]
+    const record = target.personal ? bond.personal : bond
+    record.found.push(target.site)
     this.actors = questActors(s)
     const status = progress(s, target.friendId), friend = companions[target.friendId]
     this.game.emit('sound', 'pickup')
-    this.game.message(status.ready ? 'Return to ' + friend.name :
-      friend.quest + ' • ' + status.count + ' / ' + status.goal)
+    const ready = target.personal && s.companion === target.friendId ? 'Open Companions' : 'Return to ' + friend.name
+    this.game.message(status.ready ? ready :
+      friend.name + ' • ' + status.count + ' / ' + status.goal)
     this.game.emit('save')
   }
 
@@ -280,7 +337,7 @@ export class Party {
   update(dt, maxHealth) {
     const f = this.follower
     if (!f) return
-    this.follow(dt)
+    if (!this.game.s.stay) this.follow(dt)
     f.flash = Math.max(0, f.flash - dt)
     f.pose = Math.max(0, f.pose - dt)
     f.cool = Math.max(0, f.cool - dt)
@@ -294,6 +351,7 @@ export class Party {
       f.flash = 1
       this.game.emit('heal', f, '+' + bond.hp)
     }
+    if (s.stay && distance(f, s.player) > 156) return
     const bonus = friendBonus(s, index)
     // Healing tracks the traveler's actual health cap, including meals and levels.
     // Store the timer with the bond so reloading or crossing a gate cannot reset it.
@@ -311,7 +369,7 @@ export class Party {
     if (f.cool || (!friend.shot && index !== 0 && index !== 5)) return
     let target, range = friend.shot ? 156 : index === 5 ? 85 : 46
     for (const enemy of s.enemies) {
-      const d = distance(s.player, enemy)
+      const d = distance(s.stay || s.player, enemy)
       if (d < range) {
         target = enemy
         range = d
@@ -329,7 +387,7 @@ export class Party {
       this.game.bolts.push(shot)
     } else if (index === 5) {
       for (const e of s.enemies) {
-        if (distance(s.player, e) < 85) e.poison = {ticks: 3, delay: 0, damage: 8 + bonus}
+        if (distance(s.stay || s.player, e) < 85) e.poison = {ticks: 3, delay: 0, damage: 8 + bonus}
       }
     } else {
       f.bite = {x: target.x, y: target.y}
