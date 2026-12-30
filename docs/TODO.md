@@ -89,11 +89,11 @@ Checked items are playable today. Unchecked items are proposed improvements, gro
 
 ### 3. Deepen companion relationships
 
-- [ ] Give each friend a second quest that unlocks after restoring their home gate. Start with Fenrir finding the rest of his pack.
-- [ ] Add campfire conversations that react to the current world, recent victories and the active companion.
-- [ ] Give each companion a unique reward for finishing their second personal quest.
-- [ ] Add **Follow**, **Stay** and **Regroup** commands for keyboard, touch and controller.
-- [ ] Let recruited friends walk around the lodge and talk to each other between journeys.
+- [x] Give each friend a second quest that unlocks after restoring their home gate. Start with Fenrir finding the rest of his pack.
+- [x] Add campfire conversations that react to the current world, recent victories and the active companion.
+- [x] Give each companion a unique reward for finishing their second personal quest.
+- [x] Add **Follow**, **Stay** and **Regroup** commands for keyboard, touch and controller.
+- [x] Let recruited friends walk around the lodge and talk to each other between journeys.
 
 ### 4. Prepare for a public release
 

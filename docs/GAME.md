@@ -99,6 +99,43 @@ Open **Backpack → Companions** for the journal. **Map → World travel** takes
 | Neon Foundry | AX-7 | Signal Lost | Fires plasma bolts and recovers one extra ore per deposit |
 | Starfall Isles | Astra | A Nest of Stars | Fires starlight bolts and heals 2 HP per second |
 
+### Personal quests
+
+Recruit a friend and stabilize the gate in their home world. These steps work in either order. If the friend travels with you, press **J**, tap their health bar or hold **LT** and press **Y**. Otherwise, talk to them by their home weaponsmith. Select their personal quest and choose **Count me in**.
+
+Visit the marked ruins in their home world. Some friends reveal one stop at a time. Interact with each marker, then open the quest with the same friend and select **Finish quest**. You can change companions along the way. A new task pins itself if the pin is free.
+
+![Fenrir asks for help finding the two pups](screenshots/fenrir-personal.png)
+
+Each reward permanently improves that friend's specialty, even at training rank 3. The bonus applies while your friend is active and close enough to help.
+
+| Friend | Personal quest | Reward |
+| --- | --- | --- |
+| Fenrir | Two Missing Howls | +4 bite damage |
+| Sahara | The Caravan Trail | +1 berry per bush |
+| Bjorn | A Den for Spring | 3 extra percentage points of damage reduction |
+| Nyx | A Bell for Each Sister | +20 light and detection radius |
+| Ignis | First Flight | +5 fireball damage |
+| Toxic | The Quiet Pond | +2 damage per poison pulse |
+| AX-7 | The Lost Transmission | +3 plasma bolt damage |
+| Astra | A Sky of Their Own | +0.5 HP per second |
+| Lyra | The Second Verse | +4 magic bolt damage |
+| Elio | Seeds Under Snow | Heals an extra 2% of maximum HP per cast |
+
+### Orders and conversations
+
+Open **Companions** with **J**, **LT + Y** or a tap on the companion health bar. Use the arrow keys and **Enter**, the D-pad and **A**, or tap an order.
+
+- **Follow** resumes movement along your trail.
+- **Stay** holds the current position and marks it on the map. A distant companion stops helping until you return. The position survives a reload.
+- **Regroup** calls your friend to your side immediately and resumes following. Health and recovery timers stay the same. Crossing a gate or respawning also ends **Stay**.
+
+Choose **Talk by the fire** at a campfire. Your friend comments on the region and remembers your latest guardian victory for one in-game day, even across gates.
+
+At the level 3 **Travelers’ lodge**, recruited friends visit in pairs. Walk over to either guest and interact to reread the exchange, ask about the falling star or invite them along. With three or more recruits, visitors take turns. **Next guests** brings the next visitor in early.
+
+![Sahara and Bjorn talking at the lodge on a phone](screenshots/lodge-guests.png)
+
 ### Companion health
 
 The small bar below your own meters shows your active companion's portrait, name and current HP. It turns red at one quarter health. Companions start with 60 maximum HP and gain 4 more per traveler level after the first.
@@ -107,7 +144,7 @@ Enemy strikes, guardian attacks and hostile bolts can hit a companion. At zero H
 
 ## Training
 
-Open **Backpack → Training** or tap your companion's health bar. Each skill has three upgrades costing **10, 20 and 30 gold**. The green numbers show the current bonus and the bonus after purchase. These skills work automatically alongside your equipped guardian power.
+Open **Backpack → Training** or tap your companion's health bar and choose **Training**. Each skill has three upgrades costing **10, 20 and 30 gold**. The green numbers show the current bonus and the bonus after purchase. These skills work automatically alongside your equipped guardian power.
 
 ![Training menu showing the next upgrades for a Mage and Lyra](screenshots/training.png)
 
@@ -345,7 +382,7 @@ Stand at the front step and press **E** or Xbox **A**. Your home displays the re
 | --- | --- | --- |
 | Woodland cottage | First guardian victory | Bed and trophy shelf |
 | Garden cottage | 12 wood, 8 stone, 25 gold | Plant a fruit, flower or herb to grow three |
-| Travelers’ lodge | 20 wood, 12 stone, 4 iron, 60 gold | Harvest five per plant and switch between recruited companions |
+| Travelers’ lodge | 20 wood, 12 stone, 4 iron, 60 gold | Harvest five per plant, meet visiting friends and switch companions |
 
 ![Garden cottage with the materials for the next upgrade](screenshots/garden-cottage.png)
 
@@ -527,6 +564,7 @@ If you start with a controller and hear nothing, click the game or press a keybo
 | Gather and interact | E or click a nearby object |
 | Attack | Space or click |
 | Guardian ability | F or tap the equipped relic |
+| Companion orders and quests | J or tap the companion health bar |
 | Select gear, eat berries, build | 1–9 or the quick slots |
 | Backpack, crafting, map | B, C, M |
 | Help, pause | H, Esc |
@@ -544,6 +582,7 @@ Connect the controller, focus the game tab and press a button. The game switches
 | Interact, gather | A, hold to gather |
 | Attack, dodge | X or RT to attack, B to dodge |
 | Guardian ability | Hold LT and click RS |
+| Companion orders and quests | Hold LT and press Y |
 | Cycle tools, weapons and torch | LB / RB or D-pad left / right |
 | Backpack, craft, eat berries | Y, D-pad up, D-pad down |
 | Map, pause, help | View, Menu, click the right stick |
