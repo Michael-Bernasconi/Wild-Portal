@@ -1,1 +1,8 @@
+# The gameplay test suite stays local.
 /tests/
+
+# Local tools and logs
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
